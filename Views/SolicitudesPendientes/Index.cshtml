@@ -1,0 +1,135 @@
+﻿@model IEnumerable<ProyectoExcel.Models.Solicitud>
+
+@{
+    ViewData["Title"] = "Solicitudes Pendientes";
+}
+
+<div class="container-fluid mt-4">
+    <h2 class="mb-4 text-center">Listado de Solicitudes</h2>
+
+    <div class="row">
+        <div class="col-12 mb-5">
+            <h4 class="text-success">Solicitudes Correctas (Aparentemente)</h4>
+            <div class="table-responsive border shadow-sm" style="max-height: 400px; overflow-y: auto;">
+                <table class="table table-success table-striped table-hover mb-0 text-nowrap" style="white-space: nowrap;">
+                    <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th>Id. Empleado</th>
+                            <th>Nombre empleado</th>
+                            <th>Employee E-mail</th>
+                            <th>Current Employee Payrule</th>
+                            <th>Current Manager ID</th>
+                            <th>Current Manager Name</th>
+                            <th>Current Manager E-mail</th>
+                            <th>Request Subtype</th>
+                            <th>Date Created</th>
+                            <th>Date First Submitted</th>
+                            <th>Current Request Status</th>
+                            <th>Current Request Status Date</th>
+                            <th>Fecha inicio</th>
+                            <th>Fecha fin</th>
+                            <th>Código de pago</th>
+                            <th>Amount In Hours</th>
+                            <th>Id. de solicitud</th>
+                            <th>Comments/Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model != null && Model.Any())
+                        {
+                            foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td>@item.IdEmpleado</td>
+                                    <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
+                                    <td>@(item.Empleado?.EmployeeEmail ?? "-")</td>
+                                    <td>@(item.Empleado?.CurrentEmployeePayrule ?? "-")</td>
+                                    <td>@item.ManagerID</td>
+                                    <td>@(item.Manager?.ManagerName ?? "-")</td>
+                                    <td>@(item.Manager?.ManagerEmail ?? "-")</td>
+                                    <td>@item.RequestSubtype</td>
+                                    <td>@item.DateCreated.ToShortDateString()</td>
+                                    <td>@item.DateFirstSubmitted.ToShortDateString()</td>
+                                    <td>@item.CurrentRequestStatus</td>
+                                    <td>@item.CurrentRequestStatusDate.ToShortDateString()</td>
+                                    <td>@(item.detalles != null && item.detalles.FechaInicio != DateTime.MinValue ? item.detalles.FechaInicio.ToShortDateString() : "-")</td>
+                                    <td>@(item.detalles != null && item.detalles.FechaFin != DateTime.MinValue ? item.detalles.FechaFin.ToShortDateString() : "-")</td>
+                                    <td>@(item.detalles?.CodigoDePago ?? "-")</td>
+                                    <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
+                                    <td>@item.IdSolicitud</td>
+                                    <td>@(item.detalles?.CommentsNotes ?? "-")</td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr><td colspan="18" class="text-center">No hay datos disponibles.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="col-12 mb-5">
+            <h4 class="text-danger">Solicitudes con Errores</h4>
+            <div class="table-responsive border shadow-sm" style="max-height: 400px; overflow-y: auto;">
+                <table class="table table-danger table-striped table-hover mb-0 text-nowrap" style="white-space: nowrap;">
+                    <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th>Id. Empleado</th>
+                            <th>Nombre empleado</th>
+                            <th>Employee E-mail</th>
+                            <th>Current Employee Payrule</th>
+                            <th>Current Manager ID</th>
+                            <th>Current Manager Name</th>
+                            <th>Current Manager E-mail</th>
+                            <th>Request Subtype</th>
+                            <th>Date Created</th>
+                            <th>Date First Submitted</th>
+                            <th>Current Request Status</th>
+                            <th>Current Request Status Date</th>
+                            <th>Fecha inicio</th>
+                            <th>Fecha fin</th>
+                            <th>Código de pago</th>
+                            <th>Amount In Hours</th>
+                            <th>Id. de solicitud</th>
+                            <th>Comments/Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model != null && Model.Any())
+                        {
+                            foreach (var item in Model)
+                            {
+                                <tr>
+                                    <td>@item.IdEmpleado</td>
+                                    <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
+                                    <td>@(item.Empleado?.EmployeeEmail ?? "-")</td>
+                                    <td>@(item.Empleado?.CurrentEmployeePayrule ?? "-")</td>
+                                    <td>@item.ManagerID</td>
+                                    <td>@(item.Manager?.ManagerName ?? "-")</td>
+                                    <td>@(item.Manager?.ManagerEmail ?? "-")</td>
+                                    <td>@item.RequestSubtype</td>
+                                    <td>@item.DateCreated.ToShortDateString()</td>
+                                    <td>@item.DateFirstSubmitted.ToShortDateString()</td>
+                                    <td>@item.CurrentRequestStatus</td>
+                                    <td>@item.CurrentRequestStatusDate.ToShortDateString()</td>
+                                    <td>@(item.detalles != null && item.detalles.FechaInicio != DateTime.MinValue ? item.detalles.FechaInicio.ToShortDateString() : "-")</td>
+                                    <td>@(item.detalles != null && item.detalles.FechaFin != DateTime.MinValue ? item.detalles.FechaFin.ToShortDateString() : "-")</td>
+                                    <td>@(item.detalles?.CodigoDePago ?? "-")</td>
+                                    <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
+                                    <td>@item.IdSolicitud</td>
+                                    <td>@(item.detalles?.CommentsNotes ?? "-")</td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr><td colspan="18" class="text-center">No hay datos disponibles.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
