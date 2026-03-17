@@ -15,7 +15,10 @@ builder.Services.AddSingleton(new ProyectoExcel.Models.DAO.DbConnection(connecti
 // Registramos el servicio que lee el Excel
 builder.Services.AddScoped<ExcelReaderService>();
 
-//  DAOs 
+// Registrar servicio para exportar a Excel desde MySQL
+builder.Services.AddScoped<MySqlReaderService>();
+
+//  DAOs
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ManagerDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpleadoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.DetalleSolicitudDAO>();
