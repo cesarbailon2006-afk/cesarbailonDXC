@@ -61,64 +61,72 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            //Select le los 18 datos 
+            // 1. SELECT limpio sin asteriscos y con el nombre de tabla correcto
             var sql = @"
-            SELECT 
-            s.*,
+        SELECT 
+            s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
+            s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
+            s.CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc,
             e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
             m.ManagerName, m.ManagerEmail,
             d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.CodigoDePago, d.AmountInHours, d.CommentsNotes
-            FROM Solicitudes s
-            LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
-            LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
-            LEFT JOIN DetallesSolicitud d ON s.IdSolicitud = d.IdSolicitud";
+        FROM Solicitudes s
+        LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
+        LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
+        LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud"; // <-- Tabla en singular, como en el Histórico
 
             using var cmd = new MySqlCommand(sql, conexion);
+
+            // Aquí es donde petaba (Línea 77). Al arreglar el SQL, ya pasará sin problemas.
             using var reader = await cmd.ExecuteReaderAsync();
 
+            // 2. Mapeo seguro a prueba de DBNulls
             while (await reader.ReadAsync())
             {
                 var solicitud = new Solicitud
                 {
                     // Datos Solicitud
-                    IdSolicitud = reader.GetInt32("IdSolicitud"),
-                    IdEmpleado = reader.GetInt32("IdEmpleado"),
-                    ManagerID = reader.GetInt32("ManagerID"),
-                    RequestType = reader.IsDBNull(reader.GetOrdinal("RequestType")) ? null : reader.GetString("RequestType"),
-                    RequestSubtype = reader.IsDBNull(reader.GetOrdinal("RequestSubtype")) ? null : reader.GetString("RequestSubtype"),
-                    DateCreated = reader.GetDateTime("DateCreated"),
-                    DateFirstSubmitted = reader.GetDateTime("DateFirstSubmitted"),
-                    DaysSinceFirstSubmission = reader.GetInt32("DaysSinceFirstSubmission"),
-                    CurrentRequestStatus = reader.IsDBNull(reader.GetOrdinal("CurrentRequestStatus")) ? null : reader.GetString("CurrentRequestStatus"),
-                    CurrentRequestStatusDate = reader.GetDateTime("CurrentRequestStatusDate"),
-                    CurrentRequestStatusDesc = reader.IsDBNull(reader.GetOrdinal("CurrentRequestStatusDesc")) ? null : reader.GetString("CurrentRequestStatusDesc"),
+                    IdSolicitud = reader["IdSolicitud"] != DBNull.Value ? Convert.ToInt32(reader["IdSolicitud"]) : 0,
+                    IdEmpleado = reader["IdEmpleado"] != DBNull.Value ? Convert.ToInt32(reader["IdEmpleado"]) : 0,
+                    ManagerID = reader["ManagerID"] != DBNull.Value ? Convert.ToInt32(reader["ManagerID"]) : 0,
+
+                    RequestType = reader["RequestType"] as string,
+                    RequestSubtype = reader["RequestSubtype"] as string,
+                    CurrentRequestStatus = reader["CurrentRequestStatus"] as string,
+                    CurrentRequestStatusDesc = reader["CurrentRequestStatusDesc"] as string,
+
+                    DateCreated = reader["DateCreated"] != DBNull.Value ? Convert.ToDateTime(reader["DateCreated"]) : DateTime.MinValue,
+                    DateFirstSubmitted = reader["DateFirstSubmitted"] != DBNull.Value ? Convert.ToDateTime(reader["DateFirstSubmitted"]) : DateTime.MinValue,
+                    DaysSinceFirstSubmission = reader["DaysSinceFirstSubmission"] != DBNull.Value ? Convert.ToInt32(reader["DaysSinceFirstSubmission"]) : 0,
+                    CurrentRequestStatusDate = reader["CurrentRequestStatusDate"] != DBNull.Value ? Convert.ToDateTime(reader["CurrentRequestStatusDate"]) : DateTime.MinValue,
 
                     // Datos del Empleado 
                     Empleado = new Empleado
                     {
-                        IdEmpleado = reader.GetInt32("IdEmpleado"),
-                        NombreEmpleado = reader.IsDBNull(reader.GetOrdinal("NombreEmpleado")) ? null : reader.GetString("NombreEmpleado"),
-                        EmployeeEmail = reader.IsDBNull(reader.GetOrdinal("EmployeeEmail")) ? null : reader.GetString("EmployeeEmail"),
-                        CurrentEmployeePayrule = reader.IsDBNull(reader.GetOrdinal("CurrentEmployeePayrule")) ? null : reader.GetString("CurrentEmployeePayrule")
+                        IdEmpleado = reader["IdEmpleado"] != DBNull.Value ? Convert.ToInt32(reader["IdEmpleado"]) : 0,
+                        NombreEmpleado = reader["NombreEmpleado"] as string,
+                        EmployeeEmail = reader["EmployeeEmail"] as string,
+                        CurrentEmployeePayrule = reader["CurrentEmployeePayrule"] as string,
+                        CurrentEmployeeAccrualProfile = reader["CurrentEmployeeAccrualProfile"] as string
                     },
 
                     // Datos del Manager 
                     Manager = new Manager
                     {
-                        ManagerID = reader.GetInt32("ManagerID"),
-                        ManagerName = reader.IsDBNull(reader.GetOrdinal("ManagerName")) ? null : reader.GetString("ManagerName"),
-                        ManagerEmail = reader.IsDBNull(reader.GetOrdinal("ManagerEmail")) ? null : reader.GetString("ManagerEmail")
+                        ManagerID = reader["ManagerID"] != DBNull.Value ? Convert.ToInt32(reader["ManagerID"]) : 0,
+                        ManagerName = reader["ManagerName"] as string,
+                        ManagerEmail = reader["ManagerEmail"] as string
                     },
 
                     // Datos del Detalle 
                     detalles = new DetalleSolicitud
                     {
-                        IdDetalle = reader.IsDBNull(reader.GetOrdinal("IdDetalle")) ? 0 : reader.GetInt32("IdDetalle"),
-                        FechaInicio = reader.IsDBNull(reader.GetOrdinal("FechaInicio")) ? DateTime.MinValue : reader.GetDateTime("FechaInicio"),
-                        FechaFin = reader.IsDBNull(reader.GetOrdinal("FechaFin")) ? DateTime.MinValue : reader.GetDateTime("FechaFin"),
-                        CodigoDePago = reader.IsDBNull(reader.GetOrdinal("CodigoDePago")) ? null : reader.GetString("CodigoDePago"),
-                        AmountInHours = reader.IsDBNull(reader.GetOrdinal("AmountInHours")) ? 0 : reader.GetDecimal("AmountInHours"),
-                        CommentsNotes = reader.IsDBNull(reader.GetOrdinal("CommentsNotes")) ? null : reader.GetString("CommentsNotes")
+                        IdDetalle = reader["IdDetalle"] != DBNull.Value ? Convert.ToInt32(reader["IdDetalle"]) : 0,
+                        FechaInicio = reader["FechaInicio"] != DBNull.Value ? Convert.ToDateTime(reader["FechaInicio"]) : DateTime.MinValue,
+                        FechaFin = reader["FechaFin"] != DBNull.Value ? Convert.ToDateTime(reader["FechaFin"]) : DateTime.MinValue,
+                        CodigoDePago = reader["CodigoDePago"] as string,
+                        AmountInHours = reader["AmountInHours"] != DBNull.Value ? Convert.ToDecimal(reader["AmountInHours"]) : 0,
+                        CommentsNotes = reader["CommentsNotes"] as string
                     }
                 };
 

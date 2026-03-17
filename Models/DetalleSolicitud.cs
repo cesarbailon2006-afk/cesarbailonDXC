@@ -7,15 +7,15 @@ public class DetalleSolicitud
     public DateTime FechaInicio { get; set; }
     public DateTime FechaFin { get; set; }
     public TimeSpan HoraInicio { get; set; }
-    public string CodigoDePago { get; set; }
+    public string? CodigoDePago { get; set; }
     public decimal AmountInHours { get; set; }
-    public string SymbolicSourceType { get; set; }
-    public string SymbolicAmountType { get; set; }
+    public string? SymbolicSourceType { get; set; }
+    public string? SymbolicAmountType { get; set; }
     public decimal UnavailableAmountHours { get; set; }
     public bool OverrideShift { get; set; }
     public bool CreateOpenShift { get; set; }
     public bool AutomaticApproval { get; set; }
-    public string CommentsNotes { get; set; }
+    public string? CommentsNotes { get; set; }
 
     // Relación con Solicitud (1-1)
     public Solicitud Solicitud { get; set; }
