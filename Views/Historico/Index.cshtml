@@ -1,0 +1,73 @@
+@model List<ProyectoExcel.Models.HistoricoViewModel>
+
+@{
+    ViewData["Title"] = "Histórico de Solicitudes";
+}
+
+<h2 class="mb-4">Histórico de Solicitudes</h2>
+
+@if (Model == null || Model.Count == 0)
+{
+    <div class="alert alert-info">No hay registros en el histórico.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped table-bordered table-hover">
+            <thead class="table-dark">
+                <tr>
+                    <th>Id Solicitud</th>
+                    <th>Id Empleado</th>
+                    <th>Nombre Empleado</th>
+                    <th>Employee E-mail</th>
+                    <th>Current Employee Payrule</th>
+                    <th>Manager ID</th>
+                    <th>Manager Name</th>
+                    <th>Manager E-mail</th>
+                    <th>Request Subtype</th>
+                    <th>Date Created</th>
+                    <th>Date First Submitted</th>
+                    <th>Current Request Status</th>
+                    <th>Current Request Status Date</th>
+                    <th>Fecha Inicio</th>
+                    <th>Fecha Fin</th>
+                    <th>Código de Pago</th>
+                    <th>Amount In Hours</th>
+                    <th>Comments / Notes</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td>@item.IdSolicitud</td>
+                        <td>@item.IdEmpleado</td>
+                        <td>@item.NombreEmpleado</td>
+                        <td>@item.EmployeeEmail</td>
+                        <td>@item.CurrentEmployeePayrule</td>
+                        <td>@item.ManagerID</td>
+                        <td>@item.ManagerName</td>
+                        <td>@item.ManagerEmail</td>
+                        <td>@item.RequestSubtype</td>
+                        <td>@(item.DateCreated?.ToString("dd/MM/yyyy") ?? "—")</td>
+                        <td>@item.DateFirstSubmitted.ToString("dd/MM/yyyy")</td>
+                        <td>
+                            <span class="badge @(item.CurrentRequestStatus == "APPROVED" ? "bg-success" :
+                                                   item.CurrentRequestStatus == "REJECTED" ? "bg-danger" : "bg-warning text-dark")">
+                                @item.CurrentRequestStatus
+                            </span>
+                        </td>
+                        <td>@item.CurrentRequestStatusDate.ToString("dd/MM/yyyy")</td>
+                        <td>@(item.FechaInicio == default ? "—" : item.FechaInicio.ToString("dd/MM/yyyy"))</td>
+                        <td>@(item.FechaFin == default ? "—" : item.FechaFin.ToString("dd/MM/yyyy"))</td>
+                        <td>@item.CodigoDePago</td>
+                        <td>@(item.AmountInHours?.ToString("F2") ?? "—")</td>
+                        <td>@item.CommentsNotes</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <p class="text-muted mt-2">Total de registros: @Model.Count</p>
+}
