@@ -7,7 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
-var connectionString = "Server=localhost;Database=GestionSolicitudes;User=root;Password=1234;";
+var connectionString = "Server=localhost;Database=GestionSolicitudes;User=Lira;Password=2004;";
 
 // Registrar la base de datos
 builder.Services.AddSingleton(new ProyectoExcel.Models.DAO.DbConnection(connectionString));
@@ -20,6 +20,7 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.ManagerDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpleadoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.DetalleSolicitudDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.SolicitudDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.HistoricoDAO>();
 
 
 var app = builder.Build();
