@@ -29,7 +29,8 @@
                     <form asp-controller="CargarExcel" asp-action="ProcesarArchivo" method="post" enctype="multipart/form-data">
                         <div class="mb-3 mt-2">
                             <label for="archivoExcel" class="form-label">Selecciona el archivo Excel a procesar:</label>
-                            <input class="form-control" type="file" id="archivoExcel" name="archivoExcel" accept=".xlsx" required>
+
+                            <input class="form-control" type="file" id="archivoExcel" name="archivoExcel" accept=".xlsx, .xls" required>
                         </div>
                         
                         <div class="d-grid mt-4">
