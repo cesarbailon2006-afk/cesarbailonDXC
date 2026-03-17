@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using ProyectoExcel.Models.DAO;
 using System.Threading.Tasks;
 
-namespace ProyectoExcel.Controllers.HistoricoController
+namespace ProyectoExcel.Controllers
 {
     public class HistoricoController : Controller
     {
