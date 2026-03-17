@@ -61,26 +61,26 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            // 1. SELECT limpio sin asteriscos y con el nombre de tabla correcto
+            //  SELECT de los 18 campos
             var sql = @"
-        SELECT 
-            s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
-            s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
-            s.CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc,
-            e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
-            m.ManagerName, m.ManagerEmail,
-            d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.CodigoDePago, d.AmountInHours, d.CommentsNotes
-        FROM Solicitudes s
-        LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
-        LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
-        LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud"; // <-- Tabla en singular, como en el Histórico
+            SELECT 
+                s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
+                s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
+                s.CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc,
+                e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
+                m.ManagerName, m.ManagerEmail,
+                d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.CodigoDePago, d.AmountInHours, d.CommentsNotes
+            FROM Solicitudes s
+            LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
+            LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
+            LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud"; // <-- Tabla en singular, como en el Histórico
 
             using var cmd = new MySqlCommand(sql, conexion);
 
-            // Aquí es donde petaba (Línea 77). Al arreglar el SQL, ya pasará sin problemas.
+            
             using var reader = await cmd.ExecuteReaderAsync();
 
-            // 2. Mapeo seguro a prueba de DBNulls
+            //Mapeo 
             while (await reader.ReadAsync())
             {
                 var solicitud = new Solicitud
