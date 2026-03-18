@@ -1,0 +1,113 @@
+﻿@model ProyectoExcel.Models.Solicitud
+
+@{
+    ViewData["Title"] = "Detalles de Solicitud";
+}
+
+<div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Detalles de la Solicitud #@Model.IdSolicitud</h2>
+        <a asp-action="Index" class="btn btn-secondary">Volver al listado</a>
+    </div>
+    
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="card-title mb-0">Datos del Empleado</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5">Id Empleado:</dt>
+                        <dd class="col-sm-7">@Model.IdEmpleado</dd>
+                        <dt class="col-sm-5">Nombre:</dt>
+                        <dd class="col-sm-7">@(Model.Empleado?.NombreEmpleado ?? "-")</dd>
+                        <dt class="col-sm-5">Email:</dt>
+                        <dd class="col-sm-7">@(Model.Empleado?.EmployeeEmail ?? "-")</dd>
+                        <dt class="col-sm-5">Payrule:</dt>
+                        <dd class="col-sm-7">@(Model.Empleado?.CurrentEmployeePayrule ?? "-")</dd>
+                        <dt class="col-sm-5">Accrual Profile:</dt>
+                        <dd class="col-sm-7">@(Model.Empleado?.CurrentEmployeeAccrualProfile ?? "-")</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-info text-white">
+                    <h5 class="card-title mb-0">Datos del Manager</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-5">Manager ID:</dt>
+                        <dd class="col-sm-7">@Model.ManagerID</dd>
+                        <dt class="col-sm-5">Nombre:</dt>
+                        <dd class="col-sm-7">@(Model.Manager?.ManagerName ?? "-")</dd>
+                        <dt class="col-sm-5">Email:</dt>
+                        <dd class="col-sm-7">@(Model.Manager?.ManagerEmail ?? "-")</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white d-flex justify-content-between">
+                    <h5 class="card-title mb-0">Información de la Solicitud</h5>
+                    @if (Model.Validada)
+                    {
+                        <span class="badge bg-success">Validada</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark">Pendiente</span>
+                    }
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <dl class="row">
+                                <dt class="col-sm-5">Tipo de Petición:</dt>
+                                <dd class="col-sm-7">@(Model.RequestType ?? "-")</dd>
+                                <dt class="col-sm-5">Subtipo:</dt>
+                                <dd class="col-sm-7">@(Model.RequestSubtype ?? "-")</dd>
+                                <dt class="col-sm-5">Estado Actual:</dt>
+                                <dd class="col-sm-7">@(Model.CurrentRequestStatus ?? "-")</dd>
+                                <dt class="col-sm-5">Desc. Estado:</dt>
+                                <dd class="col-sm-7">@(Model.CurrentRequestStatusDesc ?? "-")</dd>
+                                <dt class="col-sm-5">Fecha Creación:</dt>
+                                <dd class="col-sm-7">@Model.DateCreated.ToShortDateString()</dd>
+                                <dt class="col-sm-5">Fecha Primer Envío:</dt>
+                                <dd class="col-sm-7">@Model.DateFirstSubmitted.ToShortDateString()</dd>
+                            </dl>
+                        </div>
+                        <div class="col-md-6">
+                            <dl class="row">
+                                <dt class="col-sm-5">Fecha Inicio:</dt>
+                                <dd class="col-sm-7">@(Model.detalles != null && Model.detalles.FechaInicio != DateTime.MinValue ? Model.detalles.FechaInicio.ToShortDateString() : "-")</dd>
+                                
+                                <dt class="col-sm-5">Fecha Fin:</dt>
+                                <dd class="col-sm-7">@(Model.detalles != null && Model.detalles.FechaFin != DateTime.MinValue ? Model.detalles.FechaFin.ToShortDateString() : "-")</dd>
+                                
+                                <dt class="col-sm-5">Código de Pago:</dt>
+                                <dd class="col-sm-7">@(Model.detalles?.CodigoDePago ?? "-")</dd>
+                                <dt class="col-sm-5">Horas:</dt>
+                                <dd class="col-sm-7">@(Model.detalles?.AmountInHours.ToString("0.##") ?? "-")</dd>
+                                <dt class="col-sm-5">Comentarios/Notas:</dt>
+                                <dd class="col-sm-7">
+                                    <div class="p-2 bg-light border rounded">
+                                        @(string.IsNullOrEmpty(Model.detalles?.CommentsNotes) ? "Sin comentarios" : Model.detalles.CommentsNotes)
+                                    </div>
+                                </dd>
+                            </dl>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer text-end">
+                    <a asp-action="Edit" asp-route-id="@Model.IdSolicitud" class="btn btn-warning fw-bold">Editar Solicitud</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

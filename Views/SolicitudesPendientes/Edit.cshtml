@@ -1,1 +1,145 @@
-﻿
+﻿@model ProyectoExcel.Models.Solicitud
+
+@{
+    ViewData["Title"] = "Editar Solicitud";
+}
+
+<div class="container mt-4 mb-5">
+    <form asp-action="Edit" method="post">
+        <input type="hidden" asp-for="IdSolicitud" />
+        
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2>Editar Solicitud #@Model.IdSolicitud</h2>
+            <div>
+                <a asp-action="Index" class="btn btn-secondary me-2">Cancelar</a>
+                <button type="submit" class="btn btn-success fw-bold">Guardar Cambios</button>
+            </div>
+        </div>
+        
+        <div class="row">
+            <div class="col-md-6 mb-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="card-title mb-0">Datos del Empleado</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3 align-items-center">
+                            <label asp-for="IdEmpleado" class="col-sm-4 col-form-label fw-bold text-primary">Id Empleado:</label>
+                            <div class="col-sm-8">
+                                <input asp-for="IdEmpleado" class="form-control form-control-sm border-primary" type="number" />
+                            </div>
+                        </div>
+                        
+                        <dl class="row mb-0 mt-3 text-muted" style="font-size: 0.9em;">
+                            <dt class="col-sm-5">Nombre:</dt>
+                            <dd class="col-sm-7">@(Model.Empleado?.NombreEmpleado ?? "-")</dd>
+                            <dt class="col-sm-5">Email:</dt>
+                            <dd class="col-sm-7">@(Model.Empleado?.EmployeeEmail ?? "-")</dd>
+                            <dt class="col-sm-5">Payrule:</dt>
+                            <dd class="col-sm-7">@(Model.Empleado?.CurrentEmployeePayrule ?? "-")</dd>
+                            <dt class="col-sm-5">Accrual Profile:</dt>
+                            <dd class="col-sm-7">@(Model.Empleado?.CurrentEmployeeAccrualProfile ?? "-")</dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6 mb-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="card-title mb-0">Datos del Manager</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row mb-3 align-items-center">
+                            <label asp-for="ManagerID" class="col-sm-4 col-form-label fw-bold text-info">Manager ID:</label>
+                            <div class="col-sm-8">
+                                <input asp-for="ManagerID" class="form-control form-control-sm border-info" type="number" />
+                            </div>
+                        </div>
+
+                        <dl class="row mb-0 mt-3 text-muted" style="font-size: 0.9em;">
+                            <dt class="col-sm-5">Nombre:</dt>
+                            <dd class="col-sm-7">@(Model.Manager?.ManagerName ?? "-")</dd>
+                            <dt class="col-sm-5">Email:</dt>
+                            <dd class="col-sm-7">@(Model.Manager?.ManagerEmail ?? "-")</dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <h5 class="card-title mb-0">Información de la Solicitud</h5>
+                        
+                        <div class="form-check form-switch fs-6 mb-0">
+                            <input class="form-check-input" type="checkbox" asp-for="Validada" id="switchValidada">
+                                <label class="form-check-label text-white fw-bold" for="switchValidada">¿Validada?</label>
+                            </div>
+                        </div>
+                    
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6 border-end pe-4">
+                                    <div class="row mb-2 align-items-center">
+                                        <label asp-for="RequestType" class="col-sm-5 col-form-label fw-bold">Tipo de Petición:</label>
+                                        <div class="col-sm-7"><input asp-for="RequestType" class="form-control form-control-sm" /></div>
+                                    </div>
+                                    <div class="row mb-2 align-items-center">
+                                        <label asp-for="RequestSubtype" class="col-sm-5 col-form-label fw-bold">Subtipo:</label>
+                                        <div class="col-sm-7"><input asp-for="RequestSubtype" class="form-control form-control-sm" /></div>
+                                    </div>
+                                    <div class="row mb-2 align-items-center">
+                                        <label asp-for="CurrentRequestStatus" class="col-sm-5 col-form-label fw-bold">Estado Actual:</label>
+                                        <div class="col-sm-7"><input asp-for="CurrentRequestStatus" class="form-control form-control-sm" /></div>
+                                    </div>
+                                    <div class="row mb-2 align-items-center">
+                                        <label asp-for="CurrentRequestStatusDesc" class="col-sm-5 col-form-label fw-bold">Desc. Estado:</label>
+                                        <div class="col-sm-7"><input asp-for="CurrentRequestStatusDesc" class="form-control form-control-sm" /></div>
+                                    </div>
+                                    <div class="row mb-2 align-items-center">
+                                        <label asp-for="DateCreated" class="col-sm-5 col-form-label fw-bold">Fecha Creación:</label>
+                                        <div class="col-sm-7"><input asp-for="DateCreated" type="date" value="@Model.DateCreated.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+                                    </div>
+                                    <div class="row mb-2 align-items-center">
+                                        <label asp-for="DateFirstSubmitted" class="col-sm-5 col-form-label fw-bold">Primer Envío:</label>
+                                        <div class="col-sm-7"><input asp-for="DateFirstSubmitted" type="date" value="@Model.DateFirstSubmitted.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+                                    </div>
+                                </div>
+                            
+                                <div class="col-md-6 ps-4">
+                                    <div class="row mb-2 align-items-center">
+                                        <label asp-for="CurrentRequestStatusDate" class="col-sm-5 col-form-label fw-bold">Fecha Estado:</label>
+                                        <div class="col-sm-7"><input asp-for="CurrentRequestStatusDate" type="date" value="@Model.CurrentRequestStatusDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" /></div>
+                                    </div>
+                                    <div class="row mb-2 align-items-center">
+                                        <label asp-for="DaysSinceFirstSubmission" class="col-sm-5 col-form-label fw-bold">Días desde envío:</label>
+                                        <div class="col-sm-7"><input asp-for="DaysSinceFirstSubmission" type="number" class="form-control form-control-sm" /></div>
+                                    </div>
+                                
+                                    <hr class="my-4" />
+                                    <h6 class="text-secondary mb-3">Detalles de la Petición (Asociados)</h6>
+                                
+                                    <dl class="row text-muted" style="font-size: 0.9em;">
+                                        <dt class="col-sm-5">Fecha Inicio:</dt>
+                                        <dd class="col-sm-7">@(Model.detalles != null && Model.detalles.FechaInicio != DateTime.MinValue ? Model.detalles.FechaInicio.ToShortDateString() : "-")</dd>
+                                    
+                                        <dt class="col-sm-5">Fecha Fin:</dt>
+                                        <dd class="col-sm-7">@(Model.detalles != null && Model.detalles.FechaFin != DateTime.MinValue ? Model.detalles.FechaFin.ToShortDateString() : "-")</dd>
+                                    
+                                        <dt class="col-sm-5">Código de Pago:</dt>
+                                        <dd class="col-sm-7">@(Model.detalles?.CodigoDePago ?? "-")</dd>
+                                        <dt class="col-sm-5">Horas:</dt>
+                                        <dd class="col-sm-7">@(Model.detalles?.AmountInHours.ToString("0.##") ?? "-")</dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-footer bg-light text-end">
+                            <button type="submit" class="btn btn-success fw-bold px-4">Guardar Cambios</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>

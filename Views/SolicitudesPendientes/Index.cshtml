@@ -43,18 +43,59 @@
                             {
                                 <tr>
                                     <td>
-                                        @if (!item.Validada)
-                                        {
-                                            <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post">
-                                                <input type="hidden" name="id" value="@item.IdSolicitud" />
-                                                <button type="submit" class="btn btn-outline-dark btn-sm fw-bold">
+                                        <div class="d-flex gap-1">
+                                            @if (!item.Validada)
+                                            {
+                                                <button type="button" class="btn btn-outline-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
                                                     Validar
                                                 </button>
-                                            </form>
-                                        }
-                                        else
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success d-flex align-items-center">Validada</span>
+                                            }
+        
+                                            <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
+                                            <a asp-action="Details" asp-route-id="@item.IdSolicitud" class="btn btn-outline-info btn-sm fw-bold">Detalles</a>
+                                        </div>
+
+                                        @if (!item.Validada)
                                         {
-                                            <span class="badge bg-success">Validada</span>
+                                            <div class="modal fade" id="modalValidar-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarLabel-@item.IdSolicitud" aria-hidden="true">
+                                                <div class="modal-dialog modal-lg text-wrap" style="white-space: normal;">
+                                                    <div class="modal-content">
+                                                        <div class="modal-header bg-dark text-white">
+                                                            <h5 class="modal-title" id="modalValidarLabel-@item.IdSolicitud">Confirmar Validación de Solicitud #@item.IdSolicitud</h5>
+                                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                        </div>
+                                                        <div class="modal-body text-start">
+                                                            <h6 class="text-primary">Detalles del Empleado</h6>
+                                                            <p>
+                                                                <strong>Nombre:</strong> @(item.Empleado?.NombreEmpleado ?? "-")<br />
+                                                                <strong>Email:</strong> @(item.Empleado?.EmployeeEmail ?? "-")
+                                                            </p>
+
+                                                            <h6 class="text-primary mt-3">Detalles de la Solicitud</h6>
+                                                            <p>
+                                                                <strong>Subtipo:</strong> @item.RequestSubtype<br />
+                                                                <strong>Fechas:</strong> @(item.detalles?.FechaInicio.ToShortDateString()) al @(item.detalles?.FechaFin.ToShortDateString())<br />
+                                                                <strong>Horas:</strong> @(item.detalles?.AmountInHours.ToString("0.##") ?? "-")
+                                                            </p>
+                           
+                                                            <div class="alert alert-warning mt-3">
+                                                                ¿Estás seguro de que quieres validar esta solicitud?
+                                                            </div>
+                                                        </div>
+                                                        <div class="modal-footer">
+                                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                            <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post">
+                                                                <input type="hidden" name="id" value="@item.IdSolicitud" />
+                                                                <button type="submit" class="btn btn-success fw-bold">Confirmar Validación</button>
+                                                            </form>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         }
                                     </td>
                                     <td>@item.IdEmpleado</td>
