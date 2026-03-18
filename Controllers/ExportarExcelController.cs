@@ -23,8 +23,46 @@ namespace ProyectoExcel.Controllers
             try
             {
                 var stream = await _mySqlReaderService.ExportarExcelAsync();
-                var fileName = $"Solicitudes_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
-                
+                var fileName = $"Solicitudes_Completas_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+
+                return File(stream, 
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", 
+                    fileName);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = $"Error al generar el Excel: {ex.Message}";
+                return RedirectToAction("Index");
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> DescargarValidadas()
+        {
+            try
+            {
+                var stream = await _mySqlReaderService.ExportarSolicitudesValidadasAsync();
+                var fileName = $"Solicitudes_Correctas_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+
+                return File(stream, 
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", 
+                    fileName);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = $"Error al generar el Excel: {ex.Message}";
+                return RedirectToAction("Index");
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> DescargarConErrores()
+        {
+            try
+            {
+                var stream = await _mySqlReaderService.ExportarSolicitudesConErroresAsync();
+                var fileName = $"Solicitudes_Errores_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+
                 return File(stream, 
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", 
                     fileName);
