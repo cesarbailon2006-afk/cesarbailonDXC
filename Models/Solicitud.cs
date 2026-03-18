@@ -14,6 +14,7 @@ public class Solicitud
     public string CurrentRequestStatus { get; set; }
     public DateTime CurrentRequestStatusDate { get; set; }
     public string CurrentRequestStatusDesc { get; set; }
+    public bool Validada { get; set; }
 
     // Relaciones
     public Empleado Empleado { get; set; }

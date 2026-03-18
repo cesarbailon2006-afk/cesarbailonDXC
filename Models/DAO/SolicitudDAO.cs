@@ -28,8 +28,8 @@ namespace ProyectoExcel.Models.DAO
             {
                 var sql = @"INSERT IGNORE INTO Solicitudes 
                     (IdSolicitud, IdEmpleado, ManagerID, RequestType, RequestSubtype, DateCreated, 
-                     DateFirstSubmitted, DaysSinceFirstSubmission, CurrentRequestStatus, CurrentRequestStatusDate, CurrentRequestStatusDesc) 
-                    VALUES (@id, @idEmp, @idMan, @reqType, @reqSub, @dCre, @dSub, @days, @status, @statusDate, @statusDesc)";
+                     DateFirstSubmitted, DaysSinceFirstSubmission, CurrentRequestStatus, CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada) 
+                    VALUES (@id, @idEmp, @idMan, @reqType, @reqSub, @dCre, @dSub, @days, @status, @statusDate, @statusDesc, @validada)";
 
                 using var cmd = new MySqlCommand(sql, conexion);
                 cmd.Parameters.AddWithValue("@id", s.IdSolicitud);
@@ -43,6 +43,7 @@ namespace ProyectoExcel.Models.DAO
                 cmd.Parameters.AddWithValue("@status", s.CurrentRequestStatus);
                 cmd.Parameters.AddWithValue("@statusDate", s.CurrentRequestStatusDate);
                 cmd.Parameters.AddWithValue("@statusDesc", s.CurrentRequestStatusDesc);
+                cmd.Parameters.AddWithValue("@validada", s.Validada);
 
                 int rowsAffected = await cmd.ExecuteNonQueryAsync();
 
@@ -66,14 +67,14 @@ namespace ProyectoExcel.Models.DAO
             SELECT 
                 s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
                 s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
-                s.CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc,
+                s.CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
                 e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
                 m.ManagerName, m.ManagerEmail,
                 d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.CodigoDePago, d.AmountInHours, d.CommentsNotes
             FROM Solicitudes s
             LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
             LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
-            LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud"; 
+            LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud";
 
             using var cmd = new MySqlCommand(sql, conexion);
 
@@ -99,6 +100,7 @@ namespace ProyectoExcel.Models.DAO
                     DateFirstSubmitted = reader["DateFirstSubmitted"] != DBNull.Value ? Convert.ToDateTime(reader["DateFirstSubmitted"]) : DateTime.MinValue,
                     DaysSinceFirstSubmission = reader["DaysSinceFirstSubmission"] != DBNull.Value ? Convert.ToInt32(reader["DaysSinceFirstSubmission"]) : 0,
                     CurrentRequestStatusDate = reader["CurrentRequestStatusDate"] != DBNull.Value ? Convert.ToDateTime(reader["CurrentRequestStatusDate"]) : DateTime.MinValue,
+                    Validada = reader["Validada"] != DBNull.Value && Convert.ToBoolean(reader["Validada"]),
 
                     // Datos del Empleado 
                     Empleado = new Empleado
@@ -133,6 +135,27 @@ namespace ProyectoExcel.Models.DAO
                 solicitudes.Add(solicitud);
             }
             return solicitudes;
+        }
+
+        public async Task ValidarAsync(int idSolicitud)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = "UPDATE Solicitudes SET Validada = true WHERE IdSolicitud = @id";
+            using var cmd = new MySqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@id", idSolicitud);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        public async Task ValidarTodasAsync()
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = "UPDATE Solicitudes SET Validada = true WHERE Validada = false";
+            using var cmd = new MySqlCommand(sql, conexion);
+            await cmd.ExecuteNonQueryAsync();
         }
     }
 

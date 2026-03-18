@@ -36,6 +36,7 @@ namespace ProyectoExcel.Models.DAO
                     s.DateFirstSubmitted,
                     s.CurrentRequestStatus,
                     s.CurrentRequestStatusDate,
+                    s.Validada,
                     d.FechaInicio,
                     d.FechaFin,
                     d.CodigoDePago,
@@ -45,6 +46,7 @@ namespace ProyectoExcel.Models.DAO
                 INNER JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
                 INNER JOIN Managers m ON s.ManagerID = m.ManagerID
                 LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                WHERE s.Validada = true
                 ORDER BY s.DateFirstSubmitted DESC";
 
             using var cmd = new MySqlCommand(sql, conexion);
@@ -63,6 +65,7 @@ namespace ProyectoExcel.Models.DAO
                     ManagerEmail = reader.IsDBNull(reader.GetOrdinal("ManagerEmail")) ? "" : reader.GetString("ManagerEmail"),
                     IdSolicitud = reader.GetInt32("IdSolicitud"),
                     RequestSubtype = reader.IsDBNull(reader.GetOrdinal("RequestSubtype")) ? "" : reader.GetString("RequestSubtype"),
+                    Validada = reader.GetBoolean("Validada"),
                     DateCreated = reader.IsDBNull(reader.GetOrdinal("DateCreated")) ? null : reader.GetDateTime("DateCreated"),
                     DateFirstSubmitted = reader.GetDateTime("DateFirstSubmitted"),
                     CurrentRequestStatus = reader.IsDBNull(reader.GetOrdinal("CurrentRequestStatus")) ? "" : reader.GetString("CurrentRequestStatus"),

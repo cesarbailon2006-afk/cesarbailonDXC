@@ -9,7 +9,18 @@
 
     <div class="row">
         <div class="col-12 mb-5">
-            <h4 class="text-success">Solicitudes Correctas (Aparentemente)</h4>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h4 class="text-success mb-0">Solicitudes Correctas (Pendientes de Validación)</h4>
+                @if (Model != null && Model.Any(s => !s.Validada))
+                {
+                    <form asp-action="ValidarTodas" method="post">
+                        <button type="submit" class="btn btn-success btn-sm"
+                                onclick="return confirm('¿Validar todas las solicitudes pendientes? Una vez validadas aparecerán en el Histórico.')">
+                            ✅ Validar Todas
+                        </button>
+                    </form>
+                }
+            </div>
             <div class="table-responsive border shadow-sm" style="max-height: 400px; overflow-y: auto;">
                 <table class="table table-success table-striped table-hover mb-0 text-nowrap" style="white-space: nowrap;">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
@@ -32,6 +43,8 @@
                             <th>Amount In Hours</th>
                             <th>Id. de solicitud</th>
                             <th>Comments/Notes</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -58,12 +71,32 @@
                                     <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
                                     <td>@item.IdSolicitud</td>
                                     <td>@(item.detalles?.CommentsNotes ?? "-")</td>
+                                    <td>
+                                        <span class="badge @(item.Validada ? "bg-success" : "bg-warning text-dark")">
+                                            @(item.Validada ? "Validada" : "Pendiente")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @if (!item.Validada)
+                                        {
+                                            <form asp-action="Validar" method="post" style="display:inline;">
+                                                <input type="hidden" name="id" value="@item.IdSolicitud" />
+                                                <button type="submit" class="btn btn-outline-success btn-sm">
+                                                    ✅ Validar
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">—</span>
+                                        }
+                                    </td>
                                 </tr>
                             }
                         }
                         else
                         {
-                            <tr><td colspan="18" class="text-center">No hay datos disponibles.</td></tr>
+                            <tr><td colspan="20" class="text-center">No hay datos disponibles.</td></tr>
                         }
                     </tbody>
                 </table>
