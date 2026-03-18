@@ -62,20 +62,20 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            // traemos las columnas necesarias y sin duplicados.
+            //traemos las columnas necesarias 
             
             var sql = @"
-            SELECT 
-                s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
-                s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
-                s.CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
-                e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
-                m.ManagerName, m.ManagerEmail,
-                d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.CodigoDePago, d.AmountInHours, d.CommentsNotes
-            FROM Solicitudes s
-            LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
-            LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
-            LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud";
+        SELECT 
+            s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
+            s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
+            s.CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
+            e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
+            m.ManagerName, m.ManagerEmail,
+            d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.CodigoDePago, d.AmountInHours, d.CommentsNotes
+        FROM Solicitudes s
+        LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
+        LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
+        LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud";
 
             using var cmd = new MySqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
@@ -84,7 +84,7 @@ namespace ProyectoExcel.Models.DAO
             {
                 var solicitud = new Solicitud
                 {
-                    // DATOS SOLICITUD 
+                    // DATOS SOLICITUD
                     IdSolicitud = reader.GetInt32("IdSolicitud"),
                     IdEmpleado = reader.IsDBNull(reader.GetOrdinal("IdEmpleado")) ? 0 : reader.GetInt32("IdEmpleado"),
                     ManagerID = reader.IsDBNull(reader.GetOrdinal("ManagerID")) ? 0 : reader.GetInt32("ManagerID"),
@@ -94,12 +94,13 @@ namespace ProyectoExcel.Models.DAO
                     CurrentRequestStatus = reader.IsDBNull(reader.GetOrdinal("CurrentRequestStatus")) ? null : reader.GetString("CurrentRequestStatus"),
                     CurrentRequestStatusDesc = reader.IsDBNull(reader.GetOrdinal("CurrentRequestStatusDesc")) ? null : reader.GetString("CurrentRequestStatusDesc"),
 
-DateCreated = reader.IsDBNull(reader.GetOrdinal("DateCreated")) ? DateTime.MinValue : reader.GetDateTime("DateCreated"),
-DateFirstSubmitted = reader.IsDBNull(reader.GetOrdinal("DateFirstSubmitted")) ? DateTime.MinValue : reader.GetDateTime("DateFirstSubmitted"),
-DaysSinceFirstSubmission = reader.IsDBNull(reader.GetOrdinal("DaysSinceFirstSubmission")) ? 0 : reader.GetInt32("DaysSinceFirstSubmission"),
-CurrentRequestStatusDate = reader.IsDBNull(reader.GetOrdinal("CurrentRequestStatusDate")) ? DateTime.MinValue : reader.GetDateTime("CurrentRequestStatusDate"),
+                    DateCreated = reader.IsDBNull(reader.GetOrdinal("DateCreated")) ? DateTime.MinValue : reader.GetDateTime("DateCreated"),
+                    DateFirstSubmitted = reader.IsDBNull(reader.GetOrdinal("DateFirstSubmitted")) ? DateTime.MinValue : reader.GetDateTime("DateFirstSubmitted"),
+                    DaysSinceFirstSubmission = reader.IsDBNull(reader.GetOrdinal("DaysSinceFirstSubmission")) ? 0 : reader.GetInt32("DaysSinceFirstSubmission"),
+                    CurrentRequestStatusDate = reader.IsDBNull(reader.GetOrdinal("CurrentRequestStatusDate")) ? DateTime.MinValue : reader.GetDateTime("CurrentRequestStatusDate"),
 
-Validada = reader.IsDBNull(reader.GetOrdinal("Validada")) ? false : reader.GetBoolean("Validada"),
+                    
+                    Validada = reader.IsDBNull(reader.GetOrdinal("Validada")) ? false : reader.GetBoolean("Validada"),
 
                     //DATOS DEL EMPLEADO
                     Empleado = new Empleado
@@ -111,7 +112,7 @@ Validada = reader.IsDBNull(reader.GetOrdinal("Validada")) ? false : reader.GetBo
                         CurrentEmployeeAccrualProfile = reader.IsDBNull(reader.GetOrdinal("CurrentEmployeeAccrualProfile")) ? null : reader.GetString("CurrentEmployeeAccrualProfile")
                     },
 
-                    //DATOS DEL MANAGER
+                    // DATOS DEL MANAGER 
                     Manager = new Manager
                     {
                         ManagerID = reader.IsDBNull(reader.GetOrdinal("ManagerID")) ? 0 : reader.GetInt32("ManagerID"),
@@ -119,7 +120,7 @@ Validada = reader.IsDBNull(reader.GetOrdinal("Validada")) ? false : reader.GetBo
                         ManagerEmail = reader.IsDBNull(reader.GetOrdinal("ManagerEmail")) ? null : reader.GetString("ManagerEmail")
                     },
 
-                    //DATOS DEL DETALLE
+                    // DATOS DEL DETALLE 
                     detalles = new DetalleSolicitud
                     {
                         IdDetalle = reader.IsDBNull(reader.GetOrdinal("IdDetalle")) ? 0 : reader.GetInt32("IdDetalle"),
@@ -136,16 +137,6 @@ Validada = reader.IsDBNull(reader.GetOrdinal("Validada")) ? false : reader.GetBo
             }
             return solicitudes;
         }
-        public async Task ValidarAsync(int idSolicitud)
-        {
-            using var conexion = _db.GetConnection();
-            await conexion.OpenAsync();
-
-            var sql = "UPDATE Solicitudes SET Validada = true WHERE IdSolicitud = @id";
-            using var cmd = new MySqlCommand(sql, conexion);
-            cmd.Parameters.AddWithValue("@id", idSolicitud);
-            await cmd.ExecuteNonQueryAsync();
-        }
 
         public async Task ValidarTodasAsync()
         {
@@ -154,6 +145,20 @@ Validada = reader.IsDBNull(reader.GetOrdinal("Validada")) ? false : reader.GetBo
 
             var sql = "UPDATE Solicitudes SET Validada = true WHERE Validada = false";
             using var cmd = new MySqlCommand(sql, conexion);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        // Actualiza la validacion de la solicitud 
+        public async Task ValidarSolicitudAsync(int idSolicitud)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = "UPDATE Solicitudes SET Validada = 1 WHERE IdSolicitud = @id";
+
+            using var cmd = new MySqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@id", idSolicitud);
+
             await cmd.ExecuteNonQueryAsync();
         }
     }
