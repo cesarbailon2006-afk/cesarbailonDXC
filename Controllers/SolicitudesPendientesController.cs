@@ -20,5 +20,19 @@ namespace ProyectoExcel.Controllers
             var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
             return View(solicitudes);
         }
+
+        //boton validar
+        [HttpPost]
+        public async Task<IActionResult> Validar(int id)
+        {
+            if (id > 0)
+            {
+                // Llamamos al DAO para actualizar la base de datos
+                await _solicitudDAO.ValidarSolicitudAsync(id);
+            }
+
+            // Recargamos la página 
+            return RedirectToAction(nameof(Index));
+        }
     }
 }

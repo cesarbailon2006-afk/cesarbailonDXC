@@ -92,6 +92,7 @@ namespace ProyectoExcel.Services
                             IdSolicitud = idSolicitud,
                             IdEmpleado = idEmpleado,
                             ManagerID = idManager,
+
                             RequestType = row[8]?.ToString(),
                             RequestSubtype = row[9]?.ToString(),
                             DateCreated = ParseDate(row[10]),
@@ -100,15 +101,17 @@ namespace ProyectoExcel.Services
                             CurrentRequestStatus = row[13]?.ToString(),
                             CurrentRequestStatusDate = ParseDate(row[14]),
                             CurrentRequestStatusDesc = row[15]?.ToString(),
+                            Validada = false,
 
                             Empleado = empleado,
                             Manager = manager
+
                         };
 
                         // 4. CREAR DETALLE DE SOLICITUD
                         solicitud.detalles = new DetalleSolicitud
                         {
-                            IdSolicitud = idSolicitud,
+                            IdSolicitud= idSolicitud,
                             FechaInicio = ParseDate(row[16]),
                             FechaFin = ParseDate(row[17]),
                             HoraInicio = ParseTime(row[18]),
@@ -120,8 +123,7 @@ namespace ProyectoExcel.Services
                             OverrideShift = ParseBool(row[24]),
                             CreateOpenShift = ParseBool(row[25]),
                             AutomaticApproval = ParseBool(row[26]),
-                            CommentsNotes = row[28]?.ToString(),
-                            Solicitud = solicitud
+                            CommentsNotes = row[28]?.ToString()
                         };
 
                         // Añadir a las listas

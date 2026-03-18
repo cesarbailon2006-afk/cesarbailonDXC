@@ -14,6 +14,7 @@
                 <table class="table table-success table-striped table-hover mb-0 text-nowrap" style="white-space: nowrap;">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
+                            <th>Acción</th>
                             <th>Id. Empleado</th>
                             <th>Nombre empleado</th>
                             <th>Employee E-mail</th>
@@ -32,6 +33,8 @@
                             <th>Amount In Hours</th>
                             <th>Id. de solicitud</th>
                             <th>Comments/Notes</th>
+                            
+                            
                         </tr>
                     </thead>
                     <tbody>
@@ -40,6 +43,21 @@
                             foreach (var item in Model)
                             {
                                 <tr>
+                                    <td>
+                                        @if (!item.Validada)
+                                        {
+                                            <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post">
+                                                <input type="hidden" name="id" value="@item.IdSolicitud" />
+                                                <button type="submit" class="btn btn-outline-dark btn-sm fw-bold">
+                                                    Validar
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-dark">Validada</span>
+                                        }
+                                    </td>
                                     <td>@item.IdEmpleado</td>
                                     <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
                                     <td>@(item.Empleado?.EmployeeEmail ?? "-")</td>
@@ -58,6 +76,7 @@
                                     <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
                                     <td>@item.IdSolicitud</td>
                                     <td>@(item.detalles?.CommentsNotes ?? "-")</td>
+                                    
                                 </tr>
                             }
                         }
@@ -76,6 +95,7 @@
                 <table class="table table-danger table-striped table-hover mb-0 text-nowrap" style="white-space: nowrap;">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
+                            <th>Acción</th>
                             <th>Id. Empleado</th>
                             <th>Nombre empleado</th>
                             <th>Employee E-mail</th>
@@ -94,6 +114,8 @@
                             <th>Amount In Hours</th>
                             <th>Id. de solicitud</th>
                             <th>Comments/Notes</th>
+                            
+                            
                         </tr>
                     </thead>
                     <tbody>
@@ -102,6 +124,21 @@
                             foreach (var item in Model)
                             {
                                 <tr>
+                                    <td>
+                                        @if (!item.Validada)
+                                        {
+                                            <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post">
+                                                <input type="hidden" name="id" value="@item.IdSolicitud" />
+                                                <button type="submit" class="btn btn-outline-dark btn-sm fw-bold">
+                                                    Validar
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-dark">Validada</span>
+                                        }
+                                    </td>
                                     <td>@item.IdEmpleado</td>
                                     <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
                                     <td>@(item.Empleado?.EmployeeEmail ?? "-")</td>
@@ -120,6 +157,7 @@
                                     <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
                                     <td>@item.IdSolicitud</td>
                                     <td>@(item.detalles?.CommentsNotes ?? "-")</td>
+                                    
                                 </tr>
                             }
                         }
