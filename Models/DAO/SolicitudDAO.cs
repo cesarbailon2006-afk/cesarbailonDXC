@@ -28,8 +28,8 @@ namespace ProyectoExcel.Models.DAO
             {
                 var sql = @"INSERT IGNORE INTO Solicitudes 
                     (IdSolicitud, IdEmpleado, ManagerID, RequestType, RequestSubtype, DateCreated, 
-                     DateFirstSubmitted, DaysSinceFirstSubmission, CurrentRequestStatus, CurrentRequestStatusDate, CurrentRequestStatusDesc) 
-                    VALUES (@id, @idEmp, @idMan, @reqType, @reqSub, @dCre, @dSub, @days, @status, @statusDate, @statusDesc)";
+                     DateFirstSubmitted, DaysSinceFirstSubmission, CurrentRequestStatus, CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada) 
+                    VALUES (@id, @idEmp, @idMan, @reqType, @reqSub, @dCre, @dSub, @days, @status, @statusDate, @statusDesc, @validada)";
 
                 using var cmd = new MySqlCommand(sql, conexion);
                 cmd.Parameters.AddWithValue("@id", s.IdSolicitud);
@@ -62,8 +62,8 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            // traemos las columnas necesarias y sin duplicados.
-            
+            //traemos las columnas necesarias 
+
             var sql = @"
         SELECT 
             s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
@@ -84,7 +84,7 @@ namespace ProyectoExcel.Models.DAO
             {
                 var solicitud = new Solicitud
                 {
-                    // DATOS SOLICITUD 
+                    // DATOS SOLICITUD
                     IdSolicitud = reader.GetInt32("IdSolicitud"),
                     IdEmpleado = reader.IsDBNull(reader.GetOrdinal("IdEmpleado")) ? 0 : reader.GetInt32("IdEmpleado"),
                     ManagerID = reader.IsDBNull(reader.GetOrdinal("ManagerID")) ? 0 : reader.GetInt32("ManagerID"),
@@ -99,6 +99,7 @@ namespace ProyectoExcel.Models.DAO
                     DaysSinceFirstSubmission = reader.IsDBNull(reader.GetOrdinal("DaysSinceFirstSubmission")) ? 0 : reader.GetInt32("DaysSinceFirstSubmission"),
                     CurrentRequestStatusDate = reader.IsDBNull(reader.GetOrdinal("CurrentRequestStatusDate")) ? DateTime.MinValue : reader.GetDateTime("CurrentRequestStatusDate"),
 
+
                     Validada = reader.IsDBNull(reader.GetOrdinal("Validada")) ? false : reader.GetBoolean("Validada"),
 
                     //DATOS DEL EMPLEADO
@@ -111,7 +112,7 @@ namespace ProyectoExcel.Models.DAO
                         CurrentEmployeeAccrualProfile = reader.IsDBNull(reader.GetOrdinal("CurrentEmployeeAccrualProfile")) ? null : reader.GetString("CurrentEmployeeAccrualProfile")
                     },
 
-                    //DATOS DEL MANAGER
+                    // DATOS DEL MANAGER 
                     Manager = new Manager
                     {
                         ManagerID = reader.IsDBNull(reader.GetOrdinal("ManagerID")) ? 0 : reader.GetInt32("ManagerID"),
@@ -119,7 +120,7 @@ namespace ProyectoExcel.Models.DAO
                         ManagerEmail = reader.IsDBNull(reader.GetOrdinal("ManagerEmail")) ? null : reader.GetString("ManagerEmail")
                     },
 
-                    //DATOS DEL DETALLE
+                    // DATOS DEL DETALLE 
                     detalles = new DetalleSolicitud
                     {
                         IdDetalle = reader.IsDBNull(reader.GetOrdinal("IdDetalle")) ? 0 : reader.GetInt32("IdDetalle"),
@@ -136,6 +137,7 @@ namespace ProyectoExcel.Models.DAO
             }
             return solicitudes;
         }
+
         // Actualiza la validacion de la solicitud 
         public async Task ValidarSolicitudAsync(int idSolicitud)
         {
