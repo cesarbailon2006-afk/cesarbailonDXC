@@ -50,7 +50,7 @@ namespace ProyectoExcel.Services
                         // Evitar procesar filas completamente vacías
                         if (row.IsNull(0) || string.IsNullOrWhiteSpace(row[0].ToString())) continue;
 
-                        // ---- LECTURA DE DATOS BÁSICOS ----
+                        // LECTURA DE DATOS BÁSICOS 
                         // En ExcelDataReader las columnas empiezan en 0 (A=0, B=1, C=2...)
                         int.TryParse(row[0].ToString(), out int idEmpleado);     
                         int.TryParse(row[5].ToString(), out int idManager);      
@@ -137,7 +137,7 @@ namespace ProyectoExcel.Services
             return (dicEmpleados.Values.ToList(), dicManagers.Values.ToList(), listaSolicitudes);
         }
 
-        // --- MÉTODOS AUXILIARES ---
+        // MÉTODOS AUXILIARES 
 
         private DateTime ParseDate(object cell)
         {
