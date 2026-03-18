@@ -16,7 +16,7 @@ namespace ProyectoExcel.Services
             var dicManagers = new Dictionary<int, Manager>();
             var listaSolicitudes = new List<Solicitud>();
 
-            //  Requerido en .NET para poder leer archivos antiguos (.xls)
+            // para poder leer archivos .xls
             System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
 
             using (var stream = File.Open(rutaArchivo, FileMode.Open, FileAccess.Read))
@@ -28,7 +28,7 @@ namespace ProyectoExcel.Services
                     var result = reader.AsDataSet();
                     var dataTable = result.Tables[0]; // Nos quedamos con la primera hoja
 
-                    // 1. Buscar la fila de cabeceras dinámicamente
+                    // Busca la fila de cabeceras dinámicamente
                     int headerRowIndex = -1;
                     for (int i = 0; i < dataTable.Rows.Count; i++)
                     {
@@ -42,7 +42,7 @@ namespace ProyectoExcel.Services
 
                     if (headerRowIndex == -1) throw new Exception("Cabecera de datos no encontrada en el documento Excel.");
 
-                    // 2. Iterar sobre las filas de datos (empieza justo debajo de la cabecera)
+                    //Iterar sobre las filas de datos 
                     for (int i = headerRowIndex + 1; i < dataTable.Rows.Count; i++)
                     {
                         var row = dataTable.Rows[i];
@@ -52,13 +52,13 @@ namespace ProyectoExcel.Services
 
                         // ---- LECTURA DE DATOS BÁSICOS ----
                         // En ExcelDataReader las columnas empiezan en 0 (A=0, B=1, C=2...)
-                        int.TryParse(row[0].ToString(), out int idEmpleado);      // Columna 1 en el Excel
-                        int.TryParse(row[5].ToString(), out int idManager);       // Columna 6 en el Excel
-                        int.TryParse(row[27].ToString(), out int idSolicitud);    // Columna 28 en el Excel
+                        int.TryParse(row[0].ToString(), out int idEmpleado);     
+                        int.TryParse(row[5].ToString(), out int idManager);      
+                        int.TryParse(row[27].ToString(), out int idSolicitud);    
 
                         if (idEmpleado == 0 || idSolicitud == 0) continue;
 
-                        // ---- 1. GESTIONAR EMPLEADO ----
+                        //  1. GESTIONAR EMPLEADO 
                         if (!dicEmpleados.TryGetValue(idEmpleado, out Empleado empleado))
                         {
                             empleado = new Empleado
@@ -73,7 +73,7 @@ namespace ProyectoExcel.Services
                             dicEmpleados.Add(idEmpleado, empleado);
                         }
 
-                        // ---- 2. GESTIONAR MANAGER ----
+                        // 2. GESTIONAR MANAGER 
                         if (!dicManagers.TryGetValue(idManager, out Manager manager))
                         {
                             manager = new Manager
@@ -86,7 +86,7 @@ namespace ProyectoExcel.Services
                             dicManagers.Add(idManager, manager);
                         }
 
-                        // ---- 3. CREAR SOLICITUD ----
+                        // 3. CREAR SOLICITUD 
                         var solicitud = new Solicitud
                         {
                             IdSolicitud = idSolicitud,
@@ -105,7 +105,7 @@ namespace ProyectoExcel.Services
                             Manager = manager
                         };
 
-                        // ---- 4. CREAR DETALLE DE SOLICITUD ----
+                        // 4. CREAR DETALLE DE SOLICITUD
                         solicitud.detalles = new DetalleSolicitud
                         {
                             IdSolicitud = idSolicitud,

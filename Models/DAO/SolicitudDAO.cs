@@ -73,7 +73,7 @@ namespace ProyectoExcel.Models.DAO
             FROM Solicitudes s
             LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
             LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
-            LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud"; // <-- Tabla en singular, como en el Histórico
+            LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud"; 
 
             using var cmd = new MySqlCommand(sql, conexion);
 
