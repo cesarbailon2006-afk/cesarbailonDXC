@@ -22,12 +22,7 @@ namespace ProyectoExcel.Controllers
         }
 
 
-        [HttpPost]
-        public async Task<IActionResult> ValidarTodas()
-        {
-            await _solicitudDAO.ValidarTodasAsync();
-            return RedirectToAction("Index");
-        }
+       
         //boton validar
         [HttpPost]
         public async Task<IActionResult> Validar(int id)

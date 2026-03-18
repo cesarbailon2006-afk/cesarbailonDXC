@@ -63,7 +63,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             //traemos las columnas necesarias 
-            
+
             var sql = @"
         SELECT 
             s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
@@ -99,7 +99,7 @@ namespace ProyectoExcel.Models.DAO
                     DaysSinceFirstSubmission = reader.IsDBNull(reader.GetOrdinal("DaysSinceFirstSubmission")) ? 0 : reader.GetInt32("DaysSinceFirstSubmission"),
                     CurrentRequestStatusDate = reader.IsDBNull(reader.GetOrdinal("CurrentRequestStatusDate")) ? DateTime.MinValue : reader.GetDateTime("CurrentRequestStatusDate"),
 
-                    
+
                     Validada = reader.IsDBNull(reader.GetOrdinal("Validada")) ? false : reader.GetBoolean("Validada"),
 
                     //DATOS DEL EMPLEADO
@@ -136,16 +136,6 @@ namespace ProyectoExcel.Models.DAO
                 solicitudes.Add(solicitud);
             }
             return solicitudes;
-        }
-
-        public async Task ValidarTodasAsync()
-        {
-            using var conexion = _db.GetConnection();
-            await conexion.OpenAsync();
-
-            var sql = "UPDATE Solicitudes SET Validada = true WHERE Validada = false";
-            using var cmd = new MySqlCommand(sql, conexion);
-            await cmd.ExecuteNonQueryAsync();
         }
 
         // Actualiza la validacion de la solicitud 
