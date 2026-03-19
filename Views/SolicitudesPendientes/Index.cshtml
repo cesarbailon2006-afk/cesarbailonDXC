@@ -33,7 +33,7 @@
                             <th>Amount In Hours</th>
                             <th>Id. de solicitud</th>
                             <th>Comments/Notes</th>
-                            <th>Estado</th>
+                            
                         </tr>
                     </thead>
                     <tbody>
@@ -43,18 +43,112 @@
                             {
                                 <tr>
                                     <td>
-                                        @if (!item.Validada)
-                                        {
-                                            <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post">
-                                                <input type="hidden" name="id" value="@item.IdSolicitud" />
-                                                <button type="submit" class="btn btn-outline-dark btn-sm fw-bold">
+                                        <div class="d-flex gap-1">
+                                            @if (item.Validada)
+                                            {
+                                                <span class="badge bg-success">Validada</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning text-dark">Pendiente</span>
+                                            }
+                                            @if (item.Validada)
+                                            {
+                                                <form asp-action="Desvalidar" asp-route-id="@item.IdSolicitud" method="post" style="display: inline;">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm fw-bold">
+                                                        Desvalidar
+                                                    </button>
+                                                </form>
+                        
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="btn btn-outline-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
                                                     Validar
                                                 </button>
-                                            </form>
-                                        }
-                                        else
+
+                                            }
+        
+                                            <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
+                                        </div>
+
+                                        @if (!item.Validada)
                                         {
-                                            <span class="badge bg-dark">Validada</span>
+                                            <div class="modal fade" id="modalValidar-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarLabel-@item.IdSolicitud" aria-hidden="true">
+                                                <div class="modal-dialog modal-xl text-wrap" style="white-space: normal;">
+                                                    <div class="modal-content">
+                                                        <div class="modal-header bg-dark text-white">
+                                                            <h5 class="modal-title" id="modalValidarLabel-@item.IdSolicitud">Confirmar Validación de Solicitud #@item.IdSolicitud</h5>
+                                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                        </div>
+                
+                                                        <div class="modal-body text-start">
+                                                            <div class="row g-4">
+                                                                <div class="col-md-4">
+                                                                    <h6 class="text-primary border-bottom pb-2 fw-bold">1. Datos del Empleado</h6>
+                                                                    <p class="mb-1"><strong>Id Empleado:</strong> @item.IdEmpleado</p>
+                                                                    <p class="mb-1"><strong>Nombre:</strong> @(item.Empleado?.NombreEmpleado ?? "-")</p>
+                                                                    <p class="mb-1"><strong>Email:</strong> @(item.Empleado?.EmployeeEmail ?? "-")</p>
+                                                                    <p class="mb-1"><strong>Payrule:</strong> @(item.Empleado?.CurrentEmployeePayrule ?? "-")</p>
+                                                                </div>
+                        
+                                                                <div class="col-md-4 border-start">
+                                                                    <h6 class="text-info border-bottom pb-2 fw-bold">2. Datos del Manager</h6>
+                                                                    <p class="mb-1"><strong>Manager ID:</strong> @item.ManagerID</p>
+                                                                    <p class="mb-1"><strong>Nombre:</strong> @(item.Manager?.ManagerName ?? "-")</p>
+                                                                    <p class="mb-1"><strong>Email:</strong> @(item.Manager?.ManagerEmail ?? "-")</p>
+                                                                </div>
+                        
+                                                                <div class="col-md-4 border-start">
+                                                                    <h6 class="text-success border-bottom pb-2 fw-bold">3. Detalles de Pago</h6>
+                                                                    <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles != null && item.detalles.FechaInicio != DateTime.MinValue ? item.detalles.FechaInicio.ToShortDateString() : "-")</p>
+                                                                    <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles != null && item.detalles.FechaFin != DateTime.MinValue ? item.detalles.FechaFin.ToShortDateString() : "-")</p>
+                                                                    <p class="mb-1"><strong>Código de Pago:</strong> @(item.detalles?.CodigoDePago ?? "-")</p>
+                                                                    <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</p>
+                                                                </div>
+                        
+                                                                <div class="col-12 mt-4 bg-light p-3 rounded border">
+                                                                    <h6 class="text-secondary border-bottom pb-2 fw-bold">4. Información de la Solicitud</h6>
+                                                                    <div class="row">
+                                                                        <div class="col-md-4">
+                                                                            <p class="mb-1"><strong>Id Solicitud:</strong> @item.IdSolicitud</p>
+                                                                            
+                                                                            <p class="mb-1"><strong>Subtipo:</strong> @item.RequestSubtype</p>
+                                                                        </div>
+                                                                        <div class="col-md-4">
+                                                                            <p class="mb-1"><strong>Fecha Creación:</strong> @item.DateCreated.ToShortDateString()</p>
+                                                                            <p class="mb-1"><strong>Fecha 1º Envío:</strong> @item.DateFirstSubmitted.ToShortDateString()</p>
+                                                                        </div>
+                                                                        <div class="col-md-4">
+                                                                            <p class="mb-1"><strong>Estado Actual:</strong> @item.CurrentRequestStatus</p>
+                                                                            <p class="mb-1"><strong>Fecha Estado:</strong> @item.CurrentRequestStatusDate.ToShortDateString()</p>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+
+                                                                <div class="col-12 mt-3">
+                                                                    <h6 class="text-secondary fw-bold">5. Comentarios / Notas</h6>
+                                                                    <div class="p-2 bg-white border rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">
+                                                                        @(string.IsNullOrEmpty(item.detalles?.CommentsNotes) ? "Sin comentarios registrados en la base de datos." : item.detalles.CommentsNotes)
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+
+                                                            <div class="alert alert-warning mt-4 mb-0 fw-bold fs-5 text-center shadow-sm">
+                                                                <i class="bi bi-exclamation-triangle-fill me-2"></i> ¿Estás seguro de que deseas VALIDAR esta solicitud?
+                                                            </div>
+                                                        </div>
+                
+                                                        <div class="modal-footer bg-light">
+                                                            <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Cancelar</button>
+                                                            <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post">
+                                                                <input type="hidden" name="id" value="@item.IdSolicitud" />
+                                                                <button type="submit" class="btn btn-success fw-bold px-4">Confirmar Validación</button>
+                                                            </form>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         }
                                     </td>
                                     <td>@item.IdEmpleado</td>
@@ -75,11 +169,7 @@
                                     <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
                                     <td>@item.IdSolicitud</td>
                                     <td>@(item.detalles?.CommentsNotes ?? "-")</td>
-                                    <td>
-                                        <span class="badge @(item.Validada ? "bg-success" : "bg-warning text-dark")">
-                                            @(item.Validada ? "Validada" : "Pendiente")
-                                        </span>
-                                    </td>
+                                    
                                 </tr>
                             }
                         }
