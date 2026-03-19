@@ -138,7 +138,7 @@ namespace ProyectoExcel.Models.DAO
             return solicitudes;
         }
 
-        // Actualiza la validacion de la solicitud 
+        // valida la solicitud 
         public async Task ValidarSolicitudAsync(int idSolicitud)
         {
             using var conexion = _db.GetConnection();
@@ -151,6 +151,17 @@ namespace ProyectoExcel.Models.DAO
 
             await cmd.ExecuteNonQueryAsync();
         }
+        //desvalida la solicitud
+        public async Task DesvalidarSolicitudAsync(int idSolicitud)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+            var sql = "UPDATE Solicitudes SET Validada = 0 WHERE IdSolicitud = @id";
+            using var cmd = new MySqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@id", idSolicitud);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
 
 
         public async Task<Solicitud> ObtenerPorIdAsync(int id)
@@ -229,38 +240,78 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            var sql = @"UPDATE Solicitudes 
-                SET IdEmpleado = @idEmp,
-                    ManagerID = @idMan,
-                    RequestType = @reqType, 
-                    RequestSubtype = @reqSub, 
-                    DateCreated = @dCre,
-                    DateFirstSubmitted = @dSub,
-                    DaysSinceFirstSubmission = @days,
-                    CurrentRequestStatus = @status, 
-                    CurrentRequestStatusDate = @statusDate,
-                    CurrentRequestStatusDesc = @statusDesc,
-                    Validada = @validada
-                WHERE IdSolicitud = @id";
+            // SOLICITUDES 
+            var sqlSol = @"UPDATE Solicitudes 
+        SET IdEmpleado = @idEmp, 
+            ManagerID = @idMan, 
+            RequestSubtype = @reqSub, 
+            DateCreated = @dCre, 
+            DateFirstSubmitted = @dSub, 
+            CurrentRequestStatus = @status, 
+            CurrentRequestStatusDate = @statusDate 
+        WHERE IdSolicitud = @id";
 
-            using var cmd = new MySqlCommand(sql, conexion);
+            using var cmd1 = new MySqlCommand(sqlSol, conexion);
+            cmd1.Parameters.AddWithValue("@id", solicitud.IdSolicitud); // 17
+            cmd1.Parameters.AddWithValue("@idEmp", solicitud.IdEmpleado); // 1
+            cmd1.Parameters.AddWithValue("@idMan", solicitud.ManagerID); // 5
+            cmd1.Parameters.AddWithValue("@reqSub", solicitud.RequestSubtype ?? (object)DBNull.Value); // 8
+            cmd1.Parameters.AddWithValue("@dCre", solicitud.DateCreated); // 9
+            cmd1.Parameters.AddWithValue("@dSub", solicitud.DateFirstSubmitted); // 10
+            cmd1.Parameters.AddWithValue("@status", solicitud.CurrentRequestStatus ?? (object)DBNull.Value); // 11
+            cmd1.Parameters.AddWithValue("@statusDate", solicitud.CurrentRequestStatusDate); // 12
+            await cmd1.ExecuteNonQueryAsync();
 
-            cmd.Parameters.AddWithValue("@id", solicitud.IdSolicitud);
-            cmd.Parameters.AddWithValue("@idEmp", solicitud.IdEmpleado);
-            cmd.Parameters.AddWithValue("@idMan", solicitud.ManagerID);
-            cmd.Parameters.AddWithValue("@reqType", solicitud.RequestType ?? (object)DBNull.Value);
-            cmd.Parameters.AddWithValue("@reqSub", solicitud.RequestSubtype ?? (object)DBNull.Value);
+            // EMPLEADOS 
+            if (solicitud.Empleado != null)
+            {
+                var sqlEmp = @"UPDATE Empleados 
+            SET NombreEmpleado = @nom, 
+                EmployeeEmail = @email, 
+                CurrentEmployeePayrule = @pay 
+            WHERE IdEmpleado = @idEmp";
+                using var cmd2 = new MySqlCommand(sqlEmp, conexion);
+                cmd2.Parameters.AddWithValue("@idEmp", solicitud.IdEmpleado);
+                cmd2.Parameters.AddWithValue("@nom", solicitud.Empleado.NombreEmpleado ?? (object)DBNull.Value); // 2
+                cmd2.Parameters.AddWithValue("@email", solicitud.Empleado.EmployeeEmail ?? (object)DBNull.Value); // 3
+                cmd2.Parameters.AddWithValue("@pay", solicitud.Empleado.CurrentEmployeePayrule ?? (object)DBNull.Value); //4
+                await cmd2.ExecuteNonQueryAsync();
+            }
 
-            cmd.Parameters.AddWithValue("@dCre", solicitud.DateCreated);
-            cmd.Parameters.AddWithValue("@dSub", solicitud.DateFirstSubmitted);
-            cmd.Parameters.AddWithValue("@days", solicitud.DaysSinceFirstSubmission);
-            cmd.Parameters.AddWithValue("@status", solicitud.CurrentRequestStatus ?? (object)DBNull.Value);
-            cmd.Parameters.AddWithValue("@statusDate", solicitud.CurrentRequestStatusDate);
-            cmd.Parameters.AddWithValue("@statusDesc", solicitud.CurrentRequestStatusDesc ?? (object)DBNull.Value);
+            // MANAGERS 
+            if (solicitud.Manager != null)
+            {
+                var sqlMan = @"UPDATE Managers 
+            SET ManagerName = @nom, 
+                ManagerEmail = @email 
+            WHERE ManagerID = @idMan";
+                using var cmd3 = new MySqlCommand(sqlMan, conexion);
+                cmd3.Parameters.AddWithValue("@idMan", solicitud.ManagerID);
+                cmd3.Parameters.AddWithValue("@nom", solicitud.Manager.ManagerName ?? (object)DBNull.Value); //6
+                cmd3.Parameters.AddWithValue("@email", string.IsNullOrEmpty(solicitud.Manager.ManagerEmail) ? (object)DBNull.Value : solicitud.Manager.ManagerEmail); // Campo 7
+                await cmd3.ExecuteNonQueryAsync();
+            }
 
-            cmd.Parameters.AddWithValue("@validada", solicitud.Validada);
+            //DETALLE SOLICITUD 
+            if (solicitud.detalles != null)
+            {
+                var sqlDet = @"UPDATE DetalleSolicitud 
+            SET FechaInicio = @fIni, 
+                FechaFin = @fFin, 
+                CodigoDePago = @cod, 
+                AmountInHours = @horas,
+                CommentsNotes = @comentarios
+            WHERE IdSolicitud = @idSol";
 
-            await cmd.ExecuteNonQueryAsync();
+                using var cmd4 = new MySqlCommand(sqlDet, conexion);
+                cmd4.Parameters.AddWithValue("@idSol", solicitud.IdSolicitud);
+                cmd4.Parameters.AddWithValue("@fIni", solicitud.detalles.FechaInicio); // 13
+                cmd4.Parameters.AddWithValue("@fFin", solicitud.detalles.FechaFin); // 14
+                cmd4.Parameters.AddWithValue("@cod", solicitud.detalles.CodigoDePago ?? (object)DBNull.Value); // 15
+                cmd4.Parameters.AddWithValue("@horas", solicitud.detalles.AmountInHours); // 16
+                cmd4.Parameters.AddWithValue("@comentarios", solicitud.detalles.CommentsNotes ?? (object)DBNull.Value); // 18
+                await cmd4.ExecuteNonQueryAsync();
+            }
         }
 
 
