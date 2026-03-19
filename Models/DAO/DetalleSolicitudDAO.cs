@@ -1,4 +1,4 @@
-﻿using MySqlConnector;
+﻿using Microsoft.Data.SqlClient;
 using ProyectoExcel.Models;
 using System.Threading.Tasks;
 
@@ -6,14 +6,14 @@ namespace ProyectoExcel.Models.DAO
 {
     public class DetalleSolicitudDAO
     {
-        public async Task InsertarAsync(DetalleSolicitud d, MySqlConnection conexion)
+        public async Task InsertarAsync(DetalleSolicitud d, SqlConnection conexion)
         {
             var sql = @"INSERT INTO DetalleSolicitud 
                 (IdSolicitud, FechaInicio, FechaFin, HoraInicio, CodigoDePago, AmountInHours, 
                  SymbolicSourceType, SymbolicAmountType, UnavailableAmountHours, OverrideShift, CreateOpenShift, AutomaticApproval, CommentsNotes) 
                 VALUES (@idSol, @fIni, @fFin, @hIni, @cod, @amt, @symSrc, @symAmt, @unav, @over, @create, @auto, @comments)";
 
-            using var cmd = new MySqlCommand(sql, conexion);
+            using var cmd = new SqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idSol", d.IdSolicitud);
             cmd.Parameters.AddWithValue("@fIni", d.FechaInicio);
             cmd.Parameters.AddWithValue("@fFin", d.FechaFin);

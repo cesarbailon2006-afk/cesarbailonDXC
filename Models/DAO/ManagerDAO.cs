@@ -1,4 +1,4 @@
-﻿using MySqlConnector;
+﻿using Microsoft.Data.SqlClient;
 using ProyectoExcel.Models;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -21,8 +21,8 @@ namespace ProyectoExcel.Models.DAO
 
             foreach (var m in managers)
             {
-                var sql = "INSERT IGNORE INTO Managers (ManagerID, ManagerName, ManagerEmail) VALUES (@id, @nombre, @email)";
-                using var cmd = new MySqlCommand(sql, conexion);
+                var sql = "IF NOT EXISTS (SELECT 1 FROM Managers WHERE ManagerID = @id) INSERT INTO Managers (ManagerID, ManagerName, ManagerEmail) VALUES (@id, @nombre, @email)";
+                using var cmd = new SqlCommand(sql, conexion);
                 cmd.Parameters.AddWithValue("@id", m.ManagerID);
                 cmd.Parameters.AddWithValue("@nombre", m.ManagerName);
                 cmd.Parameters.AddWithValue("@email", m.ManagerEmail);
