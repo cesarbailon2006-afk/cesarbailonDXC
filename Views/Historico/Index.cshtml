@@ -2,40 +2,91 @@
 
 @{
     ViewData["Title"] = "Histórico de Solicitudes";
-    var ordenActual = ViewBag.OrdenActual as string ?? "";
+    var fechaDesde = ViewBag.FechaDesde as string ?? "";
+    var fechaHasta = ViewBag.FechaHasta as string ?? "";
+    var trabajador = ViewBag.Trabajador as string ?? "";
+    var empresa = ViewBag.Empresa as string ?? "";
+    var manager = ViewBag.Manager as string ?? "";
+    var requestType = ViewBag.RequestType as string ?? "";
+    var horasMinimas = ViewBag.HorasMinimas as string ?? "";
+    var horasMaximas = ViewBag.HorasMaximas as string ?? "";
+
+    // Obtener valores únicos para los selectores
+    var requestTypes = Model != null ? Model.Select(h => h.RequestSubtype).Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().OrderBy(r => r).ToList() : new List<string>();
 }
 
 <h2 class="mb-4">Histórico de Solicitudes</h2>
 
-<form method="get" asp-action="Index" class="row g-3 align-items-end mb-4">
-    <div class="col-auto">
-        <label class="form-label fw-bold">Ordenar por</label>
-        <select name="ordenar" class="form-select" onchange="this.form.submit()">
-            <option value="">— Sin ordenar —</option>
-            <optgroup label="Fecha Inicio">
-                <option value="fecha_inicio_asc" selected="@(ordenActual == "fecha_inicio_asc" ? "selected" : null)">Fecha Inicio ↑ (más antigua)</option>
-                <option value="fecha_inicio_desc" selected="@(ordenActual == "fecha_inicio_desc" ? "selected" : null)">Fecha Inicio ↓ (más reciente)</option>
-            </optgroup>
-            <optgroup label="Fecha Fin">
-                <option value="fecha_fin_asc" selected="@(ordenActual == "fecha_fin_asc" ? "selected" : null)">Fecha Fin ↑ (más antigua)</option>
-                <option value="fecha_fin_desc" selected="@(ordenActual == "fecha_fin_desc" ? "selected" : null)">Fecha Fin ↓ (más reciente)</option>
-            </optgroup>
-            <optgroup label="Nombre Empleado">
-                <option value="nombre_asc" selected="@(ordenActual == "nombre_asc" ? "selected" : null)">Nombre A → Z</option>
-                <option value="nombre_desc" selected="@(ordenActual == "nombre_desc" ? "selected" : null)">Nombre Z → A</option>
-            </optgroup>
-            <optgroup label="Tipo de Solicitud">
-                <option value="subtype_asc" selected="@(ordenActual == "subtype_asc" ? "selected" : null)">Request Subtype A → Z</option>
-                <option value="subtype_desc" selected="@(ordenActual == "subtype_desc" ? "selected" : null)">Request Subtype Z → A</option>
-            </optgroup>
-            <optgroup label="Cantidad de Horas">
-                <option value="horas_asc" selected="@(ordenActual == "horas_asc" ? "selected" : null)">Horas ↑ (menor a mayor)</option>
-                <option value="horas_desc" selected="@(ordenActual == "horas_desc" ? "selected" : null)">Horas ↓ (mayor a menor)</option>
-            </optgroup>
-        </select>
+<form method="get" asp-action="Index" class="mb-4">
+    <div class="row g-3 mb-3">
+        <!-- Filtro: Fecha desde -->
+        <div class="col-md-6 col-lg-3">
+            <label class="form-label fw-bold">Fecha desde</label>
+            <input type="date" name="fecha_desde" class="form-control" value="@fechaDesde">
+        </div>
+
+        <!-- Filtro: Fecha hasta -->
+        <div class="col-md-6 col-lg-3">
+            <label class="form-label fw-bold">Fecha hasta</label>
+            <input type="date" name="fecha_hasta" class="form-control" value="@fechaHasta">
+        </div>
+
+        <!-- Filtro: Trabajador -->
+        <div class="col-md-6 col-lg-3">
+            <label class="form-label fw-bold">Trabajador</label>
+            <input type="text" name="trabajador" class="form-control" placeholder="Nombre del empleado" value="@trabajador">
+        </div>
+
+        <!-- Filtro: Empresa -->
+        <div class="col-md-6 col-lg-3">
+            <label class="form-label fw-bold">Empresa</label>
+            <input type="text" name="empresa" class="form-control" placeholder="Empresa" value="@empresa">
+        </div>
     </div>
-    <div class="col-auto">
-        <a href="@Url.Action("Index")" class="btn btn-outline-secondary">Limpiar</a>
+
+    <div class="row g-3 mb-3">
+        <!-- Filtro: Manager -->
+        <div class="col-md-6 col-lg-3">
+            <label class="form-label fw-bold">Manager</label>
+            <input type="text" name="manager" class="form-control" placeholder="Nombre del manager" value="@manager">
+        </div>
+
+        <!-- Filtro: Request Type -->
+        <div class="col-md-6 col-lg-3">
+            <label class="form-label fw-bold">Request Type</label>
+            <select name="request_type" class="form-select">
+                <option value="">Todos</option>
+                @foreach (var rt in requestTypes)
+                {
+                    <option value="@rt" selected="@(requestType == rt ? "selected" : null)">@rt</option>
+                }
+            </select>
+        </div>
+
+        <!-- Filtro: Horas mínimas -->
+        <div class="col-md-6 col-lg-3">
+            <label class="form-label fw-bold">Horas mínimas</label>
+            <input type="number" name="horas_minimas" class="form-control" placeholder="0" step="0.1" min="0" value="@horasMinimas">
+        </div>
+
+        <!-- Filtro: Horas máximas -->
+        <div class="col-md-6 col-lg-3">
+            <label class="form-label fw-bold">Horas máximas</label>
+            <input type="number" name="horas_maximas" class="form-control" placeholder="9999" step="0.1" min="0" value="@horasMaximas">
+        </div>
+    </div>
+
+    <div class="row g-2">
+        <div class="col-auto">
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-search"></i> Buscar
+            </button>
+        </div>
+        <div class="col-auto">
+            <a href="@Url.Action("Index")" class="btn btn-outline-secondary">
+                <i class="fas fa-times"></i> Limpiar Filtros
+            </a>
+        </div>
     </div>
 </form>
 
