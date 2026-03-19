@@ -1,4 +1,4 @@
-﻿using MySqlConnector;
+﻿using Microsoft.Data.SqlClient;
 using ClosedXML.Excel;
 using ProyectoExcel.Models.DAO;
 using System;
@@ -42,7 +42,7 @@ namespace ProyectoExcel.Services
                         LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                         ORDER BY s.IdSolicitud";
 
-            using var cmd = new MySqlCommand(sql, conexion);
+            using var cmd = new SqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             // Crear Excel
@@ -153,10 +153,10 @@ namespace ProyectoExcel.Services
                         INNER JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
                         INNER JOIN Managers m ON s.ManagerID = m.ManagerID
                         LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
-                        WHERE s.Validada = true
+                        WHERE s.Validada = 1
                         ORDER BY s.IdSolicitud";
 
-            using var cmd = new MySqlCommand(sql, conexion);
+            using var cmd = new SqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             using var workbook = new XLWorkbook();
@@ -243,10 +243,10 @@ namespace ProyectoExcel.Services
                         INNER JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
                         INNER JOIN Managers m ON s.ManagerID = m.ManagerID
                         LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
-                        WHERE s.Validada = false
+                        WHERE s.Validada = 0
                         ORDER BY s.IdSolicitud";
 
-            using var cmd = new MySqlCommand(sql, conexion);
+            using var cmd = new SqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             using var workbook = new XLWorkbook();

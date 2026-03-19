@@ -1,4 +1,4 @@
-using MySqlConnector;
+using Microsoft.Data.SqlClient;
 using ProyectoExcel.Models;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -46,35 +46,55 @@ namespace ProyectoExcel.Models.DAO
                 INNER JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
                 INNER JOIN Managers m ON s.ManagerID = m.ManagerID
                 LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
-                WHERE s.Validada = true
+                WHERE s.Validada = 1
                 ORDER BY s.DateFirstSubmitted DESC";
 
-            using var cmd = new MySqlCommand(sql, conexion);
+            using var cmd = new SqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())
             {
+                var ordIdEmpleado = reader.GetOrdinal("IdEmpleado");
+                var ordNombreEmpleado = reader.GetOrdinal("NombreEmpleado");
+                var ordEmployeeEmail = reader.GetOrdinal("EmployeeEmail");
+                var ordCurrentEmployeePayrule = reader.GetOrdinal("CurrentEmployeePayrule");
+                var ordManagerID = reader.GetOrdinal("ManagerID");
+                var ordManagerName = reader.GetOrdinal("ManagerName");
+                var ordManagerEmail = reader.GetOrdinal("ManagerEmail");
+                var ordIdSolicitud = reader.GetOrdinal("IdSolicitud");
+                var ordRequestSubtype = reader.GetOrdinal("RequestSubtype");
+                var ordValidada = reader.GetOrdinal("Validada");
+                var ordDateCreated = reader.GetOrdinal("DateCreated");
+                var ordDateFirstSubmitted = reader.GetOrdinal("DateFirstSubmitted");
+                var ordCurrentRequestStatus = reader.GetOrdinal("CurrentRequestStatus");
+                var ordCurrentRequestStatusDate = reader.GetOrdinal("CurrentRequestStatusDate");
+                var ordFechaInicio = reader.GetOrdinal("FechaInicio");
+                var ordFechaFin = reader.GetOrdinal("FechaFin");
+                var ordCodigoDePago = reader.GetOrdinal("CodigoDePago");
+                var ordAmountInHours = reader.GetOrdinal("AmountInHours");
+                var ordCommentsNotes = reader.GetOrdinal("CommentsNotes");
+
                 lista.Add(new HistoricoViewModel
                 {
-                    IdEmpleado = reader.GetInt32("IdEmpleado"),
-                    NombreEmpleado = reader.IsDBNull(reader.GetOrdinal("NombreEmpleado")) ? "" : reader.GetString("NombreEmpleado"),
-                    EmployeeEmail = reader.IsDBNull(reader.GetOrdinal("EmployeeEmail")) ? "" : reader.GetString("EmployeeEmail"),
-                    CurrentEmployeePayrule = reader.IsDBNull(reader.GetOrdinal("CurrentEmployeePayrule")) ? "" : reader.GetString("CurrentEmployeePayrule"),
-                    ManagerID = reader.GetInt32("ManagerID"),
-                    ManagerName = reader.IsDBNull(reader.GetOrdinal("ManagerName")) ? "" : reader.GetString("ManagerName"),
-                    ManagerEmail = reader.IsDBNull(reader.GetOrdinal("ManagerEmail")) ? "" : reader.GetString("ManagerEmail"),
-                    IdSolicitud = reader.GetInt32("IdSolicitud"),
-                    RequestSubtype = reader.IsDBNull(reader.GetOrdinal("RequestSubtype")) ? "" : reader.GetString("RequestSubtype"),
-                    Validada = reader.GetBoolean("Validada"),
-                    DateCreated = reader.IsDBNull(reader.GetOrdinal("DateCreated")) ? null : reader.GetDateTime("DateCreated"),
-                    DateFirstSubmitted = reader.GetDateTime("DateFirstSubmitted"),
-                    CurrentRequestStatus = reader.IsDBNull(reader.GetOrdinal("CurrentRequestStatus")) ? "" : reader.GetString("CurrentRequestStatus"),
-                    CurrentRequestStatusDate = reader.GetDateTime("CurrentRequestStatusDate"),
-                    FechaInicio = reader.IsDBNull(reader.GetOrdinal("FechaInicio")) ? default : reader.GetDateTime("FechaInicio"),
-                    FechaFin = reader.IsDBNull(reader.GetOrdinal("FechaFin")) ? default : reader.GetDateTime("FechaFin"),
-                    CodigoDePago = reader.IsDBNull(reader.GetOrdinal("CodigoDePago")) ? "" : reader.GetString("CodigoDePago"),
-                    AmountInHours = reader.IsDBNull(reader.GetOrdinal("AmountInHours")) ? null : reader.GetDecimal("AmountInHours"),
-                    CommentsNotes = reader.IsDBNull(reader.GetOrdinal("CommentsNotes")) ? "" : reader.GetString("CommentsNotes")
+                    IdEmpleado = reader.GetInt32(ordIdEmpleado),
+                    NombreEmpleado = reader.IsDBNull(ordNombreEmpleado) ? "" : reader.GetString(ordNombreEmpleado),
+                    EmployeeEmail = reader.IsDBNull(ordEmployeeEmail) ? "" : reader.GetString(ordEmployeeEmail),
+                    CurrentEmployeePayrule = reader.IsDBNull(ordCurrentEmployeePayrule) ? "" : reader.GetString(ordCurrentEmployeePayrule),
+                    ManagerID = reader.GetInt32(ordManagerID),
+                    ManagerName = reader.IsDBNull(ordManagerName) ? "" : reader.GetString(ordManagerName),
+                    ManagerEmail = reader.IsDBNull(ordManagerEmail) ? "" : reader.GetString(ordManagerEmail),
+                    IdSolicitud = reader.GetInt32(ordIdSolicitud),
+                    RequestSubtype = reader.IsDBNull(ordRequestSubtype) ? "" : reader.GetString(ordRequestSubtype),
+                    Validada = reader.GetBoolean(ordValidada),
+                    DateCreated = reader.IsDBNull(ordDateCreated) ? null : reader.GetDateTime(ordDateCreated),
+                    DateFirstSubmitted = reader.GetDateTime(ordDateFirstSubmitted),
+                    CurrentRequestStatus = reader.IsDBNull(ordCurrentRequestStatus) ? "" : reader.GetString(ordCurrentRequestStatus),
+                    CurrentRequestStatusDate = reader.GetDateTime(ordCurrentRequestStatusDate),
+                    FechaInicio = reader.IsDBNull(ordFechaInicio) ? default : reader.GetDateTime(ordFechaInicio),
+                    FechaFin = reader.IsDBNull(ordFechaFin) ? default : reader.GetDateTime(ordFechaFin),
+                    CodigoDePago = reader.IsDBNull(ordCodigoDePago) ? "" : reader.GetString(ordCodigoDePago),
+                    AmountInHours = reader.IsDBNull(ordAmountInHours) ? null : reader.GetDecimal(ordAmountInHours),
+                    CommentsNotes = reader.IsDBNull(ordCommentsNotes) ? "" : reader.GetString(ordCommentsNotes)
                 });
             }
 

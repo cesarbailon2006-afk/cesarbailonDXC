@@ -1,5 +1,5 @@
 ﻿
-using MySqlConnector;
+using Microsoft.Data.SqlClient;
 
 namespace ProyectoExcel.Models.DAO
 {
@@ -13,10 +13,10 @@ namespace ProyectoExcel.Models.DAO
             _connectionString = connectionString;
         }
 
-        // Método que abrirá la conexión a MySQL cada vez que lo necesites
-        public MySqlConnection GetConnection()
+        // Método que abrirá la conexión a SQL Server cada vez que lo necesites
+        public SqlConnection GetConnection()
         {
-            return new MySqlConnection(_connectionString);
+            return new SqlConnection(_connectionString);
         }
     }
 }

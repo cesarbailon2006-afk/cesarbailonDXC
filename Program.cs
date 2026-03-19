@@ -7,7 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
-var connectionString = "Server=localhost;Database=GestionSolicitudes;User=root;Password=1234;";
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
 
 // Registrar la base de datos
 builder.Services.AddSingleton(new ProyectoExcel.Models.DAO.DbConnection(connectionString));
