@@ -10,6 +10,7 @@ namespace ProyectoExcel.Controllers
     {
         private readonly SolicitudDAO _solicitudDAO;
         private readonly SolicitudValidatorService _validator;
+        private readonly MySqlReaderService _excelService;
 
 
         public SolicitudesPendientesController(SolicitudDAO solicitudDAO, SolicitudValidatorService validator)
@@ -110,6 +111,39 @@ namespace ProyectoExcel.Controllers
             await _solicitudDAO.DesvalidarSolicitudAsync(id);
             // Recargamos la página 
             return RedirectToAction(nameof(Index));
+        }
+
+
+        [HttpGet]
+        public async Task<IActionResult> DescargarExcel()
+        {
+            try
+            {
+                var stream = await _excelService.ExportarExcelAsync();
+                var fileName = $"Todas_Solicitudes_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+                return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = $"Error al generar el Excel: {ex.Message}";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> DescargarConErrores()
+        {
+            try
+            {
+                var stream = await _excelService.ExportarSolicitudesConErroresAsync();
+                var fileName = $"Solicitudes_NoValidadas_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+                return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = $"Error al generar el Excel: {ex.Message}";
+                return RedirectToAction(nameof(Index));
+            }
         }
     }
 }
