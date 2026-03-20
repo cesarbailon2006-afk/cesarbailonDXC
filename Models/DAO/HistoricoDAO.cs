@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using ProyectoExcel.Models;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -14,13 +15,17 @@ namespace ProyectoExcel.Models.DAO
             _db = db;
         }
 
-        public async Task<List<HistoricoViewModel>> ObtenerHistoricoAsync()
+        public async Task<List<HistoricoViewModel>> ObtenerHistoricoFiltradoAsync(
+            string fecha_desde, string fecha_hasta, string trabajador,
+            string empresa, string manager, string request_type,
+            string horas_minimas, string horas_maximas)
         {
             var lista = new List<HistoricoViewModel>();
 
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
+            // Consulta de SQL general
             var sql = @"
                 SELECT 
                     e.IdEmpleado,
@@ -46,10 +51,66 @@ namespace ProyectoExcel.Models.DAO
                 INNER JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
                 INNER JOIN Managers m ON s.ManagerID = m.ManagerID
                 LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
-                WHERE s.Validada = 1
-                ORDER BY s.DateFirstSubmitted DESC";
+                WHERE s.Validada = 1 ";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new SqlCommand();
+
+            // añadimos filtros
+            //fecha inicial
+            if (!string.IsNullOrWhiteSpace(fecha_desde) && DateTime.TryParse(fecha_desde, out DateTime fDesde))
+            {
+                sql += " AND d.FechaInicio >= @FechaDesde";
+                cmd.Parameters.AddWithValue("@FechaDesde", fDesde);
+            }
+            //fecha final
+            if (!string.IsNullOrWhiteSpace(fecha_hasta) && DateTime.TryParse(fecha_hasta, out DateTime fHasta))
+            {
+                sql += " AND d.FechaInicio < @FechaHasta";
+                cmd.Parameters.AddWithValue("@FechaHasta", fHasta.AddDays(1));
+            }
+            //trabajador
+            if (!string.IsNullOrWhiteSpace(trabajador))
+            {
+                sql += " AND e.NombreEmpleado LIKE @Trabajador";
+                cmd.Parameters.AddWithValue("@Trabajador", "%" + trabajador + "%");
+            }
+            //empresa
+            if (!string.IsNullOrWhiteSpace(empresa))
+            {
+                sql += " AND e.CurrentEmployeePayrule LIKE @Empresa";
+                cmd.Parameters.AddWithValue("@Empresa", "%" + empresa + "%");
+            }
+            //manager
+            if (!string.IsNullOrWhiteSpace(manager))
+            {
+                sql += " AND m.ManagerName LIKE @Manager";
+                cmd.Parameters.AddWithValue("@Manager", "%" + manager + "%");
+            }
+            //tipo de trabajo
+            if (!string.IsNullOrWhiteSpace(request_type))
+            {
+                sql += " AND s.RequestSubtype = @RequestType";
+                cmd.Parameters.AddWithValue("@RequestType", request_type);
+            }
+            //horas min
+            if (!string.IsNullOrWhiteSpace(horas_minimas) && decimal.TryParse(horas_minimas, out decimal hMin))
+            {
+                sql += " AND d.AmountInHours >= @HorasMinimas";
+                cmd.Parameters.AddWithValue("@HorasMinimas", hMin);
+            }
+            //horas max
+            if (!string.IsNullOrWhiteSpace(horas_maximas) && decimal.TryParse(horas_maximas, out decimal hMax))
+            {
+                sql += " AND d.AmountInHours <= @HorasMaximas";
+                cmd.Parameters.AddWithValue("@HorasMaximas", hMax);
+            }
+
+            // Mantenemos tu ordenación original
+            sql += " ORDER BY s.DateFirstSubmitted DESC";
+
+            cmd.CommandText = sql;
+            cmd.Connection = conexion;
+
             using var reader = await cmd.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())
