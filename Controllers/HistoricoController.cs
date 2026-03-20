@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using ProyectoExcel.Models.DAO;
+using ProyectoExcel.Services;
+using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
@@ -7,85 +10,67 @@ namespace ProyectoExcel.Controllers
     public class HistoricoController : Controller
     {
         private readonly HistoricoDAO _historicoDAO;
+        private readonly MySqlReaderService _excelService;
 
-        public HistoricoController(HistoricoDAO historicoDAO)
+        public HistoricoController(HistoricoDAO historicoDAO, MySqlReaderService excelService)
         {
             _historicoDAO = historicoDAO;
+            _excelService = excelService;
         }
 
         public async Task<IActionResult> Index(
-                    string fecha_desde,
-                    string fecha_hasta,
-                    string trabajador,
-                    string empresa,
-                    string manager,
-                    string request_type,
-                    string horas_minimas,
-                    string horas_maximas)
-                {
-                    var historico = await _historicoDAO.ObtenerHistoricoAsync();
+            string fecha_desde, string fecha_hasta, string trabajador,
+            string empresa, string manager, string request_type,
+            string horas_minimas, string horas_maximas)
+        {
+            // La BD hace todo el trabajo y devuelve solo lo filtrado
+            var historico = await _historicoDAO.ObtenerHistoricoFiltradoAsync(
+                fecha_desde, fecha_hasta, trabajador, empresa, manager,
+                request_type, horas_minimas, horas_maximas);
 
-                    // Filtro por Fecha (rango)
-                    if (!string.IsNullOrWhiteSpace(fecha_desde) && DateTime.TryParse(fecha_desde, out DateTime fechaDesde))
-                    {
-                        historico = historico.Where(h => h.FechaInicio >= fechaDesde).ToList();
-                    }
+            // Mantenemos los valores en la vista
+            ViewBag.FechaDesde = fecha_desde;
+            ViewBag.FechaHasta = fecha_hasta;
+            ViewBag.Trabajador = trabajador;
+            ViewBag.Empresa = empresa;
+            ViewBag.Manager = manager;
+            ViewBag.RequestType = request_type;
+            ViewBag.HorasMinimas = horas_minimas;
+            ViewBag.HorasMaximas = horas_maximas;
 
-                    if (!string.IsNullOrWhiteSpace(fecha_hasta) && DateTime.TryParse(fecha_hasta, out DateTime fechaHasta))
-                    {
-                        // Agregar un día para incluir toda la fecha hasta
-                        historico = historico.Where(h => h.FechaInicio <= fechaHasta.AddDays(1)).ToList();
-                    }
+            return View(historico);
+        }
 
-                    // Filtro por Trabajador
-                    if (!string.IsNullOrWhiteSpace(trabajador))
-                    {
-                        historico = historico.Where(h => h.NombreEmpleado.Contains(trabajador, StringComparison.OrdinalIgnoreCase)).ToList();
-                    }
+        [HttpGet]
+        public async Task<IActionResult> ExportarExcel(
+            string fecha_desde, string fecha_hasta, string trabajador,
+            string empresa, string manager, string request_type,
+            string horas_minimas, string horas_maximas)
+        {
+            try
+            {
+                // Reutilizamos el DAO con la misma consulta filtrada
+                var historico = await _historicoDAO.ObtenerHistoricoFiltradoAsync(
+                    fecha_desde, fecha_hasta, trabajador, empresa, manager,
+                    request_type, horas_minimas, horas_maximas);
 
-                    // Filtro por Empresa
-                    if (!string.IsNullOrWhiteSpace(empresa))
-                    {
-                        historico = historico.Where(h => h.CurrentEmployeePayrule.Contains(empresa, StringComparison.OrdinalIgnoreCase)).ToList();
-                    }
+                // Sacamos los IDs que han salido para la exportación completa
+                var idsParaExportar = historico.Select(h => h.IdSolicitud).ToList();
 
-                    // Filtro por Manager
-                    if (!string.IsNullOrWhiteSpace(manager))
-                    {
-                        historico = historico.Where(h => h.ManagerName.Contains(manager, StringComparison.OrdinalIgnoreCase)).ToList();
-                    }
+                // Tu servicio genera el Excel completo con 30 campos para esos IDs
+                var stream = await _excelService.ExportarHistoricoExcelAsync(idsParaExportar);
 
-                    // Filtro por Request Type
-                    if (!string.IsNullOrWhiteSpace(request_type))
-                    {
-                        historico = historico.Where(h => h.RequestSubtype.Equals(request_type, StringComparison.OrdinalIgnoreCase)).ToList();
-                    }
+                var fileName = $"Historico_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
 
-                    // Filtro por Horas (rango)
-                    if (!string.IsNullOrWhiteSpace(horas_minimas) && decimal.TryParse(horas_minimas, out decimal horasMin))
-                    {
-                        historico = historico.Where(h => (h.AmountInHours ?? 0) >= horasMin).ToList();
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(horas_maximas) && decimal.TryParse(horas_maximas, out decimal horasMax))
-                    {
-                        historico = historico.Where(h => (h.AmountInHours ?? 0) <= horasMax).ToList();
-                    }
-
-                    // Ordenar por defecto
-                    historico = historico.OrderByDescending(h => h.FechaInicio).ToList();
-
-                    // Pasar filtros a la vista para persistir en la UI
-                    ViewBag.FechaDesde = fecha_desde;
-                    ViewBag.FechaHasta = fecha_hasta;
-                    ViewBag.Trabajador = trabajador;
-                    ViewBag.Empresa = empresa;
-                    ViewBag.Manager = manager;
-                    ViewBag.RequestType = request_type;
-                    ViewBag.HorasMinimas = horas_minimas;
-                    ViewBag.HorasMaximas = horas_maximas;
-
-                    return View(historico);
-                }
+                return File(stream,
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    fileName);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = $"Error al generar el Excel: {ex.Message}";
+                return RedirectToAction(nameof(Index));
+            }
+        }
     }
 }
