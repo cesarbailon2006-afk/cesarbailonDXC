@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
+using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
@@ -17,9 +19,14 @@ namespace ProyectoExcel.Controllers
 
         public async Task<IActionResult> Index()
         {
-            // Obtenemos la lista y se la pasamos a la vista
-            var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
-            return View(solicitudes);
+            // Obtenemos TODAS las solicitudes
+            var todasLasSolicitudes = await _solicitudDAO.ObtenerTodasAsync();
+
+            // Mostramos TODAS las solicitudes
+            // - Las sin errores bloqueantes aparecerán con Validada = true (pero pueden tener warnings)
+            // - Las con errores bloqueantes aparecerán con Validada = false
+            // La UI puede resaltar en amarillo las que tengan warnings en el campo Current Request Status
+            return View(todasLasSolicitudes);
         }
 
 

@@ -52,7 +52,7 @@ namespace ProyectoExcel.Controllers
                     // Filtro por Manager
                     if (!string.IsNullOrWhiteSpace(manager))
                     {
-                        historico = historico.Where(h => h.ManagerName.Contains(manager, StringComparison.OrdinalIgnoreCase)).ToList();
+                        historico = historico.Where(h => h.ManagerName.Equals(manager, StringComparison.OrdinalIgnoreCase)).ToList();
                     }
 
                     // Filtro por Request Type
