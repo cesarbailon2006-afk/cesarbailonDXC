@@ -171,27 +171,33 @@ namespace ProyectoExcel.Services
             return stream;
         }
 
+        //eliminAR
         public async Task<MemoryStream> ExportarSolicitudesValidadasAsync()
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
+
 
             // Exporta solo las validadas (Validada = 1)
             var sql = GetSqlBase() + " WHERE s.Validada = 1 ORDER BY s.IdSolicitud";
             using var cmd = new SqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
+
             using var workbook = new XLWorkbook();
             var worksheet = workbook.Worksheets.Add("Validadas");
 
+
             AñadirCabeceras(worksheet);
             await LlenarFilasAsync(worksheet, reader);
+
 
             var stream = new MemoryStream();
             workbook.SaveAs(stream);
             stream.Position = 0;
             return stream;
         }
+
 
         public async Task<MemoryStream> ExportarSolicitudesConErroresAsync()
         {

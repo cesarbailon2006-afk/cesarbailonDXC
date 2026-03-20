@@ -13,10 +13,11 @@ namespace ProyectoExcel.Controllers
         private readonly MySqlReaderService _excelService;
 
 
-        public SolicitudesPendientesController(SolicitudDAO solicitudDAO, SolicitudValidatorService validator)
+        public SolicitudesPendientesController(SolicitudDAO solicitudDAO, SolicitudValidatorService validator,MySqlReaderService excelService)
         {
             _solicitudDAO = solicitudDAO;
             _validator = validator;
+            _excelService = excelService;
         }
 
         public async Task<IActionResult> Index()
@@ -114,13 +115,16 @@ namespace ProyectoExcel.Controllers
         }
 
 
+
         [HttpGet]
-        public async Task<IActionResult> DescargarExcel()
+        public async Task<IActionResult> DescargarValidas()
         {
             try
             {
-                var stream = await _excelService.ExportarExcelAsync();
-                var fileName = $"Todas_Solicitudes_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+                // Llama al servicio que te devuelve únicamente las solicitudes válidas (primera tabla)
+                var stream = await _excelService.ExportarSolicitudesValidadasAsync();
+                var fileName = $"Solicitudes_SinErrores_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+
                 return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
             }
             catch (Exception ex)
@@ -129,6 +133,7 @@ namespace ProyectoExcel.Controllers
                 return RedirectToAction(nameof(Index));
             }
         }
+
 
         [HttpGet]
         public async Task<IActionResult> DescargarConErrores()
