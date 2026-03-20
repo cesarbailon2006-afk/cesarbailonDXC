@@ -9,10 +9,10 @@ namespace ProyectoExcel.Controllers
     public class SolicitudesPendientesController : Controller
     {
         private readonly SolicitudDAO _solicitudDAO;
-        private readonly SolicitudValidatorService _validator;
+        private readonly Validador_solicitud _validator;
 
 
-        public SolicitudesPendientesController(SolicitudDAO solicitudDAO, SolicitudValidatorService validator)
+        public SolicitudesPendientesController(SolicitudDAO solicitudDAO, Validador_solicitud validator)
         {
             _solicitudDAO = solicitudDAO;
             _validator = validator;

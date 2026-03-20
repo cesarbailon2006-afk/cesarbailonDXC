@@ -19,7 +19,7 @@ builder.Services.AddScoped<ExcelReaderService>();
 builder.Services.AddScoped<MySqlReaderService>();
 
 // Registrar servicio de validación de solicitudes
-builder.Services.AddScoped<SolicitudValidatorService>();
+builder.Services.AddScoped<Validador_solicitud>();
 
 //  DAOs
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ManagerDAO>();

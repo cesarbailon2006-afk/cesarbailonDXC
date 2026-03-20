@@ -41,7 +41,11 @@
                         {
                             foreach (var item in Model.SolicitudesValidas)
                             {
-                                <tr>
+                                var fechaInvalida = item.detalles != null &&
+                                    item.detalles.FechaInicio != DateTime.MinValue &&
+                                    item.detalles.FechaFin != DateTime.MinValue &&
+                                    item.detalles.FechaFin < item.detalles.FechaInicio;
+                                <tr style="@(fechaInvalida ? "background-color: #fff3cd !important;" : "")">
                                     <td>
                                         <div class="d-flex gap-1">
                                             @if (item.Validada)
@@ -70,6 +74,12 @@
                                             }
         
                                             <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
+                                            @if (fechaInvalida)
+                                            {
+                                                <span class="badge bg-warning text-dark" title="Fecha fin es anterior a fecha inicio">
+                                                    ⚠ Fechas
+                                                </span>
+                                            }
                                         </div>
 
                                         @if (!item.Validada)

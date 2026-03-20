@@ -195,7 +195,7 @@ public class Validador_solicitud
             errores.Add(new ValidationError
             {
                 Codigo = "FMT-010", Campo = "FechaFin", Tabla = "DetalleSolicitud",
-                Severidad = "ERROR", Descripcion = "Fecha fin no puede ser anterior a fecha inicio"
+                Severidad = "WARNING", Descripcion = "Fecha fin no puede ser anterior a fecha inicio"
             });
 
         return errores;
