@@ -1,4 +1,4 @@
-﻿@model IEnumerable<ProyectoExcel.Models.Solicitud>
+﻿@model ProyectoExcel.Models.SolicitudesPendientesViewModel
 
 @{
     ViewData["Title"] = "Solicitudes Pendientes";
@@ -33,13 +33,13 @@
                             <th>Amount In Hours</th>
                             <th>Id. de solicitud</th>
                             <th>Comments/Notes</th>
-                            
+
                         </tr>
                     </thead>
                     <tbody>
-                        @if (Model != null && Model.Any())
+                        @if (Model.SolicitudesValidas != null && Model.SolicitudesValidas.Any())
                         {
-                            foreach (var item in Model)
+                            foreach (var item in Model.SolicitudesValidas)
                             {
                                 <tr>
                                     <td>
@@ -183,12 +183,13 @@
         </div>
 
         <div class="col-12 mb-5">
-            <h4 class="text-danger">Solicitudes con Errores</h4>
-            <div class="table-responsive border shadow-sm" style="max-height: 400px; overflow-y: auto;">
+            <h4 class="text-danger">Solicitudes con Errores <span class="badge bg-danger">@Model.SolicitudesConErrores.Count</span></h4>
+            <div class="table-responsive border shadow-sm" style="max-height: 500px; overflow-y: auto;">
                 <table class="table table-danger table-striped table-hover mb-0 text-nowrap" style="white-space: nowrap;">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
-                            
+                            <th>Errores / Warnings</th>
+                            <th>Editar</th>
                             <th>Id. Empleado</th>
                             <th>Nombre empleado</th>
                             <th>Employee E-mail</th>
@@ -207,17 +208,35 @@
                             <th>Amount In Hours</th>
                             <th>Id. de solicitud</th>
                             <th>Comments/Notes</th>
-                            
-                            
                         </tr>
                     </thead>
                     <tbody>
-                        @if (Model != null && Model.Any())
+                        @if (Model.SolicitudesConErrores != null && Model.SolicitudesConErrores.Any())
                         {
-                            foreach (var item in Model)
+                            foreach (var entry in Model.SolicitudesConErrores)
                             {
+                                var item = entry.Solicitud;
                                 <tr>
-                                    
+                                    <td style="white-space: normal; min-width: 280px;">
+                                        @foreach (var err in entry.Errores)
+                                        {
+                                            if (err.Severidad == "ERROR")
+                                            {
+                                                <span class="badge bg-danger mb-1 d-block text-start">
+                                                    <i class="bi bi-x-circle-fill"></i> @err.Codigo: @err.Descripcion
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning text-dark mb-1 d-block text-start">
+                                                    <i class="bi bi-exclamation-triangle-fill"></i> @err.Codigo: @err.Descripcion
+                                                </span>
+                                            }
+                                        }
+                                    </td>
+                                    <td>
+                                        <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
+                                    </td>
                                     <td>@item.IdEmpleado</td>
                                     <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
                                     <td>@(item.Empleado?.EmployeeEmail ?? "-")</td>
@@ -236,13 +255,12 @@
                                     <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
                                     <td>@item.IdSolicitud</td>
                                     <td>@(item.detalles?.CommentsNotes ?? "-")</td>
-                                    
                                 </tr>
                             }
                         }
                         else
                         {
-                            <tr><td colspan="18" class="text-center">No hay datos disponibles.</td></tr>
+                            <tr><td colspan="20" class="text-center text-success fw-bold">✔ Todas las solicitudes pasaron la validación.</td></tr>
                         }
                     </tbody>
                 </table>

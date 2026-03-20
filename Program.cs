@@ -18,6 +18,9 @@ builder.Services.AddScoped<ExcelReaderService>();
 // Registrar servicio para exportar a Excel desde MySQL
 builder.Services.AddScoped<MySqlReaderService>();
 
+// Registrar servicio de validación de solicitudes
+builder.Services.AddScoped<SolicitudValidatorService>();
+
 //  DAOs
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ManagerDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpleadoDAO>();

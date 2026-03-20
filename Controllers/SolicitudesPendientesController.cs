@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
+using ProyectoExcel.Services;
 using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
@@ -8,18 +9,42 @@ namespace ProyectoExcel.Controllers
     public class SolicitudesPendientesController : Controller
     {
         private readonly SolicitudDAO _solicitudDAO;
+        private readonly SolicitudValidatorService _validator;
 
 
-        public SolicitudesPendientesController(SolicitudDAO solicitudDAO)
+        public SolicitudesPendientesController(SolicitudDAO solicitudDAO, SolicitudValidatorService validator)
         {
             _solicitudDAO = solicitudDAO;
+            _validator = validator;
         }
 
         public async Task<IActionResult> Index()
         {
-            // Obtenemos la lista y se la pasamos a la vista
             var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
-            return View(solicitudes);
+
+            var viewModel = new SolicitudesPendientesViewModel();
+
+            foreach (var s in solicitudes)
+            {
+                var errores = _validator.Validar(s);
+                var tieneErrores = errores.Any(e => e.Severidad == "ERROR");
+
+                if (tieneErrores)
+                {
+                    viewModel.SolicitudesConErrores.Add(new SolicitudConErrores
+                    {
+                        Solicitud = s,
+                        Errores = errores
+                    });
+                }
+                else
+                {
+                    // Puede tener warnings pero no errores bloqueantes
+                    viewModel.SolicitudesValidas.Add(s);
+                }
+            }
+
+            return View(viewModel);
         }
 
 
