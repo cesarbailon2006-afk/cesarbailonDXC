@@ -2,6 +2,8 @@
 using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services;
+using System;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
@@ -20,31 +22,31 @@ namespace ProyectoExcel.Controllers
 
         public async Task<IActionResult> Index()
         {
-            var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
+var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
 
-            var viewModel = new SolicitudesPendientesViewModel();
+var viewModel = new SolicitudesPendientesViewModel();
 
-            foreach (var s in solicitudes)
-            {
-                var errores = _validator.Validar(s);
-                var tieneErrores = errores.Any(e => e.Severidad == "ERROR");
+foreach (var s in solicitudes)
+{
+    var errores = _validator.Validar(s);
+    var tieneErrores = errores.Any(e => e.Severidad == "ERROR");
 
-                if (tieneErrores)
-                {
-                    viewModel.SolicitudesConErrores.Add(new SolicitudConErrores
-                    {
-                        Solicitud = s,
-                        Errores = errores
-                    });
-                }
-                else
-                {
-                    // Puede tener warnings pero no errores bloqueantes
-                    viewModel.SolicitudesValidas.Add(s);
-                }
-            }
+    if (tieneErrores)
+    {
+        viewModel.SolicitudesConErrores.Add(new SolicitudConErrores
+        {
+            Solicitud = s,
+            Errores = errores
+        });
+    }
+    else
+    {
+        // Puede tener warnings pero no errores bloqueantes
+        viewModel.SolicitudesValidas.Add(s);
+    }
+}
 
-            return View(viewModel);
+return View(viewModel);
         }
 
 

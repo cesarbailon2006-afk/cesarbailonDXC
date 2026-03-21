@@ -12,6 +12,7 @@
     var horasMaximas = ViewBag.HorasMaximas as string ?? "";
 
     // Obtener valores únicos para los selectores
+    var managers = Model != null ? Model.Select(h => h.ManagerName).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct().OrderBy(m => m).ToList() : new List<string>();
     var requestTypes = Model != null ? Model.Select(h => h.RequestSubtype).Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().OrderBy(r => r).ToList() : new List<string>();
 }
 
@@ -48,7 +49,13 @@
         <!-- Filtro: Manager -->
         <div class="col-md-6 col-lg-3">
             <label class="form-label fw-bold">Manager</label>
-            <input type="text" name="manager" class="form-control" placeholder="Nombre del manager" value="@manager">
+            <select name="manager" class="form-select">
+                <option value="">Todos</option>
+                @foreach (var m in managers)
+                {
+                    <option value="@m" selected="@(manager == m ? "selected" : null)">@m</option>
+                }
+            </select>
         </div>
 
         <!-- Filtro: Request Type -->
@@ -112,6 +119,17 @@ else
         .historico-scroll-container table td {
             white-space: nowrap;
         }
+        td.celda-warning {
+            --bs-table-accent-bg: #ffc107 !important;
+            --bs-table-striped-bg: #ffc107 !important;
+            --bs-table-bg: #ffc107 !important;
+            background-color: #ffc107 !important;
+        }
+        .table-hover > tbody > tr:hover > td.celda-warning {
+            --bs-table-accent-bg: #ffb300 !important;
+            --bs-table-hover-bg: #ffb300 !important;
+            background-color: #ffb300 !important;
+        }
     </style>
 
     <div class="historico-scroll-container">
@@ -155,11 +173,13 @@ else
                         <td>@item.RequestSubtype</td>
                         <td>@(item.DateCreated?.ToString("dd/MM/yyyy") ?? "—")</td>
                         <td>@item.DateFirstSubmitted.ToString("dd/MM/yyyy")</td>
-                        <td>
-                            <span class="badge @(item.CurrentRequestStatus == "APPROVED" ? "bg-success" :
-                                                   item.CurrentRequestStatus == "REJECTED" ? "bg-danger" : "bg-warning text-dark")">
-                                @item.CurrentRequestStatus
-                            </span>
+                        @{
+                            var histStatus = (item.CurrentRequestStatus ?? "").Trim();
+                            var histWarning = histStatus.Equals("SUBMITTED", StringComparison.OrdinalIgnoreCase)
+                                           || histStatus.Equals("RETRACT", StringComparison.OrdinalIgnoreCase);
+                        }
+                        <td class="@(histWarning ? "celda-warning" : "")">
+                            @item.CurrentRequestStatus
                         </td>
                         <td>@item.CurrentRequestStatusDate.ToString("dd/MM/yyyy")</td>
                         <td>@(item.FechaInicio == default ? "—" : item.FechaInicio.ToString("dd/MM/yyyy"))</td>

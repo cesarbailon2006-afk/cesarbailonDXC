@@ -57,8 +57,8 @@ namespace ProyectoExcel.Controllers
                 // Sacamos los IDs que han salido para la exportación completa
                 var idsParaExportar = historico.Select(h => h.IdSolicitud).ToList();
 
-                // Tu servicio genera el Excel completo con 30 campos para esos IDs
-                var stream = await _excelService.ExportarHistoricoExcelAsync(idsParaExportar);
+// Tu servicio genera el Excel completo con 30 campos para esos IDs
+var stream = await _excelService.ExportarHistoricoExcelAsync(idsParaExportar);
 
                 var fileName = $"Historico_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
 

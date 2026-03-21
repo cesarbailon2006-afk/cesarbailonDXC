@@ -10,6 +10,14 @@ namespace ProyectoExcel.Services
 {
     public class ExcelReaderService
     {
+        private readonly SolicitudValidationService _validationService;
+
+        public ExcelReaderService(SolicitudValidationService validationService = null)
+        {
+            // Si no se proporciona el servicio, se crea una instancia por defecto
+            _validationService = validationService ?? new SolicitudValidationService();
+        }
+
         public (List<Empleado>, List<Manager>, List<Solicitud>) LeerArchivoExcelRelacional(string rutaArchivo)
         {
             var dicEmpleados = new Dictionary<int, Empleado>();
@@ -107,6 +115,22 @@ namespace ProyectoExcel.Services
                             Manager = manager
 
                         };
+
+                        // VALIDAR solicitud según reglas de negocio
+                        // Ahora solo se marca como no válida si tiene ERRORES BLOQUEANTES
+                        // Los warnings (como Current Request Status != APPROVED) NO bloquean la solicitud
+                        var validacion = _validationService.ValidarSolicitud(solicitud);
+
+                        if (validacion.EsValida)
+                        {
+                            // Sin errores bloqueantes → Validada = true (puede tener warnings)
+                            solicitud.Validada = true;
+                        }
+                        else
+                        {
+                            // Con errores bloqueantes → Validada = false
+                            solicitud.Validada = false;
+                        }
 
                         // 4. CREAR DETALLE DE SOLICITUD
                         solicitud.detalles = new DetalleSolicitud
