@@ -139,12 +139,18 @@ namespace ProyectoExcel.Services
 
         // MÉTODOS AUXILIARES 
 
-        private DateTime ParseDate(object cell)
+        private DateTime? ParseDate(object cell)
         {
-            if (cell == null || cell == DBNull.Value) return default;
-            if (cell is DateTime date) return date;
-            if (DateTime.TryParse(cell.ToString(), out DateTime parsedDate)) return parsedDate;
-            return default;
+            if (cell == null || cell == DBNull.Value || string.IsNullOrWhiteSpace(cell.ToString()))
+                return null;
+
+            if (cell is DateTime date)
+                return date;
+
+            if (DateTime.TryParse(cell.ToString(), out DateTime parsedDate))
+                return parsedDate;
+
+            return null;
         }
 
         private int ParseInt(object cell)

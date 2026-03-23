@@ -31,18 +31,19 @@ namespace ProyectoExcel.Models.DAO
                      DateFirstSubmitted, DaysSinceFirstSubmission, CurrentRequestStatus, CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada) 
                     VALUES (@id, @idEmp, @idMan, @reqType, @reqSub, @dCre, @dSub, @days, @status, @statusDate, @statusDesc, @validada)";
 
+                
                 using var cmd = new SqlCommand(sql, conexion);
                 cmd.Parameters.AddWithValue("@id", s.IdSolicitud);
                 cmd.Parameters.AddWithValue("@idEmp", s.IdEmpleado);
                 cmd.Parameters.AddWithValue("@idMan", s.ManagerID);
-                cmd.Parameters.AddWithValue("@reqType", s.RequestType);
-                cmd.Parameters.AddWithValue("@reqSub", s.RequestSubtype);
-                cmd.Parameters.AddWithValue("@dCre", s.DateCreated);
-                cmd.Parameters.AddWithValue("@dSub", s.DateFirstSubmitted);
+                cmd.Parameters.AddWithValue("@reqType", s.RequestType ?? (object)DBNull.Value);
+                cmd.Parameters.AddWithValue("@reqSub", s.RequestSubtype ?? (object)DBNull.Value);
+                cmd.Parameters.AddWithValue("@dCre", s.DateCreated ?? (object)DBNull.Value);
+                cmd.Parameters.AddWithValue("@dSub", s.DateFirstSubmitted ?? (object)DBNull.Value); 
                 cmd.Parameters.AddWithValue("@days", s.DaysSinceFirstSubmission);
-                cmd.Parameters.AddWithValue("@status", s.CurrentRequestStatus);
-                cmd.Parameters.AddWithValue("@statusDate", s.CurrentRequestStatusDate);
-                cmd.Parameters.AddWithValue("@statusDesc", s.CurrentRequestStatusDesc);
+                cmd.Parameters.AddWithValue("@status", s.CurrentRequestStatus ?? (object)DBNull.Value);
+                cmd.Parameters.AddWithValue("@statusDate", s.CurrentRequestStatusDate ?? (object)DBNull.Value);
+                cmd.Parameters.AddWithValue("@statusDesc", s.CurrentRequestStatusDesc ?? (object)DBNull.Value);
                 cmd.Parameters.AddWithValue("@validada", s.Validada);
 
                 int rowsAffected = await cmd.ExecuteNonQueryAsync();
@@ -120,10 +121,10 @@ namespace ProyectoExcel.Models.DAO
                     CurrentRequestStatus = reader.IsDBNull(ordCurrentRequestStatus) ? null : reader.GetString(ordCurrentRequestStatus),
                     CurrentRequestStatusDesc = reader.IsDBNull(ordCurrentRequestStatusDesc) ? null : reader.GetString(ordCurrentRequestStatusDesc),
 
-                    DateCreated = reader.IsDBNull(ordDateCreated) ? DateTime.MinValue : reader.GetDateTime(ordDateCreated),
-                    DateFirstSubmitted = reader.IsDBNull(ordDateFirstSubmitted) ? DateTime.MinValue : reader.GetDateTime(ordDateFirstSubmitted),
+                    DateCreated = reader.IsDBNull(ordDateCreated) ? null : reader.GetDateTime(ordDateCreated),
+                    DateFirstSubmitted = reader.IsDBNull(ordDateFirstSubmitted) ? null : reader.GetDateTime(ordDateFirstSubmitted),
                     DaysSinceFirstSubmission = reader.IsDBNull(ordDaysSinceFirstSubmission) ? 0 : reader.GetInt32(ordDaysSinceFirstSubmission),
-                    CurrentRequestStatusDate = reader.IsDBNull(ordCurrentRequestStatusDate) ? DateTime.MinValue : reader.GetDateTime(ordCurrentRequestStatusDate),
+                    CurrentRequestStatusDate = reader.IsDBNull(ordCurrentRequestStatusDate) ? null : reader.GetDateTime(ordCurrentRequestStatusDate),
 
                     Validada = reader.IsDBNull(ordValidada) ? false : reader.GetBoolean(ordValidada),
 
@@ -150,8 +151,8 @@ namespace ProyectoExcel.Models.DAO
                     {
                         IdDetalle = reader.IsDBNull(ordIdDetalle) ? 0 : reader.GetInt32(ordIdDetalle),
                         IdSolicitud = reader.GetInt32(ordIdSolicitud),
-                        FechaInicio = reader.IsDBNull(ordFechaInicio) ? DateTime.MinValue : reader.GetDateTime(ordFechaInicio),
-                        FechaFin = reader.IsDBNull(ordFechaFin) ? DateTime.MinValue : reader.GetDateTime(ordFechaFin),
+                        FechaInicio = reader.IsDBNull(ordFechaInicio) ? null : reader.GetDateTime(ordFechaInicio),
+                        FechaFin = reader.IsDBNull(ordFechaFin) ? null : reader.GetDateTime(ordFechaFin),
                         CodigoDePago = reader.IsDBNull(ordCodigoDePago) ? null : reader.GetString(ordCodigoDePago),
                         AmountInHours = reader.IsDBNull(ordAmountInHours) ? 0 : reader.GetDecimal(ordAmountInHours),
                         CommentsNotes = reader.IsDBNull(ordCommentsNotes) ? null : reader.GetString(ordCommentsNotes)
@@ -247,10 +248,10 @@ WHERE s.IdSolicitud = @id";
                     RequestSubtype = reader.IsDBNull(ordRequestSubtype) ? null : reader.GetString(ordRequestSubtype),
                     CurrentRequestStatus = reader.IsDBNull(ordCurrentRequestStatus) ? null : reader.GetString(ordCurrentRequestStatus),
                     CurrentRequestStatusDesc = reader.IsDBNull(ordCurrentRequestStatusDesc) ? null : reader.GetString(ordCurrentRequestStatusDesc),
-                    DateCreated = reader.IsDBNull(ordDateCreated) ? DateTime.MinValue : reader.GetDateTime(ordDateCreated),
-                    DateFirstSubmitted = reader.IsDBNull(ordDateFirstSubmitted) ? DateTime.MinValue : reader.GetDateTime(ordDateFirstSubmitted),
+                    DateCreated = reader.IsDBNull(ordDateCreated) ? null : reader.GetDateTime(ordDateCreated),
+                    DateFirstSubmitted = reader.IsDBNull(ordDateFirstSubmitted) ? null : reader.GetDateTime(ordDateFirstSubmitted),
                     DaysSinceFirstSubmission = reader.IsDBNull(ordDaysSinceFirstSubmission) ? 0 : reader.GetInt32(ordDaysSinceFirstSubmission),
-                    CurrentRequestStatusDate = reader.IsDBNull(ordCurrentRequestStatusDate) ? DateTime.MinValue : reader.GetDateTime(ordCurrentRequestStatusDate),
+                    CurrentRequestStatusDate = reader.IsDBNull(ordCurrentRequestStatusDate) ? null : reader.GetDateTime(ordCurrentRequestStatusDate),
                     Validada = reader.IsDBNull(ordValidada) ? false : reader.GetBoolean(ordValidada),
 
                     Empleado = new Empleado
@@ -273,8 +274,8 @@ WHERE s.IdSolicitud = @id";
                     {
                         IdDetalle = reader.IsDBNull(ordIdDetalle) ? 0 : reader.GetInt32(ordIdDetalle),
                         IdSolicitud = reader.GetInt32(ordIdSolicitud),
-                        FechaInicio = reader.IsDBNull(ordFechaInicio) ? DateTime.MinValue : reader.GetDateTime(ordFechaInicio),
-                        FechaFin = reader.IsDBNull(ordFechaFin) ? DateTime.MinValue : reader.GetDateTime(ordFechaFin),
+                        FechaInicio = reader.IsDBNull(ordFechaInicio) ? null : reader.GetDateTime(ordFechaInicio),
+                        FechaFin = reader.IsDBNull(ordFechaFin) ? null : reader.GetDateTime(ordFechaFin),
                         CodigoDePago = reader.IsDBNull(ordCodigoDePago) ? null : reader.GetString(ordCodigoDePago),
                         AmountInHours = reader.IsDBNull(ordAmountInHours) ? 0 : reader.GetDecimal(ordAmountInHours),
                         CommentsNotes = reader.IsDBNull(ordCommentsNotes) ? null : reader.GetString(ordCommentsNotes)
@@ -301,12 +302,12 @@ WHERE s.IdSolicitud = @id";
         WHERE IdSolicitud = @id";
 
             using var cmd1 = new SqlCommand(sqlSol, conexion);
-            cmd1.Parameters.AddWithValue("@id", solicitud.IdSolicitud); // 17
-            cmd1.Parameters.AddWithValue("@reqSub", solicitud.RequestSubtype ?? (object)DBNull.Value); // 8
-            cmd1.Parameters.AddWithValue("@dCre", solicitud.DateCreated); // 9
-            cmd1.Parameters.AddWithValue("@dSub", solicitud.DateFirstSubmitted); // 10
-            cmd1.Parameters.AddWithValue("@status", solicitud.CurrentRequestStatus ?? (object)DBNull.Value); // 11
-            cmd1.Parameters.AddWithValue("@statusDate", solicitud.CurrentRequestStatusDate); // 12
+            cmd1.Parameters.AddWithValue("@id", solicitud.IdSolicitud);
+            cmd1.Parameters.AddWithValue("@reqSub", solicitud.RequestSubtype ?? (object)DBNull.Value);
+            cmd1.Parameters.AddWithValue("@dCre", solicitud.DateCreated ?? (object)DBNull.Value);
+            cmd1.Parameters.AddWithValue("@dSub", solicitud.DateFirstSubmitted ?? (object)DBNull.Value);
+            cmd1.Parameters.AddWithValue("@status", solicitud.CurrentRequestStatus ?? (object)DBNull.Value);
+            cmd1.Parameters.AddWithValue("@statusDate", solicitud.CurrentRequestStatusDate ?? (object)DBNull.Value);
             await cmd1.ExecuteNonQueryAsync();
 
             // EMPLEADOS 
@@ -352,11 +353,11 @@ WHERE s.IdSolicitud = @id";
 
                 using var cmd4 = new SqlCommand(sqlDet, conexion);
                 cmd4.Parameters.AddWithValue("@idSol", solicitud.IdSolicitud);
-                cmd4.Parameters.AddWithValue("@fIni", solicitud.detalles.FechaInicio); // 13
-                cmd4.Parameters.AddWithValue("@fFin", solicitud.detalles.FechaFin); // 14
-                cmd4.Parameters.AddWithValue("@cod", solicitud.detalles.CodigoDePago ?? (object)DBNull.Value); // 15
-                cmd4.Parameters.AddWithValue("@horas", solicitud.detalles.AmountInHours); // 16
-                cmd4.Parameters.AddWithValue("@comentarios", solicitud.detalles.CommentsNotes ?? (object)DBNull.Value); // 18
+                cmd4.Parameters.AddWithValue("@fIni", solicitud.detalles.FechaInicio ?? (object)DBNull.Value);
+                cmd4.Parameters.AddWithValue("@fFin", solicitud.detalles.FechaFin ?? (object)DBNull.Value);
+                cmd4.Parameters.AddWithValue("@cod", solicitud.detalles.CodigoDePago ?? (object)DBNull.Value);
+                cmd4.Parameters.AddWithValue("@horas", solicitud.detalles.AmountInHours);
+                cmd4.Parameters.AddWithValue("@comentarios", solicitud.detalles.CommentsNotes ?? (object)DBNull.Value);
                 await cmd4.ExecuteNonQueryAsync();
             }
         }

@@ -10,11 +10,11 @@ namespace ProyectoExcel.Controllers
     public class HistoricoController : Controller
     {
         private readonly HistoricoDAO _historicoDAO;
-        private readonly MySqlReaderService _excelService;
+        private readonly ExportarExcelService _excelService;
         private readonly SolicitudDAO _solicitudDAO;
 
 
-        public HistoricoController(HistoricoDAO historicoDAO, MySqlReaderService excelService, SolicitudDAO solicitudDAO)
+        public HistoricoController(HistoricoDAO historicoDAO, ExportarExcelService excelService, SolicitudDAO solicitudDAO)
         {
             _historicoDAO = historicoDAO;
             _excelService = excelService;
@@ -60,8 +60,8 @@ namespace ProyectoExcel.Controllers
                 // Sacamos los IDs que han salido para la exportación completa
                 var idsParaExportar = historico.Select(h => h.IdSolicitud).ToList();
 
-// Tu servicio genera el Excel completo con 30 campos para esos IDs
-var stream = await _excelService.ExportarHistoricoExcelAsync(idsParaExportar);
+                // Tu servicio genera el Excel completo con 30 campos para esos IDs
+                var stream = await _excelService.ExportarHistoricoExcelAsync(idsParaExportar);
 
                 var fileName = $"Historico_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
 

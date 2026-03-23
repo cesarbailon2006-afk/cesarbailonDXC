@@ -15,8 +15,8 @@ namespace ProyectoExcel.Models.DAO
 
             using var cmd = new SqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idSol", d.IdSolicitud);
-            cmd.Parameters.AddWithValue("@fIni", d.FechaInicio);
-            cmd.Parameters.AddWithValue("@fFin", d.FechaFin);
+            cmd.Parameters.AddWithValue("@fIni", d.FechaInicio ?? (object)DBNull.Value);
+            cmd.Parameters.AddWithValue("@fFin", d.FechaFin ?? (object)DBNull.Value);
             cmd.Parameters.AddWithValue("@hIni", d.HoraInicio);
             cmd.Parameters.AddWithValue("@cod", d.CodigoDePago);
             cmd.Parameters.AddWithValue("@amt", d.AmountInHours);
