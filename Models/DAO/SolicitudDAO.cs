@@ -291,8 +291,8 @@ WHERE s.IdSolicitud = @id";
 
             // SOLICITUDES 
             var sqlSol = @"UPDATE Solicitudes 
-        SET IdEmpleado = @idEmp, 
-            ManagerID = @idMan, 
+        SET 
+            
             RequestSubtype = @reqSub, 
             DateCreated = @dCre, 
             DateFirstSubmitted = @dSub, 
@@ -302,8 +302,6 @@ WHERE s.IdSolicitud = @id";
 
             using var cmd1 = new SqlCommand(sqlSol, conexion);
             cmd1.Parameters.AddWithValue("@id", solicitud.IdSolicitud); // 17
-            cmd1.Parameters.AddWithValue("@idEmp", solicitud.IdEmpleado); // 1
-            cmd1.Parameters.AddWithValue("@idMan", solicitud.ManagerID); // 5
             cmd1.Parameters.AddWithValue("@reqSub", solicitud.RequestSubtype ?? (object)DBNull.Value); // 8
             cmd1.Parameters.AddWithValue("@dCre", solicitud.DateCreated); // 9
             cmd1.Parameters.AddWithValue("@dSub", solicitud.DateFirstSubmitted); // 10
