@@ -11,13 +11,18 @@ namespace ProyectoExcel.Controllers
     public class SolicitudesPendientesController : Controller
     {
         private readonly SolicitudDAO _solicitudDAO;
+
         private readonly Validador_solicitud _validator;
 
+        private readonly MySqlReaderService _excelService;
 
-        public SolicitudesPendientesController(SolicitudDAO solicitudDAO, Validador_solicitud validator)
+
+        public SolicitudesPendientesController(SolicitudDAO solicitudDAO, Validador_solicitud validator,MySqlReaderService excelService)
+
         {
             _solicitudDAO = solicitudDAO;
             _validator = validator;
+            _excelService = excelService;
         }
 
         public async Task<IActionResult> Index()
@@ -112,6 +117,43 @@ return View(viewModel);
             await _solicitudDAO.DesvalidarSolicitudAsync(id);
             // Recargamos la página 
             return RedirectToAction(nameof(Index));
+        }
+
+
+
+        [HttpGet]
+        public async Task<IActionResult> DescargarValidas()
+        {
+            try
+            {
+                // Llama al servicio que te devuelve únicamente las solicitudes válidas (primera tabla)
+                var stream = await _excelService.ExportarSolicitudesValidadasAsync();
+                var fileName = $"Solicitudes_SinErrores_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+
+                return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = $"Error al generar el Excel: {ex.Message}";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+
+        [HttpGet]
+        public async Task<IActionResult> DescargarConErrores()
+        {
+            try
+            {
+                var stream = await _excelService.ExportarSolicitudesConErroresAsync();
+                var fileName = $"Solicitudes_NoValidadas_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+                return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = $"Error al generar el Excel: {ex.Message}";
+                return RedirectToAction(nameof(Index));
+            }
         }
     }
 }

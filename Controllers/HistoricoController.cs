@@ -11,11 +11,14 @@ namespace ProyectoExcel.Controllers
     {
         private readonly HistoricoDAO _historicoDAO;
         private readonly MySqlReaderService _excelService;
+        private readonly SolicitudDAO _solicitudDAO;
 
-        public HistoricoController(HistoricoDAO historicoDAO, MySqlReaderService excelService)
+
+        public HistoricoController(HistoricoDAO historicoDAO, MySqlReaderService excelService, SolicitudDAO solicitudDAO)
         {
             _historicoDAO = historicoDAO;
             _excelService = excelService;
+            _solicitudDAO = solicitudDAO;
         }
 
         public async Task<IActionResult> Index(
@@ -72,5 +75,16 @@ var stream = await _excelService.ExportarHistoricoExcelAsync(idsParaExportar);
                 return RedirectToAction(nameof(Index));
             }
         }
+    
+         //boton desvalidar
+        [HttpPost]
+        public async Task<IActionResult> Desvalidar(int id)
+        {
+            // Llamamos al DAO para actualizar la base de datos
+            await _solicitudDAO.DesvalidarSolicitudAsync(id);
+            // Recargamos la página 
+            return RedirectToAction(nameof(Index));
+        }
+
     }
 }

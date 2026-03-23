@@ -1,4 +1,5 @@
-﻿using Microsoft.Data.SqlClient;
+﻿using DocumentFormat.OpenXml.Vml.Spreadsheet;
+using Microsoft.Data.SqlClient;
 using ProyectoExcel.Models;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -74,7 +75,8 @@ namespace ProyectoExcel.Models.DAO
         FROM Solicitudes s
         LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
         LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
-        LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud";
+        LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+        WHERE s.Validada = 0";
 
             using var cmd = new SqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();

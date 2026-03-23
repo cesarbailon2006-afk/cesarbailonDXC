@@ -62,30 +62,9 @@
                                 <tr style="@(fechaInvalida ? "background-color: #fff3cd !important;" : "")">
                                     <td>
                                         <div class="d-flex gap-1">
-                                            @if (item.Validada)
-                                            {
-                                                <span class="badge bg-success">Validada</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-warning text-dark">Pendiente</span>
-                                            }
-                                            @if (item.Validada)
-                                            {
-                                                <form asp-action="Desvalidar" asp-route-id="@item.IdSolicitud" method="post" style="display: inline;">
-                                                    <button type="submit" class="btn btn-outline-danger btn-sm fw-bold">
-                                                        Desvalidar
-                                                    </button>
-                                                </form>
-                        
-                                            }
-                                            else
-                                            {
                                                 <button type="button" class="btn btn-outline-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
                                                     Validar
                                                 </button>
-
-                                            }
         
                                             <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
                                             @if (fechaInvalida)
@@ -211,6 +190,14 @@
                     </tbody>
                 </table>
             </div>
+            <div class="text-end mt-3 mb-4">
+                <a asp-action="DescargarConErrores" class="btn btn-outline-danger fw-bold me-2">
+                    <i class="bi bi-file-earmark-excel"></i> Exportar No Validadas
+                </a>
+                <a asp-action="DescargarExcel" class="btn btn-success fw-bold">
+                    <i class="bi bi-file-earmark-excel"></i> Exportar Todas (Completas)
+                </a>
+            </div>
         </div>
 
         <div class="col-12 mb-5">
@@ -296,6 +283,12 @@
                     </tbody>
                 </table>
             </div>
+        </div> 
+        <div class="text-end mt-3">
+            <a asp-action="DescargarExcel" class="btn btn-success fw-bold">
+                <i class="bi bi-file-earmark-excel"></i> Exportar Todas (Completas)
+            </a>
+        </div>
         </div>
     </div>
 </div>
