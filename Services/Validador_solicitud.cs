@@ -17,7 +17,7 @@ public class Validador_solicitud
     {
         var errores = new List<ValidationError>();
 
-        // ========== REGLAS DE CAMPOS OBLIGATORIOS (OBL) ==========
+        // Reglas de campos obligatorios
 
         // OBL-001: IdEmpleado - NULL (valor 0 indica que no se asignó)
         if (s.IdEmpleado == 0)
@@ -107,7 +107,16 @@ public class Validador_solicitud
                 Severidad = "ERROR", Descripcion = "Current Request Status Date es obligatorio"
             });
 
-        // ========== REGLAS DE FORMATO (FMT) ==========
+        // OBL-012: CodigoDePago - Obligatorio 
+        if (/*s.detalles != null && s.detalles.AmountInHours > 0 &&*/
+            string.IsNullOrWhiteSpace(s.detalles.CodigoDePago))
+            errores.Add(new ValidationError
+            {
+                Codigo = "OBL-012", Campo = "CodigoDePago", Tabla = "DetalleSolicitud",
+                Severidad = "ERROR", Descripcion = "Código de pago es obligatorio "
+            });
+
+        // Reglas de formato
 
         // FMT-001: EmployeeEmail - Patrón email inválido
         if (!string.IsNullOrWhiteSpace(s.Empleado?.EmployeeEmail) &&
