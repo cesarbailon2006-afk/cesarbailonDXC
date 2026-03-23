@@ -82,7 +82,7 @@ namespace ProyectoExcel.Controllers
                 // Preparar mensaje con resumen detallado separando errores y warnings
                 var resumenHtml = $@"
                     <div class='alert alert-success'>
-                        <h2> Importación completada con éxito</h2>
+                        <h4> Importación completada con éxito</h4>
                         
                     </div>";
 
