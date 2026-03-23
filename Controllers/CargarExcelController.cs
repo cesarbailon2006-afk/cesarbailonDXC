@@ -82,37 +82,8 @@ namespace ProyectoExcel.Controllers
                 // Preparar mensaje con resumen detallado separando errores y warnings
                 var resumenHtml = $@"
                     <div class='alert alert-success'>
-                        <h4>✓ Importación completada con éxito</h4>
-                        <p><strong>Total de solicitudes procesadas:</strong> {solicitudes.Count}</p>
-                        <p><strong>Solicitudes sin errores bloqueantes:</strong> <span class='text-success'>{solicitudesValidas.Count}</span></p>
-                        {(solicitudesConWarnings > 0 ? $@"<p><strong>Solicitudes con avisos (amarillo):</strong> <span class='text-warning'>⚠ {solicitudesConWarnings}</span></p>" : "")}
-                        {(solicitudesNoValidas.Count > 0 ? $@"<p><strong>Solicitudes con errores bloqueantes:</strong> <span class='text-danger'>✗ {solicitudesNoValidas.Count}</span></p>" : "")}
-
-                        {(solicitudesNoValidas.Count > 0 ? $@"
-                        <hr />
-                        <h5>Errores bloqueantes (requieren acción):</h5>
-                        <ul style='max-height: 300px; overflow-y: auto;'>
-                            {string.Join("", solicitudesNoValidas.Select(kvp => 
-                                $@"<li><strong>Solicitud {kvp.Key.IdSolicitud}:</strong> <span class='text-danger'>{kvp.Value}</span></li>"))}
-                        </ul>
-                        " : "")}
-
-                        {(solicitudesConWarnings > 0 ? $@"
-                        <hr />
-                        <h5>Avisos (revisar, pero no bloqueantes):</h5>
-                        <ul style='max-height: 300px; overflow-y: auto;'>
-                            {string.Join("", validacionCompleta
-                                .Where(kv => kv.Value.TieneWarnings)
-                                .Select(kv => 
-                                    $@"<li><strong>Solicitud {kv.Key}:</strong> <span class='text-warning'>{kv.Value.ResumenWarnings}</span></li>"))}
-                        </ul>
-                        " : "")}
-
-                        <p class='mt-3'><em>
-                            ✓ Todas las solicitudes han sido guardadas en el sistema.
-                            <br/>Las solicitudes con errores bloqueantes (rojo) requieren corrección. 
-                            <br/>Las solicitudes con avisos (amarillo) se pueden revisar y corregir desde la interfaz.
-                        </em></p>
+                        <h2> Importación completada con éxito</h2>
+                        
                     </div>";
 
                 ViewBag.Mensaje = resumenHtml;
