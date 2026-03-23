@@ -14,10 +14,10 @@ namespace ProyectoExcel.Controllers
 
         private readonly Validador_solicitud _validator;
 
-        private readonly MySqlReaderService _excelService;
+        private readonly ExportarExcelService _excelService;
 
 
-        public SolicitudesPendientesController(SolicitudDAO solicitudDAO, Validador_solicitud validator,MySqlReaderService excelService)
+        public SolicitudesPendientesController(SolicitudDAO solicitudDAO, Validador_solicitud validator,ExportarExcelService excelService)
 
         {
             _solicitudDAO = solicitudDAO;
