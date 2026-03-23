@@ -368,13 +368,13 @@ WHERE s.IdSolicitud = @id";
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            // 1. Primero eliminamos los detalles de la solicitud
+            // Primero eliminamos los detalles de la solicitud
             var sqlDetalle = "DELETE FROM DetalleSolicitud WHERE IdSolicitud = @id";
             using var cmdDetalle = new SqlCommand(sqlDetalle, conexion);
             cmdDetalle.Parameters.AddWithValue("@id", idSolicitud);
             await cmdDetalle.ExecuteNonQueryAsync();
 
-            // 2. Luego eliminamos la solicitud principal
+            // Luego eliminamos la solicitud principal
             var sqlSolicitud = "DELETE FROM Solicitudes WHERE IdSolicitud = @id";
             using var cmdSolicitud = new SqlCommand(sqlSolicitud, conexion);
             cmdSolicitud.Parameters.AddWithValue("@id", idSolicitud);
