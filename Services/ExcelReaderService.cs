@@ -10,14 +10,6 @@ namespace ProyectoExcel.Services
 {
     public class ExcelReaderService
     {
-        private readonly SolicitudValidationService _validationService;
-
-        public ExcelReaderService(SolicitudValidationService validationService = null)
-        {
-            // Si no se proporciona el servicio, se crea una instancia por defecto
-            _validationService = validationService ?? new SolicitudValidationService();
-        }
-
         public (List<Empleado>, List<Manager>, List<Solicitud>) LeerArchivoExcelRelacional(string rutaArchivo)
         {
             var dicEmpleados = new Dictionary<int, Empleado>();
@@ -60,9 +52,9 @@ namespace ProyectoExcel.Services
 
                         // LECTURA DE DATOS BÁSICOS 
                         // En ExcelDataReader las columnas empiezan en 0 (A=0, B=1, C=2...)
-                        int.TryParse(row[0].ToString(), out int idEmpleado);     
-                        int.TryParse(row[5].ToString(), out int idManager);      
-                        int.TryParse(row[27].ToString(), out int idSolicitud);    
+                        int.TryParse(row[0].ToString(), out int idEmpleado);
+                        int.TryParse(row[5].ToString(), out int idManager);
+                        int.TryParse(row[27].ToString(), out int idSolicitud);
 
                         if (idEmpleado == 0 || idSolicitud == 0) continue;
 
@@ -116,26 +108,10 @@ namespace ProyectoExcel.Services
 
                         };
 
-                        // VALIDAR solicitud según reglas de negocio
-                        // Ahora solo se marca como no válida si tiene ERRORES BLOQUEANTES
-                        // Los warnings (como Current Request Status != APPROVED) NO bloquean la solicitud
-                        var validacion = _validationService.ValidarSolicitud(solicitud);
-
-                        if (validacion.EsValida)
-                        {
-                            // Sin errores bloqueantes → Validada = true (puede tener warnings)
-                            solicitud.Validada = true;
-                        }
-                        else
-                        {
-                            // Con errores bloqueantes → Validada = false
-                            solicitud.Validada = false;
-                        }
-
                         // 4. CREAR DETALLE DE SOLICITUD
                         solicitud.detalles = new DetalleSolicitud
                         {
-                            IdSolicitud= idSolicitud,
+                            IdSolicitud = idSolicitud,
                             FechaInicio = ParseDate(row[16]),
                             FechaFin = ParseDate(row[17]),
                             HoraInicio = ParseTime(row[18]),
