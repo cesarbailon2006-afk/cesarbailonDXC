@@ -120,16 +120,34 @@ return View(viewModel);
         }
 
 
-
         [HttpGet]
         public async Task<IActionResult> DescargarValidas()
         {
             try
             {
-                // Llama al servicio que te devuelve únicamente las solicitudes válidas (primera tabla)
-                var stream = await _excelService.ExportarSolicitudesValidadasAsync();
-                var fileName = $"Solicitudes_SinErrores_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+                //obtenemos todas y vemos cuáles son válidas para sacar sus IDs
+                var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
+                var idsValidas = new List<int>();
+                foreach (var s in solicitudes)
+                {
+                    var errores = _validator.Validar(s);
+                    if (!errores.Any(e => e.Severidad == "ERROR"))
+                    {
+                        idsValidas.Add(s.IdSolicitud);
+                    }
+                }
 
+                // Generamos el Excel en memoria
+                var stream = await _excelService.ExportarSolicitudesValidadasAsync();
+                var fileName = $"Solicitudes_Validas_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+
+                // eliminamos  las solicitudes que acabamos de exportar
+                foreach (var id in idsValidas)
+                {
+                    await _solicitudDAO.EliminarSolicitudAsync(id);
+                }
+
+                // devolvemos el Excel
                 return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
             }
             catch (Exception ex)
@@ -145,8 +163,29 @@ return View(viewModel);
         {
             try
             {
+                // obtenemos todas y vemos cuáles tienen errores para sacar sus IDs
+                var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
+                var idsConErrores = new List<int>();
+                foreach (var s in solicitudes)
+                {
+                    var errores = _validator.Validar(s);
+                    if (errores.Any(e => e.Severidad == "ERROR"))
+                    {
+                        idsConErrores.Add(s.IdSolicitud);
+                    }
+                }
+
+                // generamos el Excel en memoria
                 var stream = await _excelService.ExportarSolicitudesConErroresAsync();
-                var fileName = $"Solicitudes_NoValidadas_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+                var fileName = $"Solicitudes_ConErrores_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+
+                // eliminamos de la base de datos las solicitudes que acabamos de exportar
+                foreach (var id in idsConErrores)
+                {
+                    await _solicitudDAO.EliminarSolicitudAsync(id);
+                }
+
+                // devolvemos el Excel
                 return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
             }
             catch (Exception ex)
@@ -155,5 +194,8 @@ return View(viewModel);
                 return RedirectToAction(nameof(Index));
             }
         }
+
+
+
     }
 }
