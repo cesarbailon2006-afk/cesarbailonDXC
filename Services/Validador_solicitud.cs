@@ -1,4 +1,5 @@
 using ProyectoExcel.Models;
+using ProyectoExcel.Services.RequestSubtype;
 using System.Text.RegularExpressions;
 
 namespace ProyectoExcel.Services;
@@ -114,6 +115,16 @@ public class Validador_solicitud
             {
                 Codigo = "OBL-012", Campo = "CodigoDePago", Tabla = "DetalleSolicitud",
                 Severidad = "ERROR", Descripcion = "Código de pago es obligatorio "
+            });
+
+        // OBL-013: RequestSubtype - No coincide con ningún subtipo válido
+        if (!string.IsNullOrWhiteSpace(s.RequestSubtype) &&
+            !Lista_subtype.EsSubtypeValido(s.RequestSubtype))
+            errores.Add(new ValidationError
+            {
+                Codigo = "OBL-013", Campo = "RequestSubtype", Tabla = "Solicitudes",
+                Severidad = "ERROR",
+                Descripcion = "Request Subtype no coincide con ningún subtipo válido del catálogo GTOR"
             });
 
         // Reglas de formato
