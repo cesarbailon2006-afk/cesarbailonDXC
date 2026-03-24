@@ -88,7 +88,7 @@
                                                         <div class="modal-body text-start">
                                                             <div class="row g-4">
                                                                 <div class="col-md-4">
-                                                                    <h6 class="text-primary border-bottom pb-2 fw-bold">1. Datos del Empleado</h6>
+                                                                    <h6 class="text-dark border-bottom pb-2 fw-bold">1. Datos del Empleado</h6>
                                                                     <p class="mb-1"><strong>Id Empleado:</strong> @item.IdEmpleado</p>
                                                                     <p class="mb-1"><strong>Nombre:</strong> @(item.Empleado?.NombreEmpleado ?? "-")</p>
                                                                     <p class="mb-1"><strong>Email:</strong> @(item.Empleado?.EmployeeEmail ?? "-")</p>
@@ -96,22 +96,22 @@
                                                                 </div>
                         
                                                                 <div class="col-md-4 border-start">
-                                                                    <h6 class="text-info border-bottom pb-2 fw-bold">2. Datos del Manager</h6>
+                                                                    <h6 class="text-dark border-bottom pb-2 fw-bold">2. Datos del Manager</h6>
                                                                     <p class="mb-1"><strong>Manager ID:</strong> @item.ManagerID</p>
                                                                     <p class="mb-1"><strong>Nombre:</strong> @(item.Manager?.ManagerName ?? "-")</p>
                                                                     <p class="mb-1"><strong>Email:</strong> @(item.Manager?.ManagerEmail ?? "-")</p>
                                                                 </div>
                         
                                                                 <div class="col-md-4 border-start">
-                                                                    <h6 class="text-success border-bottom pb-2 fw-bold">3. Detalles de Pago</h6>
-<p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
-<p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
-<p class="mb-1"><strong>Código de Pago:</strong> @(item.detalles?.CodigoDePago ?? "-")</p>
+                                                                    <h6 class="text-dark border-bottom pb-2 fw-bold">3. Detalles de Pago</h6>
+                                                                    <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
+                                                                    <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
+                                                                    <p class="mb-1"><strong>Código de Pago:</strong> @(item.detalles?.CodigoDePago ?? "-")</p>
                                                                     <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</p>
                                                                 </div>
                         
                                                                 <div class="col-12 mt-4 bg-light p-3 rounded border">
-                                                                    <h6 class="text-secondary border-bottom pb-2 fw-bold">4. Información de la Solicitud</h6>
+                                                                    <h6 class="text-dark border-bottom pb-2 fw-bold">4. Información de la Solicitud</h6>
                                                                     <div class="row">
                                                                         <div class="col-md-4">
                                                                             <p class="mb-1"><strong>Id Solicitud:</strong> @item.IdSolicitud</p>
@@ -130,7 +130,7 @@
                                                                 </div>
 
                                                                 <div class="col-12 mt-3">
-                                                                    <h6 class="text-secondary fw-bold">5. Comentarios / Notas</h6>
+                                                                    <h6 class="text-dark fw-bold">5. Comentarios / Notas</h6>
                                                                     <div class="p-2 bg-white border rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">
                                                                         @(string.IsNullOrEmpty(item.detalles?.CommentsNotes) ? "Sin comentarios registrados en la base de datos." : item.detalles.CommentsNotes)
                                                                     </div>
@@ -275,7 +275,7 @@ else
                         }
                         else
                         {
-                            <tr><td colspan="20" class="text-center text-success fw-bold">✔ Todas las solicitudes pasaron la validación.</td></tr>
+                            <tr><td colspan="20" class="text-center text-darks fw-bold">✔ Todas las solicitudes pasaron la validación.</td></tr>
                         }
                     </tbody>
                 </table>
