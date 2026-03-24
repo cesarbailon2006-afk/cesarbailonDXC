@@ -254,11 +254,11 @@ public class Validador_solicitud
 
         // FMT-011: NombreEmpleado - Longitud excesiva
         if (!string.IsNullOrWhiteSpace(s.Empleado?.NombreEmpleado) &&
-            s.Empleado.NombreEmpleado.Length > 150)
+            s.Empleado.NombreEmpleado.Length > 35)
             errores.Add(new ValidationError
             {
                 Codigo = "FMT-011", Campo = "NombreEmpleado", Tabla = "Empleados",
-                Severidad = "WARNING", Descripcion = "Nombre del empleado excede 150 caracteres"
+                Severidad = "WARNING", Descripcion = "Nombre del empleado excede 35 caracteres"
             });
 
         // FMT-012: ManagerName - Longitud excesiva
