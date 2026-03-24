@@ -127,6 +127,40 @@ public class Validador_solicitud
                 Descripcion = "Request Subtype no coincide con ningún subtipo válido del catálogo GTOR"
             });
 
+        // OBL-014: FechaInicio - NULL o no asignada
+        if (s.detalles != null &&
+            (!s.detalles.FechaInicio.HasValue || s.detalles.FechaInicio == DateTime.MinValue))
+            errores.Add(new ValidationError
+            {
+                Codigo = "OBL-014", Campo = "FechaInicio", Tabla = "DetalleSolicitud",
+                Severidad = "ERROR", Descripcion = "Fecha de inicio es obligatoria"
+            });
+
+        // OBL-015: FechaFin - NULL o no asignada
+        if (s.detalles != null &&
+            (!s.detalles.FechaFin.HasValue || s.detalles.FechaFin == DateTime.MinValue))
+            errores.Add(new ValidationError
+            {
+                Codigo = "OBL-015", Campo = "FechaFin", Tabla = "DetalleSolicitud",
+                Severidad = "ERROR", Descripcion = "Fecha de fin es obligatoria"
+            });
+
+        // OBL-016: AmountInHours - Valor 0 (sin horas registradas)
+        //if (s.detalles != null && s.detalles.AmountInHours == 0)
+        //    errores.Add(new ValidationError
+        //    {
+        //        Codigo = "OBL-016", Campo = "AmountInHours", Tabla = "DetalleSolicitud",
+        //        Severidad = "WARNING", Descripcion = "Amount in Hours es obligatorio (no puede ser 0)"
+        //    });
+
+        // OBL-017: IdSolicitud - NULL (valor 0 indica que no se asignó)
+        if (s.IdSolicitud == 0)
+            errores.Add(new ValidationError
+            {
+                Codigo = "OBL-017", Campo = "IdSolicitud", Tabla = "Solicitudes",
+                Severidad = "ERROR", Descripcion = "Id. de solicitud es obligatorio"
+            });
+
         // Reglas de formato
 
         // FMT-001: EmployeeEmail - Patrón email inválido
