@@ -19,7 +19,7 @@ builder.Services.AddScoped<SolicitudValidationService>();
 builder.Services.AddScoped<ExcelReaderService>();
 
 // Registrar servicio para exportar a Excel desde MySQL
-builder.Services.AddScoped<MySqlReaderService>();
+builder.Services.AddScoped<ExportarExcelService>();
 
 // Registrar servicio de validación de solicitudes
 builder.Services.AddScoped<Validador_solicitud>();

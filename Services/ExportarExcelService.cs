@@ -9,11 +9,11 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Services
 {
-    public class MySqlReaderService
+    public class ExportarExcelService
     {
         private readonly DbConnection _db;
 
-        public MySqlReaderService(DbConnection db)
+        public ExportarExcelService(DbConnection db)
         {
             _db = db;
         }

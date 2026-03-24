@@ -14,4 +14,8 @@
     <PackageReference Include="System.Text.Encoding.CodePages" Version="10.0.5" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Services\RequestSubtype\" />
+  </ItemGroup>
+
 </Project>

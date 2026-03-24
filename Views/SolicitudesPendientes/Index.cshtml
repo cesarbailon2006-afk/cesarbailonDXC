@@ -104,9 +104,9 @@
                         
                                                                 <div class="col-md-4 border-start">
                                                                     <h6 class="text-success border-bottom pb-2 fw-bold">3. Detalles de Pago</h6>
-                                                                    <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles != null && item.detalles.FechaInicio != DateTime.MinValue ? item.detalles.FechaInicio.ToShortDateString() : "-")</p>
-                                                                    <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles != null && item.detalles.FechaFin != DateTime.MinValue ? item.detalles.FechaFin.ToShortDateString() : "-")</p>
-                                                                    <p class="mb-1"><strong>Código de Pago:</strong> @(item.detalles.CodigoDePago)</p>
+<p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
+<p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
+<p class="mb-1"><strong>Código de Pago:</strong> @(item.detalles?.CodigoDePago ?? "-")</p>
                                                                     <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</p>
                                                                 </div>
                         
@@ -119,12 +119,12 @@
                                                                             <p class="mb-1"><strong>Subtipo:</strong> @item.RequestSubtype</p>
                                                                         </div>
                                                                         <div class="col-md-4">
-                                                                            <p class="mb-1"><strong>Fecha Creación:</strong> @item.DateCreated.ToShortDateString()</p>
-                                                                            <p class="mb-1"><strong>Fecha 1º Envío:</strong> @item.DateFirstSubmitted.ToShortDateString()</p>
+                                                                            <p class="mb-1"><strong>Fecha Creación:</strong> @(item.DateCreated?.ToShortDateString() ?? "-")</p>
+                                                                            <p class="mb-1"><strong>Fecha 1º Envío:</strong> @(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</p>
                                                                         </div>
                                                                         <div class="col-md-4">
                                                                             <p class="mb-1"><strong>Estado Actual:</strong> @item.CurrentRequestStatus</p>
-                                                                            <p class="mb-1"><strong>Fecha Estado:</strong> @item.CurrentRequestStatusDate.ToShortDateString()</p>
+                                                                            <p class="mb-1"><strong>Fecha Estado:</strong> @(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</p>
                                                                         </div>
                                                                     </div>
                                                                 </div>
@@ -162,8 +162,8 @@
                                     <td>@(item.Manager?.ManagerName ?? "-")</td>
                                     <td>@(item.Manager?.ManagerEmail ?? "-")</td>
                                     <td>@item.RequestSubtype</td>
-                                    <td>@item.DateCreated.ToShortDateString()</td>
-                                    <td>@item.DateFirstSubmitted.ToShortDateString()</td>
+                                    <td>@(item.DateCreated?.ToShortDateString() ?? "-")</td>
+                                    <td>@(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</td>
                                     @{
                                         var status = (item.CurrentRequestStatus ?? "").Trim();
                                         var esWarning = status.Equals("SUBMITTED", StringComparison.OrdinalIgnoreCase)
@@ -172,30 +172,27 @@
                                     <td class="@(esWarning ? "celda-warning" : "")">
                                         @item.CurrentRequestStatus
                                     </td>
-                                    <td>@item.CurrentRequestStatusDate.ToShortDateString()</td>
-                                    <td>@(item.detalles != null && item.detalles.FechaInicio != DateTime.MinValue ? item.detalles.FechaInicio.ToShortDateString() : "-")</td>
-                                    <td>@(item.detalles != null && item.detalles.FechaFin != DateTime.MinValue ? item.detalles.FechaFin.ToShortDateString() : "-")</td>
-                                    <td>@(item.detalles.CodigoDePago)</td>
-                                    <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
-                                    <td>@item.IdSolicitud</td>
-                                    <td>@(item.detalles?.CommentsNotes ?? "-")</td>
+            <td>@(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</td>
+            <td>@(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</td>
+            <td>@(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</td>
+            <td>@(item.detalles?.CodigoDePago ?? "-")</td>
+            <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
+            <td>@item.IdSolicitud</td>
+            <td>@(item.detalles?.CommentsNotes ?? "-")</td>
 
-                                </tr>
-                            }
-                        }
-                        else
-                        {
-                            <tr><td colspan="20" class="text-center">No hay datos disponibles.</td></tr>
+        </tr>
+    }
+}
+else
+{
+    <tr><td colspan="20" class="text-center">No hay datos disponibles.</td></tr>
                         }
                     </tbody>
                 </table>
             </div>
             <div class="text-end mt-3 mb-4">
-                <a asp-action="DescargarConErrores" class="btn btn-outline-danger fw-bold me-2">
-                    <i class="bi bi-file-earmark-excel"></i> Exportar No Validadas
-                </a>
-                <a asp-action="DescargarExcel" class="btn btn-success fw-bold">
-                    <i class="bi bi-file-earmark-excel"></i> Exportar Todas (Completas)
+                <a asp-action="DescargarValidas" class="btn btn-success fw-bold">
+                    <i class="bi bi-file-earmark-excel"></i> Exportar Válidas 
                 </a>
             </div>
         </div>
@@ -263,13 +260,13 @@
                                     <td>@(item.Manager?.ManagerName ?? "-")</td>
                                     <td>@(item.Manager?.ManagerEmail ?? "-")</td>
                                     <td>@item.RequestSubtype</td>
-                                    <td>@item.DateCreated.ToShortDateString()</td>
-                                    <td>@item.DateFirstSubmitted.ToShortDateString()</td>
+                                    <td>@(item.DateCreated?.ToShortDateString() ?? "-") </td>
+                                    <td>@(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</td>
                                     <td>@item.CurrentRequestStatus</td>
-                                    <td>@item.CurrentRequestStatusDate.ToShortDateString()</td>
-                                    <td>@(item.detalles != null && item.detalles.FechaInicio != DateTime.MinValue ? item.detalles.FechaInicio.ToShortDateString() : "-")</td>
-                                    <td>@(item.detalles != null && item.detalles.FechaFin != DateTime.MinValue ? item.detalles.FechaFin.ToShortDateString() : "-")</td>
-                                    <td>@(item.detalles.CodigoDePago)</td>
+                                    <td>@(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</td>
+                                    <td>@(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</td>
+                                    <td>@(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</td>
+                                    <td>@(item.detalles?.CodigoDePago ?? "-")</td>
                                     <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
                                     <td>@item.IdSolicitud</td>
                                     <td>@(item.detalles?.CommentsNotes ?? "-")</td>
@@ -285,10 +282,10 @@
             </div>
         </div> 
         <div class="text-end mt-3">
-            <a asp-action="DescargarExcel" class="btn btn-success fw-bold">
-                <i class="bi bi-file-earmark-excel"></i> Exportar Todas (Completas)
+            <a asp-action="DescargarConErrores" class="btn btn-danger fw-bold">
+                <i class="bi bi-file-earmark-excel"></i> Exportar Erroneas
             </a>
         </div>
-        </div>
+        
     </div>
 </div>

@@ -4,8 +4,8 @@ public class DetalleSolicitud
     public int IdDetalle { get; set; }
     public int IdSolicitud { get; set; }
 
-    public DateTime FechaInicio { get; set; }
-    public DateTime FechaFin { get; set; }
+    public DateTime? FechaInicio { get; set; }
+    public DateTime? FechaFin { get; set; }
     public TimeSpan HoraInicio { get; set; }
     public string? CodigoDePago { get; set; }
     public decimal AmountInHours { get; set; }
