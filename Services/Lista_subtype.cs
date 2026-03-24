@@ -3,6 +3,7 @@ namespace ProyectoExcel.Services.RequestSubtype
     /// <summary>
     /// Lista maestra de Request Subtypes válidos extraídos del GTOR (Mar 2025).
     /// Se usa en la validación OBL-013 para verificar que el subtipo existe.
+    /// Existen actualmente 165 subtipos validos, se pueden retirar o añadir segun convenga
     /// </summary>
     public static class Lista_subtype
     {

@@ -127,6 +127,40 @@ public class Validador_solicitud
                 Descripcion = "Request Subtype no coincide con ningún subtipo válido del catálogo GTOR"
             });
 
+        // OBL-014: FechaInicio - NULL o no asignada
+        if (s.detalles != null &&
+            (!s.detalles.FechaInicio.HasValue || s.detalles.FechaInicio == DateTime.MinValue))
+            errores.Add(new ValidationError
+            {
+                Codigo = "OBL-014", Campo = "FechaInicio", Tabla = "DetalleSolicitud",
+                Severidad = "ERROR", Descripcion = "Fecha de inicio es obligatoria"
+            });
+
+        // OBL-015: FechaFin - NULL o no asignada
+        if (s.detalles != null &&
+            (!s.detalles.FechaFin.HasValue || s.detalles.FechaFin == DateTime.MinValue))
+            errores.Add(new ValidationError
+            {
+                Codigo = "OBL-015", Campo = "FechaFin", Tabla = "DetalleSolicitud",
+                Severidad = "ERROR", Descripcion = "Fecha de fin es obligatoria"
+            });
+
+        // OBL-016: AmountInHours - Valor 0 (sin horas registradas)
+        //if (s.detalles != null && s.detalles.AmountInHours == 0)
+        //    errores.Add(new ValidationError
+        //    {
+        //        Codigo = "OBL-016", Campo = "AmountInHours", Tabla = "DetalleSolicitud",
+        //        Severidad = "WARNING", Descripcion = "Amount in Hours es obligatorio (no puede ser 0)"
+        //    });
+
+        // OBL-017: IdSolicitud - NULL (valor 0 indica que no se asignó)
+        if (s.IdSolicitud == 0)
+            errores.Add(new ValidationError
+            {
+                Codigo = "OBL-017", Campo = "IdSolicitud", Tabla = "Solicitudes",
+                Severidad = "ERROR", Descripcion = "Id. de solicitud es obligatorio"
+            });
+
         // Reglas de formato
 
         // FMT-001: EmployeeEmail - Patrón email inválido
@@ -277,6 +311,99 @@ public class Validador_solicitud
                 // 3+ palabras restantes → validación correcta, no se añade error
             }
         }
+        // FMT-011: NombreEmpleado - Longitud excesiva
+        if (!string.IsNullOrWhiteSpace(s.Empleado?.NombreEmpleado) &&
+            s.Empleado.NombreEmpleado.Length > 70)
+            errores.Add(new ValidationError
+            {
+                Codigo = "FMT-011", Campo = "NombreEmpleado", Tabla = "Empleados",
+                Severidad = "WARNING", Descripcion = "Nombre del empleado excede 70 caracteres"
+            });
+
+        // FMT-012: ManagerName - Longitud excesiva
+        if (!string.IsNullOrWhiteSpace(s.Manager?.ManagerName) &&
+            s.Manager.ManagerName.Length > 150)
+            errores.Add(new ValidationError
+            {
+                Codigo = "FMT-012", Campo = "ManagerName", Tabla = "Managers",
+                Severidad = "WARNING", Descripcion = "Nombre del manager excede 150 caracteres"
+            });
+
+        // FMT-013: FechaInicio - Demasiado lejana en el futuro (más de 365 días)
+        if (s.detalles?.FechaInicio.HasValue == true &&
+            s.detalles.FechaInicio.Value > DateTime.Now.AddDays(365))
+            errores.Add(new ValidationError
+            {
+                Codigo = "FMT-013", Campo = "FechaInicio", Tabla = "DetalleSolicitud",
+                Severidad = "WARNING", Descripcion = "Fecha de inicio supera un año en el futuro, posible error de captura"
+            });
+
+        // FMT-014: FechaInicio - Demasiado antigua (anterior al año 2010)
+        if (s.detalles?.FechaInicio.HasValue == true &&
+            s.detalles.FechaInicio.Value != DateTime.MinValue &&
+            s.detalles.FechaInicio.Value < new DateTime(2010, 1, 1))
+            errores.Add(new ValidationError
+            {
+                Codigo = "FMT-014", Campo = "FechaInicio", Tabla = "DetalleSolicitud",
+                Severidad = "WARNING", Descripcion = "Fecha de inicio anterior a 2010, posible error de parseo"
+            });
+
+        // FMT-015: DateFirstSubmitted - No debería ser futura
+        if (s.DateFirstSubmitted.HasValue &&
+            s.DateFirstSubmitted.Value != DateTime.MinValue &&
+            s.DateFirstSubmitted.Value > DateTime.Now)
+            errores.Add(new ValidationError
+            {
+                Codigo = "FMT-015", Campo = "DateFirstSubmitted", Tabla = "Solicitudes",
+                Severidad = "WARNING", Descripcion = "Date First Submitted no debería ser una fecha futura"
+            });
+
+        // FMT-016: CurrentRequestStatusDate no debería ser anterior a DateFirstSubmitted
+        if (s.DateFirstSubmitted.HasValue && s.CurrentRequestStatusDate.HasValue &&
+            s.DateFirstSubmitted.Value != DateTime.MinValue &&
+            s.CurrentRequestStatusDate.Value != DateTime.MinValue &&
+            s.CurrentRequestStatusDate.Value < s.DateFirstSubmitted.Value)
+            errores.Add(new ValidationError
+            {
+                Codigo = "FMT-016", Campo = "CurrentRequestStatusDate", Tabla = "Solicitudes",
+                Severidad = "WARNING",
+                Descripcion = "Fecha del estado actual no puede ser anterior a Date First Submitted"
+            });
+
+        // FMT-017: CodigoDePago - Solo caracteres alfanuméricos y guiones
+        if (!string.IsNullOrWhiteSpace(s.detalles?.CodigoDePago) &&
+            !Regex.IsMatch(s.detalles.CodigoDePago.Trim(), @"^[a-zA-Z0-9\s\-_]+$"))
+            errores.Add(new ValidationError
+            {
+                Codigo = "FMT-017", Campo = "CodigoDePago", Tabla = "DetalleSolicitud",
+                Severidad = "WARNING", Descripcion = "Código de pago contiene caracteres especiales no esperados"
+            });
+
+        // FMT-018: NombreEmpleado - Debería contener al menos nombre y apellido (un espacio)
+        if (!string.IsNullOrWhiteSpace(s.Empleado?.NombreEmpleado) &&
+            !s.Empleado.NombreEmpleado.Trim().Contains(' '))
+            errores.Add(new ValidationError
+            {
+                Codigo = "FMT-018", Campo = "NombreEmpleado", Tabla = "Empleados",
+                Severidad = "WARNING", Descripcion = "Se esperan al menos nombre y apellido"
+            });
+
+        // FMT-019: IdEmpleado - Fuera de rango razonable (1 a 9,999,999)
+        if (s.IdEmpleado > 9999999)
+            errores.Add(new ValidationError
+            {
+                Codigo = "FMT-019", Campo = "IdEmpleado", Tabla = "Solicitudes",
+                Severidad = "WARNING", Descripcion = "Id. del empleado fuera del rango esperado (máx 9,999,999)"
+            });
+
+        // FMT-020: AmountInHours - No es múltiplo de 0.5
+        if (s.detalles != null && s.detalles.AmountInHours > 0 &&
+            (s.detalles.AmountInHours % 0.5m) != 0)
+            errores.Add(new ValidationError
+            {
+                Codigo = "FMT-020", Campo = "AmountInHours", Tabla = "DetalleSolicitud",
+                Severidad = "WARNING", Descripcion = "Las horas normalmente son múltiplos de 0.5"
+            });
 
         return errores;
     }
