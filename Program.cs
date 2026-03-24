@@ -12,9 +12,6 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 // Registrar la base de datos
 builder.Services.AddSingleton(new ProyectoExcel.Models.DAO.DbConnection(connectionString));
 
-// Registramos el servicio de validación de solicitudes
-builder.Services.AddScoped<SolicitudValidationService>();
-
 // Registramos el servicio que lee el Excel
 builder.Services.AddScoped<ExcelReaderService>();
 
