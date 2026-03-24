@@ -70,6 +70,10 @@ return View(viewModel);
             var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
             if (solicitud == null) return NotFound();
 
+            var errores = _validator.Validar(solicitud);
+            ViewBag.Warnings = errores.Where(e => e.Severidad == "WARNING").ToList();
+            ViewBag.Errores = errores.Where(e => e.Severidad == "ERROR").ToList();
+
             return View(solicitud);
         }
 

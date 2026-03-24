@@ -218,6 +218,66 @@ public class Validador_solicitud
                 Severidad = "WARNING", Descripcion = "Fecha fin no puede ser anterior a fecha inicio"
             });
 
+        // Reglas de Comments/Notes
+
+        // CMT-001: CommentsNotes - NULL o vacío
+        if (string.IsNullOrWhiteSpace(s.detalles?.CommentsNotes))
+        {
+            errores.Add(new ValidationError
+            {
+                Codigo = "CMT-001", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
+                Severidad = "ERROR", Descripcion = "Comments/Notes es obligatorio"
+            });
+        }
+        else
+        {
+            var palabras = s.detalles.CommentsNotes
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+            var codigoEncontrado = palabras
+                .FirstOrDefault(p => p.StartsWith("ES1-1", StringComparison.OrdinalIgnoreCase)
+                                  || p.StartsWith("PT1", StringComparison.OrdinalIgnoreCase));
+
+            // CMT-002: No contiene código válido (ES1-1... o PT1...)
+            if (codigoEncontrado == null)
+            {
+                errores.Add(new ValidationError
+                {
+                    Codigo = "CMT-002", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
+                    Severidad = "ERROR",
+                    Descripcion = "Comments/Notes debe contener un código válido que empiece por ES1-1 o PT1"
+                });
+            }
+            else
+            {
+                var palabrasRestantes = palabras
+                    .Where(p => p != codigoEncontrado)
+                    .ToArray();
+
+                // CMT-003: Código válido pero sin contenido restante
+                if (palabrasRestantes.Length == 0)
+                {
+                    errores.Add(new ValidationError
+                    {
+                        Codigo = "CMT-003", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
+                        Severidad = "ERROR",
+                        Descripcion = "Comments/Notes solo contiene el código, falta contenido descriptivo"
+                    });
+                }
+                // CMT-004: Código válido pero contenido restante escaso (1-2 palabras)
+                else if (palabrasRestantes.Length <= 2)
+                {
+                    errores.Add(new ValidationError
+                    {
+                        Codigo = "CMT-004", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
+                        Severidad = "WARNING",
+                        Descripcion = $"Comments/Notes tiene contenido escaso ({palabrasRestantes.Length} palabra(s) además del código)"
+                    });
+                }
+                // 3+ palabras restantes → validación correcta, no se añade error
+            }
+        }
+
         return errores;
     }
 }

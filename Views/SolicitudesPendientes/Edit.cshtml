@@ -2,6 +2,12 @@
 
 @{
     ViewData["Title"] = "Editar Petición";
+    var warnings = (ViewBag.Warnings as List<ProyectoExcel.Models.ValidationError>) ?? new List<ProyectoExcel.Models.ValidationError>();
+    var erroresVal = (ViewBag.Errores as List<ProyectoExcel.Models.ValidationError>) ?? new List<ProyectoExcel.Models.ValidationError>();
+    var todosErrores = warnings.Concat(erroresVal).ToList();
+
+    var statusWarnings = todosErrores.Where(e => e.Campo == "CurrentRequestStatus").ToList();
+    var commentsErrors = todosErrores.Where(e => e.Campo == "CommentsNotes").ToList();
 }
 
 <div class="container mt-4 mb-5">
@@ -101,7 +107,15 @@
                                 </div>
                                 <div class="row mb-2 align-items-center">
                                     <label asp-for="CurrentRequestStatus" class="col-sm-5 col-form-label fw-bold text-dark">Estado Actual:</label>
-                                    <div class="col-sm-7"><input asp-for="CurrentRequestStatus" class="form-control form-control-sm border-dark" required/></div>
+                                    <div class="col-sm-7">
+                                        <input asp-for="CurrentRequestStatus" class="form-control form-control-sm @(statusWarnings.Any(e => e.Severidad == "ERROR") ? "border-danger" : statusWarnings.Any() ? "border-warning" : "border-dark")" required/>
+                                        @foreach (var w in statusWarnings)
+                                        {
+                                            <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
+                                                <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                            </small>
+                                        }
+                                    </div>
                                 </div>
                                 <div class="mt-3 mb-2 row align-items-center">
                                     <label asp-for="DateCreated" class="col-sm-5 col-form-label text-dark fw-bold">Fecha Creación:</label>
@@ -148,7 +162,13 @@
                                 <div class="row mb-2 align-items-start">
                                     <label asp-for="detalles.CommentsNotes" class="col-sm-12 col-form-label text-dark fw-bold">Comentarios / Notas:</label>
                                     <div class="col-sm-12">
-                                        <textarea asp-for="detalles.CommentsNotes" class="form-control form-control-sm shadow-sm" rows="3" placeholder="Comentario" required></textarea>
+                                        <textarea asp-for="detalles.CommentsNotes" class="form-control form-control-sm shadow-sm @(commentsErrors.Any(e => e.Severidad == "ERROR") ? "border-danger" : commentsErrors.Any() ? "border-warning" : "")" rows="3" placeholder="Comentario" required></textarea>
+                                        @foreach (var w in commentsErrors)
+                                        {
+                                            <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
+                                                <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                            </small>
+                                        }
                                     </div>
                                 </div>
                             </div>
