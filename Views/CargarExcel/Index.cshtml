@@ -20,6 +20,11 @@
             border-color: rgba(0, 75, 202, 0.6) !important;
             background-color: rgba(219, 225, 255, 0.3) !important;
         }
+        .drop-zone-loaded {
+            border-color: #22c55e !important;
+            border-style: solid !important;
+            background-color: #f0fdf4 !important;
+        }
     </style>
 }
 
@@ -44,12 +49,28 @@
                 <!-- Drag and Drop Zone -->
                 <div id="dropZone"
                      class="group relative flex flex-col items-center justify-center border-2 border-dashed border-[#c2c6d9]/30 bg-[#f2f4f6] rounded-lg p-12 transition-all hover:border-[#004bca]/40 cursor-pointer">
-                    <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#004bca" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <!-- Estado: sin archivo -->
+                    <div id="stateEmpty">
+                        <div class="flex flex-col items-center">
+                            <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#004bca" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                            </div>
+                            <div class="text-center">
+                                <p class="font-inter text-[#424656] font-medium">Arrastra y suelta tu archivo aquí</p>
+                                <p class="font-inter text-sm text-[#737687] mt-1">o haz clic para explorar tus carpetas</p>
+                            </div>
+                        </div>
                     </div>
-                    <div class="text-center">
-                        <p class="font-inter text-[#424656] font-medium">Arrastra y suelta tu archivo aquí</p>
-                        <p class="font-inter text-sm text-[#737687] mt-1">o haz clic para explorar tus carpetas</p>
+                    <!-- Estado: archivo cargado -->
+                    <div id="stateLoaded" class="hidden">
+                        <div class="flex flex-col items-center">
+                            <div class="w-14 h-14 bg-white rounded-full flex items-center justify-center shadow-sm mb-3">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                            </div>
+                            <p class="font-inter text-[#166534] font-semibold text-sm">Archivo cargado correctamente</p>
+                            <p id="fileName" class="font-inter text-[#424656] font-medium text-sm mt-1 break-all text-center px-4"></p>
+                            <button type="button" id="btnChangeFile" class="font-inter text-xs text-[#004bca] mt-2 underline hover:text-[#0061ff] cursor-pointer bg-transparent border-0 p-0">Cambiar archivo</button>
+                        </div>
                     </div>
                     <input type="file"
                            name="archivoExcel"
@@ -57,11 +78,6 @@
                            accept=".xlsx,.xls"
                            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
                 </div>
-
-                <!-- Selected file name indicator -->
-                <p id="fileNameDisplay" class="text-sm text-[#424656] text-center hidden">
-                    <span id="fileName"></span>
-                </p>
 
                 <!-- Primary Action Button -->
                 <div class="flex flex-col gap-4">
@@ -104,16 +120,38 @@
     (function () {
         var dropZone = document.getElementById('dropZone');
         var fileInput = document.getElementById('excelFileInput');
-        var fileNameDisplay = document.getElementById('fileNameDisplay');
+        var stateEmpty = document.getElementById('stateEmpty');
+        var stateLoaded = document.getElementById('stateLoaded');
         var fileNameSpan = document.getElementById('fileName');
+        var btnChange = document.getElementById('btnChangeFile');
+
+        function showLoaded(name) {
+            fileNameSpan.textContent = name;
+            stateEmpty.classList.add('hidden');
+            stateLoaded.classList.remove('hidden');
+            dropZone.classList.add('drop-zone-loaded');
+        }
+
+        function showEmpty() {
+            stateLoaded.classList.add('hidden');
+            stateEmpty.classList.remove('hidden');
+            dropZone.classList.remove('drop-zone-loaded');
+        }
 
         fileInput.addEventListener('change', function () {
             if (fileInput.files.length > 0) {
-                fileNameSpan.textContent = fileInput.files[0].name;
-                fileNameDisplay.classList.remove('hidden');
+                showLoaded(fileInput.files[0].name);
             } else {
-                fileNameDisplay.classList.add('hidden');
+                showEmpty();
             }
+        });
+
+        btnChange.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            fileInput.value = '';
+            showEmpty();
+            fileInput.click();
         });
 
         ['dragenter', 'dragover'].forEach(function (evt) {

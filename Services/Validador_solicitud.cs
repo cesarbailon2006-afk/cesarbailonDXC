@@ -1,4 +1,5 @@
 using ProyectoExcel.Models;
+using ProyectoExcel.Services.Empresas;
 using ProyectoExcel.Services.RequestSubtype;
 using System.Text.RegularExpressions;
 
@@ -269,46 +270,61 @@ public class Validador_solicitud
                 .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
             var codigoEncontrado = palabras
-                .FirstOrDefault(p => p.StartsWith("ES1-1", StringComparison.OrdinalIgnoreCase)
+                .FirstOrDefault(p => p.StartsWith("ES1-", StringComparison.OrdinalIgnoreCase)
                                   || p.StartsWith("PT1", StringComparison.OrdinalIgnoreCase));
 
-            // CMT-002: No contiene código válido (ES1-1... o PT1...)
+            // CMT-002: No contiene código válido (ES1-... o PT1...)
             if (codigoEncontrado == null)
             {
                 errores.Add(new ValidationError
                 {
                     Codigo = "CMT-002", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
                     Severidad = "ERROR",
-                    Descripcion = "Comments/Notes debe contener un código válido que empiece por ES1-1 o PT1"
+                    Descripcion = "Comments/Notes debe contener un código válido que empiece por ES1- o PT1"
                 });
             }
             else
             {
-                var palabrasRestantes = palabras
-                    .Where(p => p != codigoEncontrado)
+                // Detectar empresa de la lista maestra
+                var empresaEncontrada = Lista_empresas.ObtenerEmpresaEncontrada(s.detalles.CommentsNotes);
+
+                // CMT-005: No se detecta empresa de la lista maestra
+                if (empresaEncontrada == null)
+                {
+                    errores.Add(new ValidationError
+                    {
+                        Codigo = "CMT-005", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
+                        Severidad = "WARNING",
+                        Descripcion = "Comments/Notes no contiene una empresa reconocida de la lista maestra"
+                    });
+                }
+
+                // Contar palabras descriptivas: excluir código y nombre de empresa
+                var textoLimpio = s.detalles.CommentsNotes;
+                textoLimpio = textoLimpio.Replace(codigoEncontrado, "", StringComparison.OrdinalIgnoreCase);
+
+                if (empresaEncontrada != null)
+                {
+                    var idx = textoLimpio.IndexOf(empresaEncontrada, StringComparison.OrdinalIgnoreCase);
+                    if (idx >= 0)
+                        textoLimpio = textoLimpio.Remove(idx, empresaEncontrada.Length);
+                }
+
+                var palabrasComentario = textoLimpio
+                    .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                    .Where(p => p.Any(char.IsLetterOrDigit))
                     .ToArray();
 
-                // CMT-003: Código válido pero sin contenido restante
-                if (palabrasRestantes.Length == 0)
+                // CMT-003: Sin comentario descriptivo (solo código + empresa)
+                if (palabrasComentario.Length == 0)
                 {
                     errores.Add(new ValidationError
                     {
                         Codigo = "CMT-003", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
-                        Severidad = "ERROR",
-                        Descripcion = "Comments/Notes solo contiene el código, falta contenido descriptivo"
-                    });
-                }
-                // CMT-004: Código válido pero contenido restante escaso (1-2 palabras)
-                else if (palabrasRestantes.Length <= 2)
-                {
-                    errores.Add(new ValidationError
-                    {
-                        Codigo = "CMT-004", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
                         Severidad = "WARNING",
-                        Descripcion = $"Comments/Notes tiene contenido escaso ({palabrasRestantes.Length} palabra(s) además del código)"
+                        Descripcion = "Comments/Notes no contiene comentario descriptivo además del código y empresa"
                     });
                 }
-                // 3+ palabras restantes → validación correcta, no se añade error
             }
         }
         // FMT-011: NombreEmpleado - Longitud excesiva
