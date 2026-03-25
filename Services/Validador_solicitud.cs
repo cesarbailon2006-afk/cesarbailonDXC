@@ -1,351 +1,350 @@
 using ProyectoExcel.Models;
+using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services.RequestSubtype;
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace ProyectoExcel.Services;
 
+/// <summary>
+/// Motor de validacion generico que lee las reglas desde la tabla ReglasValidacion
+/// en Azure SQL y las ejecuta dinamicamente sobre cada Solicitud.
+/// Ya no contiene reglas hardcodeadas: todo se controla desde la BD.
+/// </summary>
 public class Validador_solicitud
 {
+    private readonly ReglaValidacionDAO _reglaDAO;
+
     private static readonly Regex EmailRegex = new(
         @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    private static readonly HashSet<string> StatusValidos = new(StringComparer.OrdinalIgnoreCase)
+    public Validador_solicitud(ReglaValidacionDAO reglaDAO)
     {
-        "submitted", "approved", "retract", "pending", "rejected", "cancelled"
-    };
+        _reglaDAO = reglaDAO;
+    }
 
-    public List<ValidationError> Validar(Solicitud s)
+    /// <summary>
+    /// Valida una solicitud aplicando todas las reglas activas de la BD.
+    /// </summary>
+    public async Task<List<ValidationError>> ValidarAsync(Solicitud s)
     {
         var errores = new List<ValidationError>();
 
-        // Reglas de campos obligatorios
+        // 1. Leer las reglas activas desde la BD
+        var reglas = await _reglaDAO.ObtenerReglasActivasAsync();
 
-        // OBL-001: IdEmpleado - NULL (valor 0 indica que no se asignó)
-        if (s.IdEmpleado == 0)
-            errores.Add(new ValidationError
+        // 2. Iterar cada regla y evaluar
+        foreach (var regla in reglas)
+        {
+            bool falla = EvaluarRegla(regla, s);
+
+            if (falla)
             {
-                Codigo = "OBL-001", Campo = "IdEmpleado", Tabla = "Solicitudes",
-                Severidad = "ERROR", Descripcion = "Id. del empleado es obligatorio"
-            });
-
-        // OBL-002: NombreEmpleado - NULL o vacío
-        if (string.IsNullOrWhiteSpace(s.Empleado?.NombreEmpleado))
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-002", Campo = "NombreEmpleado", Tabla = "Empleados",
-                Severidad = "ERROR", Descripcion = "Nombre empleado es obligatorio"
-            });
-
-        // OBL-003: EmployeeEmail - NULL o vacío
-        if (string.IsNullOrWhiteSpace(s.Empleado?.EmployeeEmail))
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-003", Campo = "EmployeeEmail", Tabla = "Empleados",
-                Severidad = "ERROR", Descripcion = "Employee E-mail es obligatorio"
-            });
-
-        // OBL-004: CurrentEmployeePayrule - NULL o vacío
-        if (string.IsNullOrWhiteSpace(s.Empleado?.CurrentEmployeePayrule))
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-004", Campo = "CurrentEmployeePayrule", Tabla = "Empleados",
-                Severidad = "ERROR", Descripcion = "Current Employee Payrule es obligatorio"
-            });
-
-        // OBL-005: ManagerID - NULL (valor 0 indica que no se asignó)
-        if (s.ManagerID == 0)
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-005", Campo = "ManagerID", Tabla = "Solicitudes",
-                Severidad = "ERROR", Descripcion = "Current Manager ID es obligatorio"
-            });
-
-        // OBL-006: ManagerName - NULL o vacío
-        if (string.IsNullOrWhiteSpace(s.Manager?.ManagerName))
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-006", Campo = "ManagerName", Tabla = "Managers",
-                Severidad = "ERROR", Descripcion = "Current Manager Name es obligatorio"
-            });
-
-        // OBL-007: ManagerEmail - NULL o vacío
-        if (string.IsNullOrWhiteSpace(s.Manager?.ManagerEmail))
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-007", Campo = "ManagerEmail", Tabla = "Managers",
-                Severidad = "ERROR", Descripcion = "Current Manager E-mail es obligatorio"
-            });
-
-        // OBL-008: RequestSubtype - NULL o vacío
-        if (string.IsNullOrWhiteSpace(s.RequestSubtype))
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-008", Campo = "RequestSubtype", Tabla = "Solicitudes",
-                Severidad = "ERROR", Descripcion = "Request Subtype es obligatorio"
-            });
-
-        // OBL-009: DateFirstSubmitted - NULL (DateTime.MinValue indica no asignado)
-        if (s.DateFirstSubmitted == default || s.DateFirstSubmitted == DateTime.MinValue)
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-009", Campo = "DateFirstSubmitted", Tabla = "Solicitudes",
-                Severidad = "ERROR", Descripcion = "Date First Submitted es obligatorio"
-            });
-
-        // OBL-010: CurrentRequestStatus - NULL o vacío
-        if (string.IsNullOrWhiteSpace(s.CurrentRequestStatus))
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-010", Campo = "CurrentRequestStatus", Tabla = "Solicitudes",
-                Severidad = "ERROR", Descripcion = "Current Request Status es obligatorio"
-            });
-
-        // OBL-011: CurrentRequestStatusDate - NULL (DateTime.MinValue indica no asignado)
-        if (s.CurrentRequestStatusDate == default || s.CurrentRequestStatusDate == DateTime.MinValue)
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-011", Campo = "CurrentRequestStatusDate", Tabla = "Solicitudes",
-                Severidad = "ERROR", Descripcion = "Current Request Status Date es obligatorio"
-            });
-
-        // OBL-012: CodigoDePago - Obligatorio 
-        if (/*s.detalles != null && s.detalles.AmountInHours > 0 &&*/
-            string.IsNullOrWhiteSpace(s.detalles.CodigoDePago))
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-012", Campo = "CodigoDePago", Tabla = "DetalleSolicitud",
-                Severidad = "ERROR", Descripcion = "Código de pago es obligatorio "
-            });
-
-        // OBL-013: RequestSubtype - No coincide con ningún subtipo válido
-        if (!string.IsNullOrWhiteSpace(s.RequestSubtype) &&
-            !Lista_subtype.EsSubtypeValido(s.RequestSubtype))
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-013", Campo = "RequestSubtype", Tabla = "Solicitudes",
-                Severidad = "ERROR",
-                Descripcion = "Request Subtype no coincide con ningún subtipo válido del catálogo GTOR"
-            });
-
-        // OBL-014: FechaInicio - NULL o no asignada
-        if (s.detalles != null &&
-            (!s.detalles.FechaInicio.HasValue || s.detalles.FechaInicio == DateTime.MinValue))
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-014", Campo = "FechaInicio", Tabla = "DetalleSolicitud",
-                Severidad = "ERROR", Descripcion = "Fecha de inicio es obligatoria"
-            });
-
-        // OBL-015: FechaFin - NULL o no asignada
-        if (s.detalles != null &&
-            (!s.detalles.FechaFin.HasValue || s.detalles.FechaFin == DateTime.MinValue))
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-015", Campo = "FechaFin", Tabla = "DetalleSolicitud",
-                Severidad = "ERROR", Descripcion = "Fecha de fin es obligatoria"
-            });
-
-        // OBL-016: AmountInHours - Valor 0 (sin horas registradas)
-        //if (s.detalles != null && s.detalles.AmountInHours == 0)
-        //    errores.Add(new ValidationError
-        //    {
-        //        Codigo = "OBL-016", Campo = "AmountInHours", Tabla = "DetalleSolicitud",
-        //        Severidad = "WARNING", Descripcion = "Amount in Hours es obligatorio (no puede ser 0)"
-        //    });
-
-        // OBL-017: IdSolicitud - NULL (valor 0 indica que no se asignó)
-        if (s.IdSolicitud == 0)
-            errores.Add(new ValidationError
-            {
-                Codigo = "OBL-017", Campo = "IdSolicitud", Tabla = "Solicitudes",
-                Severidad = "ERROR", Descripcion = "Id. de solicitud es obligatorio"
-            });
-
-        // Reglas de formato
-
-        // FMT-001: EmployeeEmail - Patrón email inválido
-        if (!string.IsNullOrWhiteSpace(s.Empleado?.EmployeeEmail) &&
-            !EmailRegex.IsMatch(s.Empleado.EmployeeEmail))
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-001", Campo = "EmployeeEmail", Tabla = "Empleados",
-                Severidad = "ERROR", Descripcion = "Debe cumplir formato usuario@dominio.ext"
-            });
-
-        // FMT-002: ManagerEmail - Patrón email inválido
-        if (!string.IsNullOrWhiteSpace(s.Manager?.ManagerEmail) &&
-            !EmailRegex.IsMatch(s.Manager.ManagerEmail))
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-002", Campo = "ManagerEmail", Tabla = "Managers",
-                Severidad = "ERROR", Descripcion = "Debe cumplir formato usuario@dominio.ext"
-            });
-
-        // FMT-003: IdEmpleado - Valor <= 0
-        if (s.IdEmpleado <= 0)
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-003", Campo = "IdEmpleado", Tabla = "Solicitudes",
-                Severidad = "ERROR", Descripcion = "Debe ser entero positivo"
-            });
-
-        // FMT-004: ManagerID - Valor <= 0
-        if (s.ManagerID <= 0)
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-004", Campo = "ManagerID", Tabla = "Solicitudes",
-                Severidad = "ERROR", Descripcion = "Debe ser entero positivo"
-            });
-
-        // FMT-005: AmountInHours - Valor negativo
-        if (s.detalles != null && s.detalles.AmountInHours < 0)
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-005", Campo = "AmountInHours", Tabla = "DetalleSolicitud",
-                Severidad = "ERROR", Descripcion = "No se aceptan valores negativos"
-            });
-
-        // FMT-006: AmountInHours - Valor > 24
-        if (s.detalles != null && s.detalles.AmountInHours > 24)
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-006", Campo = "AmountInHours", Tabla = "DetalleSolicitud",
-                Severidad = "WARNING", Descripcion = "Superar 24h es inusual"
-            });
-
-        // FMT-007: CurrentRequestStatus - Valor no reconocido
-        if (!string.IsNullOrWhiteSpace(s.CurrentRequestStatus) &&
-            !StatusValidos.Contains(s.CurrentRequestStatus.Trim()))
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-007", Campo = "CurrentRequestStatus", Tabla = "Solicitudes",
-                Severidad = "WARNING",
-                Descripcion = "Valores válidos: submitted, approved, retract, pending, rejected, cancelled"
-            });
-
-        // FMT-008: NombreEmpleado - Solo dígitos
-        if (!string.IsNullOrWhiteSpace(s.Empleado?.NombreEmpleado) &&
-            s.Empleado.NombreEmpleado.All(char.IsDigit))
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-008", Campo = "NombreEmpleado", Tabla = "Empleados",
-                Severidad = "WARNING", Descripcion = "Nombre no debe ser solo números"
-            });
-
-        // FMT-009: ManagerName - Solo dígitos
-        if (!string.IsNullOrWhiteSpace(s.Manager?.ManagerName) &&
-            s.Manager.ManagerName.All(char.IsDigit))
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-009", Campo = "ManagerName", Tabla = "Managers",
-                Severidad = "WARNING", Descripcion = "Nombre no debe ser solo números"
-            });
-
-        // FMT-010: FechaFin anterior a FechaInicio
-        if (s.detalles != null &&
-            s.detalles.FechaInicio != DateTime.MinValue &&
-            s.detalles.FechaFin != DateTime.MinValue &&
-            s.detalles.FechaFin < s.detalles.FechaInicio)
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-010", Campo = "FechaFin", Tabla = "DetalleSolicitud",
-                Severidad = "WARNING", Descripcion = "Fecha fin no puede ser anterior a fecha inicio"
-            });
-
-        // FMT-011: NombreEmpleado - Longitud excesiva
-        if (!string.IsNullOrWhiteSpace(s.Empleado?.NombreEmpleado) &&
-            s.Empleado.NombreEmpleado.Length > 70)
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-011", Campo = "NombreEmpleado", Tabla = "Empleados",
-                Severidad = "WARNING", Descripcion = "Nombre del empleado excede 70 caracteres"
-            });
-
-        // FMT-012: ManagerName - Longitud excesiva
-        if (!string.IsNullOrWhiteSpace(s.Manager?.ManagerName) &&
-            s.Manager.ManagerName.Length > 150)
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-012", Campo = "ManagerName", Tabla = "Managers",
-                Severidad = "WARNING", Descripcion = "Nombre del manager excede 150 caracteres"
-            });
-
-        // FMT-013: FechaInicio - Demasiado lejana en el futuro (más de 365 días)
-        if (s.detalles?.FechaInicio.HasValue == true &&
-            s.detalles.FechaInicio.Value > DateTime.Now.AddDays(365))
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-013", Campo = "FechaInicio", Tabla = "DetalleSolicitud",
-                Severidad = "WARNING", Descripcion = "Fecha de inicio supera un año en el futuro, posible error de captura"
-            });
-
-        // FMT-014: FechaInicio - Demasiado antigua (anterior al año 2010)
-        if (s.detalles?.FechaInicio.HasValue == true &&
-            s.detalles.FechaInicio.Value != DateTime.MinValue &&
-            s.detalles.FechaInicio.Value < new DateTime(2010, 1, 1))
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-014", Campo = "FechaInicio", Tabla = "DetalleSolicitud",
-                Severidad = "WARNING", Descripcion = "Fecha de inicio anterior a 2010, posible error de parseo"
-            });
-
-        // FMT-015: DateFirstSubmitted - No debería ser futura
-        if (s.DateFirstSubmitted.HasValue &&
-            s.DateFirstSubmitted.Value != DateTime.MinValue &&
-            s.DateFirstSubmitted.Value > DateTime.Now)
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-015", Campo = "DateFirstSubmitted", Tabla = "Solicitudes",
-                Severidad = "WARNING", Descripcion = "Date First Submitted no debería ser una fecha futura"
-            });
-
-        // FMT-016: CurrentRequestStatusDate no debería ser anterior a DateFirstSubmitted
-        if (s.DateFirstSubmitted.HasValue && s.CurrentRequestStatusDate.HasValue &&
-            s.DateFirstSubmitted.Value != DateTime.MinValue &&
-            s.CurrentRequestStatusDate.Value != DateTime.MinValue &&
-            s.CurrentRequestStatusDate.Value < s.DateFirstSubmitted.Value)
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-016", Campo = "CurrentRequestStatusDate", Tabla = "Solicitudes",
-                Severidad = "WARNING",
-                Descripcion = "Fecha del estado actual no puede ser anterior a Date First Submitted"
-            });
-
-        // FMT-017: CodigoDePago - Solo caracteres alfanuméricos y guiones
-        if (!string.IsNullOrWhiteSpace(s.detalles?.CodigoDePago) &&
-            !Regex.IsMatch(s.detalles.CodigoDePago.Trim(), @"^[a-zA-Z0-9\s\-_]+$"))
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-017", Campo = "CodigoDePago", Tabla = "DetalleSolicitud",
-                Severidad = "WARNING", Descripcion = "Código de pago contiene caracteres especiales no esperados"
-            });
-
-        // FMT-018: NombreEmpleado - Debería contener al menos nombre y apellido (un espacio)
-        if (!string.IsNullOrWhiteSpace(s.Empleado?.NombreEmpleado) &&
-            !s.Empleado.NombreEmpleado.Trim().Contains(' '))
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-018", Campo = "NombreEmpleado", Tabla = "Empleados",
-                Severidad = "WARNING", Descripcion = "Se esperan al menos nombre y apellido"
-            });
-
-        // FMT-019: IdEmpleado - Fuera de rango razonable (1 a 9,999,999)
-        if (s.IdEmpleado > 9999999)
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-019", Campo = "IdEmpleado", Tabla = "Solicitudes",
-                Severidad = "WARNING", Descripcion = "Id. del empleado fuera del rango esperado (máx 9,999,999)"
-            });
-
-        // FMT-020: AmountInHours - No es múltiplo de 0.5
-        if (s.detalles != null && s.detalles.AmountInHours > 0 &&
-            (s.detalles.AmountInHours % 0.5m) != 0)
-            errores.Add(new ValidationError
-            {
-                Codigo = "FMT-020", Campo = "AmountInHours", Tabla = "DetalleSolicitud",
-                Severidad = "WARNING", Descripcion = "Las horas normalmente son múltiplos de 0.5"
-            });
+                errores.Add(new ValidationError
+                {
+                    Codigo = regla.Codigo,
+                    Campo = regla.Campo,
+                    Tabla = regla.Tabla,
+                    Severidad = regla.Severidad,
+                    Descripcion = regla.Descripcion
+                });
+            }
+        }
 
         return errores;
+    }
+
+    /// <summary>
+    /// Versión sincrona para compatibilidad con codigo existente.
+    /// Internamente llama a la version asincrona.
+    /// </summary>
+    public List<ValidationError> Validar(Solicitud s)
+    {
+        return ValidarAsync(s).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Evalua una regla sobre una solicitud. Retorna true si la regla FALLA (hay error).
+    /// </summary>
+    private bool EvaluarRegla(ReglaValidacion regla, Solicitud s)
+    {
+        try
+        {
+            return regla.TipoValidacion switch
+            {
+                "OBLIGATORIO_ENTERO" => EvalObligatorioEntero(regla, s),
+                "OBLIGATORIO_TEXTO" => EvalObligatorioTexto(regla, s),
+                "OBLIGATORIO_FECHA" => EvalObligatorioFecha(regla, s),
+                "FORMATO_EMAIL" => EvalFormatoEmail(regla, s),
+                "FORMATO_ENTERO_POSITIVO" => EvalEnteroPositivo(regla, s),
+                "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
+                "FORMATO_DECIMAL_NEGATIVO" => EvalDecimalNegativo(regla, s),
+                "FORMATO_ESTADO_VALIDO" => EvalEstadoValido(regla, s),
+                "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
+                "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s),
+                "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
+                "FORMATO_FECHA_FUTURA" => EvalFechaFutura(regla, s),
+                "FORMATO_FECHA_FUTURA_DIAS" => EvalFechaFuturaDias(regla, s),
+                "FORMATO_FECHA_MINIMA" => EvalFechaMinima(regla, s),
+                "FORMATO_REGEX" => EvalRegex(regla, s),
+                "FORMATO_CONTIENE_ESPACIO" => EvalContieneEspacio(regla, s),
+                "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
+                "SUBTIPO_VALIDO" => EvalSubtipoValido(regla, s),
+                _ => false // Tipo desconocido: no falla
+            };
+        }
+        catch
+        {
+            // Si hay error al evaluar (ej: campo nulo inesperado), no reportar fallo
+            return false;
+        }
+    }
+
+    // =========================================================================
+    // METODOS DE EVALUACION POR TIPO
+    // Cada uno retorna true si la regla FALLA (se debe agregar error)
+    // =========================================================================
+
+    private bool EvalObligatorioEntero(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is int intVal)
+            return intVal == 0;
+        return true; // Si no se puede obtener, falla
+    }
+
+    private bool EvalObligatorioTexto(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is string strVal)
+            return string.IsNullOrWhiteSpace(strVal);
+        return valor == null; // null = falla
+    }
+
+    private bool EvalObligatorioFecha(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is DateTime dt)
+            return dt == default || dt == DateTime.MinValue;
+        if (valor == null)
+            return true; // null = fecha ausente
+        return true; // Tipo no reconocido
+    }
+
+    private bool EvalFormatoEmail(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false; // Si esta vacio, no aplica formato (ya lo valida OBLIGATORIO)
+        return !EmailRegex.IsMatch(valor);
+    }
+
+    private bool EvalEnteroPositivo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is int intVal)
+            return intVal <= 0;
+        return false;
+    }
+
+    private bool EvalRangoMax(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal max))
+            return false;
+
+        if (valor is decimal decVal)
+            return decVal > max;
+        if (valor is int intVal)
+            return intVal > max;
+        return false;
+    }
+
+    private bool EvalDecimalNegativo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is decimal decVal)
+            return decVal < 0;
+        return false;
+    }
+
+    private bool EvalEstadoValido(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false; // Si esta vacio, no aplica (ya lo valida OBLIGATORIO)
+
+        if (string.IsNullOrWhiteSpace(regla.Parametro1))
+            return false;
+
+        var valoresValidos = new HashSet<string>(
+            regla.Parametro1.Split('|', StringSplitOptions.RemoveEmptyEntries),
+            StringComparer.OrdinalIgnoreCase);
+
+        return !valoresValidos.Contains(valor.Trim());
+    }
+
+    private bool EvalSoloDigitos(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false;
+        return valor.All(char.IsDigit);
+    }
+
+    private bool EvalLongitudMax(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false;
+        if (!int.TryParse(regla.Parametro1, out int maxLen))
+            return false;
+        return valor.Length > maxLen;
+    }
+
+    private bool EvalFechaAnteriorACampo(ReglaValidacion regla, Solicitud s)
+    {
+        // CampoRuta = campo que se valida, Parametro1 = campo de referencia
+        // Falla si CampoRuta < Parametro1 (ej: FechaFin < FechaInicio)
+        var valorFecha = ObtenerFecha(regla.CampoRuta, s);
+        var valorRef = ObtenerFecha(regla.Parametro1!, s);
+
+        if (valorFecha == null || valorRef == null)
+            return false;
+        if (valorFecha.Value == DateTime.MinValue || valorRef.Value == DateTime.MinValue)
+            return false;
+
+        return valorFecha.Value < valorRef.Value;
+    }
+
+    private bool EvalFechaFutura(ReglaValidacion regla, Solicitud s)
+    {
+        var fecha = ObtenerFecha(regla.CampoRuta, s);
+        if (fecha == null || fecha.Value == DateTime.MinValue)
+            return false;
+        return fecha.Value > DateTime.Now;
+    }
+
+    private bool EvalFechaFuturaDias(ReglaValidacion regla, Solicitud s)
+    {
+        var fecha = ObtenerFecha(regla.CampoRuta, s);
+        if (fecha == null || fecha.Value == DateTime.MinValue)
+            return false;
+        if (!int.TryParse(regla.Parametro1, out int dias))
+            return false;
+        return fecha.Value > DateTime.Now.AddDays(dias);
+    }
+
+    private bool EvalFechaMinima(ReglaValidacion regla, Solicitud s)
+    {
+        var fecha = ObtenerFecha(regla.CampoRuta, s);
+        if (fecha == null || fecha.Value == DateTime.MinValue)
+            return false;
+        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out DateTime fechaMin))
+            return false;
+        return fecha.Value < fechaMin;
+    }
+
+    private bool EvalRegex(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
+            return false;
+        return !Regex.IsMatch(valor.Trim(), regla.Parametro1);
+    }
+
+    private bool EvalContieneEspacio(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false;
+        return !valor.Trim().Contains(' ');
+    }
+
+    private bool EvalMultiplo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is not decimal decVal || decVal <= 0)
+            return false;
+        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal multiplo))
+            return false;
+        return (decVal % multiplo) != 0;
+    }
+
+    private bool EvalSubtipoValido(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false; // Si esta vacio, no aplica (ya lo valida OBLIGATORIO)
+        return !Lista_subtype.EsSubtypeValido(valor);
+    }
+
+    // =========================================================================
+    // HELPER: Obtener valor de un campo usando la ruta (ej: "Empleado.NombreEmpleado")
+    // =========================================================================
+
+    /// <summary>
+    /// Obtiene el valor de un campo de la Solicitud usando una ruta de navegacion.
+    /// Soporta rutas como: "IdEmpleado", "Empleado.NombreEmpleado", "detalles.AmountInHours", etc.
+    /// </summary>
+    private object? ObtenerValor(string campoRuta, Solicitud s)
+    {
+        if (string.IsNullOrWhiteSpace(campoRuta))
+            return null;
+
+        return campoRuta switch
+        {
+            // Campos directos de Solicitud
+            "IdSolicitud" => s.IdSolicitud,
+            "IdEmpleado" => s.IdEmpleado,
+            "ManagerID" => s.ManagerID,
+            "RequestType" => s.RequestType,
+            "RequestSubtype" => s.RequestSubtype,
+            "DateCreated" => s.DateCreated,
+            "DateFirstSubmitted" => s.DateFirstSubmitted,
+            "DaysSinceFirstSubmission" => s.DaysSinceFirstSubmission,
+            "CurrentRequestStatus" => s.CurrentRequestStatus,
+            "CurrentRequestStatusDate" => s.CurrentRequestStatusDate,
+            "CurrentRequestStatusDesc" => s.CurrentRequestStatusDesc,
+            "Validada" => s.Validada,
+
+            // Campos de Empleado
+            "Empleado.NombreEmpleado" => s.Empleado?.NombreEmpleado,
+            "Empleado.EmployeeEmail" => s.Empleado?.EmployeeEmail,
+            "Empleado.CurrentEmployeePayrule" => s.Empleado?.CurrentEmployeePayrule,
+            "Empleado.CurrentEmployeeAccrualProfile" => s.Empleado?.CurrentEmployeeAccrualProfile,
+
+            // Campos de Manager
+            "Manager.ManagerName" => s.Manager?.ManagerName,
+            "Manager.ManagerEmail" => s.Manager?.ManagerEmail,
+
+            // Campos de DetalleSolicitud
+            "detalles.FechaInicio" => s.detalles?.FechaInicio,
+            "detalles.FechaFin" => s.detalles?.FechaFin,
+            "detalles.HoraInicio" => s.detalles?.HoraInicio,
+            "detalles.CodigoDePago" => s.detalles?.CodigoDePago,
+            "detalles.AmountInHours" => s.detalles?.AmountInHours,
+            "detalles.SymbolicSourceType" => s.detalles?.SymbolicSourceType,
+            "detalles.SymbolicAmountType" => s.detalles?.SymbolicAmountType,
+            "detalles.UnavailableAmountHours" => s.detalles?.UnavailableAmountHours,
+            "detalles.OverrideShift" => s.detalles?.OverrideShift,
+            "detalles.CreateOpenShift" => s.detalles?.CreateOpenShift,
+            "detalles.AutomaticApproval" => s.detalles?.AutomaticApproval,
+            "detalles.CommentsNotes" => s.detalles?.CommentsNotes,
+
+            _ => null
+        };
+    }
+
+    /// <summary>
+    /// Helper para obtener un valor como DateTime? de una ruta de campo.
+    /// </summary>
+    private DateTime? ObtenerFecha(string campoRuta, Solicitud s)
+    {
+        var valor = ObtenerValor(campoRuta, s);
+        if (valor is DateTime dt)
+            return dt;
+        return null;
     }
 }
