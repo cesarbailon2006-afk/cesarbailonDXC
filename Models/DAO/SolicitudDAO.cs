@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.Vml.Spreadsheet;
+using DocumentFormat.OpenXml.Vml.Spreadsheet;
 using Microsoft.Data.SqlClient;
 using ProyectoExcel.Models;
 using System;
@@ -233,10 +233,13 @@ namespace ProyectoExcel.Models.DAO
 SELECT
     s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype,
     s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission,
-    crs.Nombre AS CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
+    s.IdCurrentRequestStatus, crs.Nombre AS CurrentRequestStatus,
+    s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
     e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
     m.ManagerName, m.ManagerEmail,
-    d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, cp.Codigo AS CodigoDePago, d.AmountInHours, d.CommentsNotes
+    d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio,
+    d.IdCodigoDePago, cp.Codigo AS CodigoDePago,
+    d.AmountInHours, d.CommentsNotes
 FROM Solicitudes s
 LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
 LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
@@ -402,13 +405,13 @@ WHERE s.IdSolicitud = @id";
                 await cmd3.ExecuteNonQueryAsync();
             }
 
-            //DETALLE SOLICITUD
+            //DETALLE SOLICITUD 
             if (solicitud.detalles != null)
             {
-                var sqlDet = @"UPDATE DetalleSolicitud
-            SET FechaInicio = @fIni,
-                FechaFin = @fFin,
-                IdCodigoDePago = (SELECT TOP 1 IdCodigoDePago FROM CodigosDePago WHERE Codigo = @cod),
+                var sqlDet = @"UPDATE DetalleSolicitud 
+            SET FechaInicio = @fIni, 
+                FechaFin = @fFin, 
+                IdCodigoDePago = (SELECT TOP 1 IdCodigoDePago FROM CodigosDePago WHERE Codigo = @cod), 
                 AmountInHours = @horas,
                 CommentsNotes = @comentarios
             WHERE IdSolicitud = @idSol";
@@ -417,15 +420,7 @@ WHERE s.IdSolicitud = @id";
                 cmd4.Parameters.AddWithValue("@idSol", solicitud.IdSolicitud);
                 cmd4.Parameters.AddWithValue("@fIni", solicitud.detalles.FechaInicio ?? (object)DBNull.Value);
                 cmd4.Parameters.AddWithValue("@fFin", solicitud.detalles.FechaFin ?? (object)DBNull.Value);
-
-                // Asignar el nuevo Id en lugar del antiguo string
-                if (solicitud.detalles.IdCodigoDePago.HasValue)
-                    cmd4.Parameters.AddWithValue("@idCod", solicitud.detalles.IdCodigoDePago.Value);
-                else if (solicitud.detalles.CodigoDePagoObj != null && solicitud.detalles.CodigoDePagoObj.IdCodigoDePago > 0)
-                    cmd4.Parameters.AddWithValue("@idCod", solicitud.detalles.CodigoDePagoObj.IdCodigoDePago);
-                else
-                    cmd4.Parameters.AddWithValue("@idCod", DBNull.Value);
-
+                cmd4.Parameters.AddWithValue("@cod", solicitud.detalles.CodigoDePagoObj?.Codigo ?? (object)DBNull.Value);
                 cmd4.Parameters.AddWithValue("@horas", solicitud.detalles.AmountInHours);
                 cmd4.Parameters.AddWithValue("@comentarios", solicitud.detalles.CommentsNotes ?? (object)DBNull.Value);
                 await cmd4.ExecuteNonQueryAsync();
