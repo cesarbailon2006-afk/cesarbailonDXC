@@ -3,21 +3,6 @@
 @{
     ViewData["Title"] = "Solicitudes Pendientes";
 }
-
-<style>
-    td.celda-warning {
-        --bs-table-accent-bg: #ffc107 !important;
-        --bs-table-striped-bg: #ffc107 !important;
-        --bs-table-bg: #ffc107 !important;
-        background-color: #ffc107 !important;
-    }
-    .table-hover > tbody > tr:hover > td.celda-warning {
-        --bs-table-accent-bg: #ffb300 !important;
-        --bs-table-hover-bg: #ffb300 !important;
-        background-color: #ffb300 !important;
-    }
-</style>
-
 <div class="container-fluid mt-4">
     <h2 class="mb-4 text-center">Listado de Solicitudes</h2>
 
@@ -29,24 +14,10 @@
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
                             <th>Acción</th>
-                            <th>Id. Empleado</th>
-                            <th>Nombre empleado</th>
-                            <th>Employee E-mail</th>
-                            <th>Current Employee Payrule</th>
-                            <th>Current Manager ID</th>
-                            <th>Current Manager Name</th>
-                            <th>Current Manager E-mail</th>
-                            <th>Request Subtype</th>
-                            <th>Date Created</th>
-                            <th>Date First Submitted</th>
-                            <th>Current Request Status</th>
-                            <th>Current Request Status Date</th>
-                            <th>Fecha inicio</th>
-                            <th>Fecha fin</th>
-                            <th>Código de pago</th>
-                            <th>Amount In Hours</th>
                             <th>Id. de solicitud</th>
-                            <th>Comments/Notes</th>
+                            <th>Nombre empleado</th>
+                            <th>Current Manager Name</th>
+                            <th>Request Subtype</th>
 
                         </tr>
                     </thead>
@@ -55,24 +26,16 @@
                         {
                             foreach (var item in Model.SolicitudesValidas)
                             {
-                                var fechaInvalida = item.detalles != null &&
-                                    item.detalles.FechaInicio != DateTime.MinValue &&
-                                    item.detalles.FechaFin != DateTime.MinValue &&
-                                    item.detalles.FechaFin < item.detalles.FechaInicio;
-                                <tr style="@(fechaInvalida ? "background-color: #fff3cd !important;" : "")">
+     
+                                <tr>
                                     <td>
                                         <div class="d-flex gap-1">
-                                                <button type="button" class="btn btn-outline-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
-                                                    Validar
-                                                </button>
+                                            <button type="button" class="btn btn-outline-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
+                                                Validar
+                                            </button>
         
                                             <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
-                                            @if (fechaInvalida)
-                                            {
-                                                <span class="badge bg-warning text-dark" title="Fecha fin es anterior a fecha inicio">
-                                                    ⚠ Fechas
-                                                </span>
-                                            }
+                                            
                                         </div>
 
                                         @if (!item.Validada)
@@ -106,7 +69,9 @@
                                                                     <h6 class="text-dark border-bottom pb-2 fw-bold">3. Detalles de Pago</h6>
                                                                     <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
                                                                     <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
-                                                                    <p class="mb-1"><strong>Código de Pago:</strong> @(item.detalles?.CodigoDePago ?? "-")</p>
+                                                                    
+                                                                    <p class="mb-1"><strong>Código de Pago:</strong> @(item.detalles?.CodigoDePagoObj?.Codigo ?? "-")</p>
+                                                                    
                                                                     <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</p>
                                                                 </div>
                         
@@ -123,7 +88,7 @@
                                                                             <p class="mb-1"><strong>Fecha 1º Envío:</strong> @(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</p>
                                                                         </div>
                                                                         <div class="col-md-4">
-                                                                            <p class="mb-1"><strong>Estado Actual:</strong> @item.CurrentRequestStatus</p>
+                                                                            <p class="mb-1"><strong>Estado Actual:</strong> @(item.CurrentRequestStatusObj?.Nombre ?? "-")</p>
                                                                             <p class="mb-1"><strong>Fecha Estado:</strong> @(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</p>
                                                                         </div>
                                                                     </div>
@@ -154,45 +119,27 @@
                                             </div>
                                         }
                                     </td>
-                                    <td>@item.IdEmpleado</td>
+                                    <td>@item.IdSolicitud</td>
+                                   
                                     <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
-                                    <td>@(item.Empleado?.EmployeeEmail ?? "-")</td>
-                                    <td>@(item.Empleado?.CurrentEmployeePayrule ?? "-")</td>
-                                    <td>@item.ManagerID</td>
+                                   
                                     <td>@(item.Manager?.ManagerName ?? "-")</td>
-                                    <td>@(item.Manager?.ManagerEmail ?? "-")</td>
+                                   
                                     <td>@item.RequestSubtype</td>
-                                    <td>@(item.DateCreated?.ToShortDateString() ?? "-")</td>
-                                    <td>@(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</td>
-                                    @{
-                                        var status = (item.CurrentRequestStatus ?? "").Trim();
-                                        var esWarning = status.Equals("SUBMITTED", StringComparison.OrdinalIgnoreCase)
-                                                     || status.Equals("RETRACT", StringComparison.OrdinalIgnoreCase);
-                                    }
-                                    <td class="@(esWarning ? "celda-warning" : "")">
-                                        @item.CurrentRequestStatus
-                                    </td>
-            <td>@(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</td>
-            <td>@(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</td>
-            <td>@(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</td>
-            <td>@(item.detalles?.CodigoDePago ?? "-")</td>
-            <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
-            <td>@item.IdSolicitud</td>
-            <td>@(item.detalles?.CommentsNotes ?? "-")</td>
 
-        </tr>
-    }
-}
-else
-{
-    <tr><td colspan="20" class="text-center">No hay datos disponibles.</td></tr>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr><td colspan="20" class="text-center">No hay datos disponibles.</td></tr>
                         }
                     </tbody>
                 </table>
             </div>
             <div class="text-end mt-3 mb-4">
                 <a asp-action="DescargarValidas" class="btn btn-success fw-bold">
-                    <i class="bi bi-file-earmark-excel"></i> Exportar Válidas 
+                    <i class="bi bi-file-earmark-excel"></i> Exportar Válidas
                 </a>
             </div>
         </div>
@@ -205,24 +152,16 @@ else
                         <tr>
                             <th>Errores / Warnings</th>
                             <th>Editar</th>
-                            <th>Id. Empleado</th>
-                            <th>Nombre empleado</th>
-                            <th>Employee E-mail</th>
-                            <th>Current Employee Payrule</th>
-                            <th>Current Manager ID</th>
-                            <th>Current Manager Name</th>
-                            <th>Current Manager E-mail</th>
-                            <th>Request Subtype</th>
-                            <th>Date Created</th>
-                            <th>Date First Submitted</th>
-                            <th>Current Request Status</th>
-                            <th>Current Request Status Date</th>
-                            <th>Fecha inicio</th>
-                            <th>Fecha fin</th>
-                            <th>Código de pago</th>
-                            <th>Amount In Hours</th>
                             <th>Id. de solicitud</th>
-                            <th>Comments/Notes</th>
+                            
+                            <th>Nombre empleado</th>
+                            
+                            <th>Current Manager Name</th>
+                            
+                            <th>Request Subtype</th>
+                            
+                            
+                            
                         </tr>
                     </thead>
                     <tbody>
@@ -252,35 +191,24 @@ else
                                     <td>
                                         <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
                                     </td>
-                                    <td>@item.IdEmpleado</td>
-                                    <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
-                                    <td>@(item.Empleado?.EmployeeEmail ?? "-")</td>
-                                    <td>@(item.Empleado?.CurrentEmployeePayrule ?? "-")</td>
-                                    <td>@item.ManagerID</td>
-                                    <td>@(item.Manager?.ManagerName ?? "-")</td>
-                                    <td>@(item.Manager?.ManagerEmail ?? "-")</td>
-                                    <td>@item.RequestSubtype</td>
-                                    <td>@(item.DateCreated?.ToShortDateString() ?? "-") </td>
-                                    <td>@(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</td>
-                                    <td>@item.CurrentRequestStatus</td>
-                                    <td>@(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</td>
-                                    <td>@(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</td>
-                                    <td>@(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</td>
-                                    <td>@(item.detalles?.CodigoDePago ?? "-")</td>
-                                    <td>@(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</td>
                                     <td>@item.IdSolicitud</td>
-                                    <td>@(item.detalles?.CommentsNotes ?? "-")</td>
+                                    <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
+                                    
+                                    <td>@(item.Manager?.ManagerName ?? "-")</td>
+                                    
+                                    <td>@item.RequestSubtype</td>
+
                                 </tr>
                             }
                         }
                         else
                         {
-                            <tr><td colspan="20" class="text-center text-darks fw-bold">✔ Todas las solicitudes pasaron la validación.</td></tr>
+                            <tr><td colspan="20" class="text-center text-darks fw-bold">Todas las solicitudes pasaron la validación.</td></tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div> 
+        </div>
         <div class="text-end mt-3">
             <a asp-action="DescargarConErrores" class="btn btn-danger fw-bold">
                 <i class="bi bi-file-earmark-excel"></i> Exportar Erroneas
