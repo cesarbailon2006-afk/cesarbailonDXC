@@ -353,7 +353,7 @@ WHERE s.IdSolicitud = @id";
             RequestSubtype = @reqSub,
             DateCreated = @dCre,
             DateFirstSubmitted = @dSub,
-            IdCurrentRequestStatus = (SELECT TOP 1 IdCurrentRequestStatus FROM CurrentRequestStatus WHERE Nombre = @status),
+            IdCurrentRequestStatus = @idStatus,
             CurrentRequestStatusDate = @statusDate,
             CurrentRequestStatusDesc = @statusDesc
         WHERE IdSolicitud = @id";
@@ -364,7 +364,6 @@ WHERE s.IdSolicitud = @id";
             cmd1.Parameters.AddWithValue("@dCre", solicitud.DateCreated ?? (object)DBNull.Value);
             cmd1.Parameters.AddWithValue("@dSub", solicitud.DateFirstSubmitted ?? (object)DBNull.Value);
 
-            // Asignar el nuevo Id en lugar del antiguo string
             if (solicitud.IdCurrentRequestStatus.HasValue)
                 cmd1.Parameters.AddWithValue("@idStatus", solicitud.IdCurrentRequestStatus.Value);
             else if (solicitud.CurrentRequestStatusObj != null && solicitud.CurrentRequestStatusObj.IdCurrentRequestStatus > 0)
@@ -412,7 +411,7 @@ WHERE s.IdSolicitud = @id";
                 var sqlDet = @"UPDATE DetalleSolicitud 
             SET FechaInicio = @fIni, 
                 FechaFin = @fFin, 
-                IdCodigoDePago = (SELECT TOP 1 IdCodigoDePago FROM CodigosDePago WHERE Codigo = @cod), 
+                IdCodigoDePago = @idCod, 
                 AmountInHours = @horas,
                 CommentsNotes = @comentarios
             WHERE IdSolicitud = @idSol";
@@ -421,7 +420,7 @@ WHERE s.IdSolicitud = @id";
                 cmd4.Parameters.AddWithValue("@idSol", solicitud.IdSolicitud);
                 cmd4.Parameters.AddWithValue("@fIni", solicitud.detalles.FechaInicio ?? (object)DBNull.Value);
                 cmd4.Parameters.AddWithValue("@fFin", solicitud.detalles.FechaFin ?? (object)DBNull.Value);
-                cmd4.Parameters.AddWithValue("@cod", solicitud.detalles.CodigoDePagoObj?.Codigo ?? (object)DBNull.Value);
+                cmd4.Parameters.AddWithValue("@idCod", solicitud.detalles.IdCodigoDePago ?? (object)DBNull.Value);
                 cmd4.Parameters.AddWithValue("@horas", solicitud.detalles.AmountInHours);
                 cmd4.Parameters.AddWithValue("@comentarios", solicitud.detalles.CommentsNotes ?? (object)DBNull.Value);
                 await cmd4.ExecuteNonQueryAsync();
