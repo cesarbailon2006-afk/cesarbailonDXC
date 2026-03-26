@@ -25,6 +25,9 @@ builder.Services.AddScoped<ExportarExcelService>();
 builder.Services.AddScoped<Validador_solicitud>();
 
 //  DAOs
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaValidacionDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.SubtipoValidoDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaCategoriaDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ManagerDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpleadoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.DetalleSolicitudDAO>();

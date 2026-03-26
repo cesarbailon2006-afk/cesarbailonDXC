@@ -166,8 +166,12 @@
                                     <td>@(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</td>
                                     @{
                                         var status = (item.CurrentRequestStatus ?? "").Trim();
-                                        var esWarning = status.Equals("SUBMITTED", StringComparison.OrdinalIgnoreCase)
-                                                     || status.Equals("RETRACT", StringComparison.OrdinalIgnoreCase);
+                                        var estadosValidos = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                                            { "submitted", "approved", "retract", "pending", "rejected", "cancelled" };
+                                        var esWarning = !string.IsNullOrEmpty(status) && !status.Equals("APPROVED", StringComparison.OrdinalIgnoreCase)
+                                                     && (status.Equals("SUBMITTED", StringComparison.OrdinalIgnoreCase)
+                                                      || status.Equals("RETRACT", StringComparison.OrdinalIgnoreCase)
+                                                      || !estadosValidos.Contains(status));
                                     }
                                     <td class="@(esWarning ? "celda-warning" : "")">
                                         @item.CurrentRequestStatus
