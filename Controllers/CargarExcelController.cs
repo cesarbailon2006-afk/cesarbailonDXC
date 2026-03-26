@@ -14,18 +14,24 @@ namespace ProyectoExcel.Controllers
         private readonly ManagerDAO _managerDAO;
         private readonly EmpleadoDAO _empleadoDAO;
         private readonly SolicitudDAO _solicitudDAO;
+        private readonly CurrentRequestStatusDAO _currentRequestStatusDAO;
+        private readonly CodigoDePagoDAO _codigoDePagoDAO;
 
         // Instanciamos los DAOs necesarios
         public CargarExcelController(
             ExcelReaderService excelService,
             ManagerDAO managerDAO,
             EmpleadoDAO empleadoDAO,
-            SolicitudDAO solicitudDAO)
+            SolicitudDAO solicitudDAO,
+            CurrentRequestStatusDAO currentRequestStatusDAO,
+            CodigoDePagoDAO codigoDePagoDAO)
         {
             _excelService = excelService;
             _managerDAO = managerDAO;
             _empleadoDAO = empleadoDAO;
             _solicitudDAO = solicitudDAO;
+            _currentRequestStatusDAO = currentRequestStatusDAO;
+            _codigoDePagoDAO = codigoDePagoDAO;
         }
 
         public IActionResult Index()
@@ -51,16 +57,21 @@ namespace ProyectoExcel.Controllers
                 }
 
                 //  Extraer los datos del Excel
-                var (empleados, managers, solicitudes) = _excelService.LeerArchivoExcelRelacional(filePath);
+                var (empleados, managers, estatus, codigos, solicitudes) = _excelService.LeerArchivoExcelRelacional(filePath);
 
-                //  Insertar en base de datos 
-                await _managerDAO.InsertarListaAsync(managers);
                 await _empleadoDAO.InsertarListaAsync(empleados);
+                await _managerDAO.InsertarListaAsync(managers);
+
+                // Insertamos las 2 nuevas tablas maestras primero
+                await _currentRequestStatusDAO.InsertarListaAsync(estatus);
+                await _codigoDePagoDAO.InsertarListaAsync(codigos);
+
+                // Finalmente las solicitudes (y dentro se insertan los detalles)
                 await _solicitudDAO.InsertarListaAsync(solicitudes);
 
                 System.IO.File.Delete(filePath);
 
-// Preparar mensaje con resumen detallado separando errores y warnings
+                // Preparar mensaje con resumen detallado separando errores y warnings
                 var resumenHtml = $@"
                     <div class='alert alert-success'>
                         <h4> Importación completada con éxito</h4>

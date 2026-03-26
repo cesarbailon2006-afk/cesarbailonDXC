@@ -30,9 +30,9 @@
                                 <tr>
                                     <td>
                                         <div class="d-flex gap-1">
-                                                <button type="button" class="btn btn-outline-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
-                                                    Validar
-                                                </button>
+                                            <button type="button" class="btn btn-outline-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
+                                                Validar
+                                            </button>
         
                                             <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
                                             
@@ -69,7 +69,9 @@
                                                                     <h6 class="text-dark border-bottom pb-2 fw-bold">3. Detalles de Pago</h6>
                                                                     <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
                                                                     <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
-                                                                    <p class="mb-1"><strong>Código de Pago:</strong> @(item.detalles?.CodigoDePago ?? "-")</p>
+                                                                    
+                                                                    <p class="mb-1"><strong>Código de Pago:</strong> @(item.detalles?.CodigoDePagoObj?.Codigo ?? "-")</p>
+                                                                    
                                                                     <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</p>
                                                                 </div>
                         
@@ -86,7 +88,7 @@
                                                                             <p class="mb-1"><strong>Fecha 1º Envío:</strong> @(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</p>
                                                                         </div>
                                                                         <div class="col-md-4">
-                                                                            <p class="mb-1"><strong>Estado Actual:</strong> @item.CurrentRequestStatus</p>
+                                                                            <p class="mb-1"><strong>Estado Actual:</strong> @(item.CurrentRequestStatusObj?.Nombre ?? "-")</p>
                                                                             <p class="mb-1"><strong>Fecha Estado:</strong> @(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</p>
                                                                         </div>
                                                                     </div>
@@ -125,19 +127,19 @@
                                    
                                     <td>@item.RequestSubtype</td>
 
-                                 </tr>
-                                }
-                             }
-                             else
-                                {
-                                <tr><td colspan="20" class="text-center">No hay datos disponibles.</td></tr>
-                                }
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr><td colspan="20" class="text-center">No hay datos disponibles.</td></tr>
+                        }
                     </tbody>
                 </table>
             </div>
             <div class="text-end mt-3 mb-4">
                 <a asp-action="DescargarValidas" class="btn btn-success fw-bold">
-                    <i class="bi bi-file-earmark-excel"></i> Exportar Válidas 
+                    <i class="bi bi-file-earmark-excel"></i> Exportar Válidas
                 </a>
             </div>
         </div>
@@ -206,7 +208,7 @@
                     </tbody>
                 </table>
             </div>
-        </div> 
+        </div>
         <div class="text-end mt-3">
             <a asp-action="DescargarConErrores" class="btn btn-danger fw-bold">
                 <i class="bi bi-file-earmark-excel"></i> Exportar Erroneas

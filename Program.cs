@@ -1,5 +1,6 @@
 
 
+using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,6 +28,8 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpleadoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.DetalleSolicitudDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.SolicitudDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.HistoricoDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
 
 
 var app = builder.Build();

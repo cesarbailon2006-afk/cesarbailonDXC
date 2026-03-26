@@ -18,7 +18,7 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@fIni", d.FechaInicio ?? (object)DBNull.Value);
             cmd.Parameters.AddWithValue("@fFin", d.FechaFin ?? (object)DBNull.Value);
             cmd.Parameters.AddWithValue("@hIni", d.HoraInicio);
-            cmd.Parameters.AddWithValue("@cod", d.CodigoDePago);
+            cmd.Parameters.AddWithValue("@cod", d.IdCodigoDePago);
             cmd.Parameters.AddWithValue("@amt", d.AmountInHours);
             cmd.Parameters.AddWithValue("@symSrc", d.SymbolicSourceType);
             cmd.Parameters.AddWithValue("@symAmt", d.SymbolicAmountType);
