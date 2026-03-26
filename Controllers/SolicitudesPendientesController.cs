@@ -1,8 +1,10 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -11,49 +13,55 @@ namespace ProyectoExcel.Controllers
     public class SolicitudesPendientesController : Controller
     {
         private readonly SolicitudDAO _solicitudDAO;
-
         private readonly Validador_solicitud _validator;
-
         private readonly ExportarExcelService _excelService;
+        
 
+        // NUEVOS DAOS inyectados
+        private readonly CurrentRequestStatusDAO _estatusDAO;
+        private readonly CodigoDePagoDAO _codigoDePagoDAO;
 
-        public SolicitudesPendientesController(SolicitudDAO solicitudDAO, Validador_solicitud validator,ExportarExcelService excelService)
-
+        public SolicitudesPendientesController(
+            SolicitudDAO solicitudDAO,
+            Validador_solicitud validator,
+            ExportarExcelService excelService,
+            
+            CurrentRequestStatusDAO estatusDAO,
+            CodigoDePagoDAO codigoDePagoDAO)
         {
             _solicitudDAO = solicitudDAO;
             _validator = validator;
             _excelService = excelService;
+            
+            _estatusDAO = estatusDAO;
+            _codigoDePagoDAO = codigoDePagoDAO;
         }
 
         public async Task<IActionResult> Index()
         {
-var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
+            var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
+            var viewModel = new SolicitudesPendientesViewModel();
+            foreach (var s in solicitudes)
+            {
+                var errores = _validator.Validar(s);
+                var tieneErrores = errores.Any(e => e.Severidad == "ERROR");
 
-var viewModel = new SolicitudesPendientesViewModel();
-
-foreach (var s in solicitudes)
-{
-    var errores = _validator.Validar(s);
-    var tieneErrores = errores.Any(e => e.Severidad == "ERROR");
-
-    if (tieneErrores)
-    {
-        viewModel.SolicitudesConErrores.Add(new SolicitudConErrores
-        {
-            Solicitud = s,
-            Errores = errores
-        });
-    }
-    else
-    {
-        // Puede tener warnings pero no errores bloqueantes
-        viewModel.SolicitudesValidas.Add(s);
-    }
-}
-
-return View(viewModel);
+                if (tieneErrores)
+                {
+                    viewModel.SolicitudesConErrores.Add(new SolicitudConErrores
+                    {
+                        Solicitud = s,
+                        Errores = errores
+                    });
+                }
+                else
+                {
+                    // Puede tener warnings pero no errores bloqueantes
+                    viewModel.SolicitudesValidas.Add(s);
+                }
+            }
+            return View(viewModel);
         }
-
 
         // GET: SolicitudesPendientes/Details/id
         public async Task<IActionResult> Details(int id)
@@ -70,6 +78,17 @@ return View(viewModel);
             var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
             if (solicitud == null) return NotFound();
 
+            // 1. Obtener los datos reales desde la BD usando los nuevos DAOs
+            var estadosDesdeBD = await _estatusDAO.ObtenerTodosAsync();
+            var codigosDesdeBD = await _codigoDePagoDAO.ObtenerTodosAsync();
+
+            // 2. Pasarlos a la vista indicando (Lista, Value, Text, ValorSeleccionado)
+            ViewBag.Estados = new SelectList(estadosDesdeBD, "IdCurrentRequestStatus", "Nombre", solicitud.IdCurrentRequestStatus);
+
+            // Verificamos si detalles es nulo antes de buscar su ID para evitar excepciones
+            var idCodigoActual = solicitud.detalles?.IdCodigoDePago;
+            ViewBag.CodigosPago = new SelectList(codigosDesdeBD, "IdCodigoDePago", "Codigo", idCodigoActual);
+
             return View(solicitud);
         }
 
@@ -83,27 +102,31 @@ return View(viewModel);
             try
             {
                 await _solicitudDAO.ActualizarAsync(solicitud);
-
                 return RedirectToAction(nameof(Index));
             }
             catch (Exception ex)
             {
-                // Si hay un error real en la base de datos, te lo mostrará en pantalla
                 ModelState.AddModelError("", "Error al guardar: " + ex.Message);
+
+                // ¡IMPORTANTE! Si hay error y recargamos la vista, debemos volver a cargar las listas de la BD
+                var estadosDesdeBD = await _estatusDAO.ObtenerTodosAsync();
+                var codigosDesdeBD = await _codigoDePagoDAO.ObtenerTodosAsync();
+
+                ViewBag.Estados = new SelectList(estadosDesdeBD, "IdCurrentRequestStatus", "Nombre", solicitud.IdCurrentRequestStatus);
+
+                var idCodigoActual = solicitud.detalles?.IdCodigoDePago;
+                ViewBag.CodigosPago = new SelectList(codigosDesdeBD, "IdCodigoDePago", "Codigo", idCodigoActual);
+
                 return View(solicitud);
             }
         }
-
-
 
         //boton validar
         [HttpPost]
         public async Task<IActionResult> Validar(int id)
         {
-          
             // Llamamos al DAO para actualizar la base de datos
             await _solicitudDAO.ValidarSolicitudAsync(id);
-            
 
             // Recargamos la página 
             return RedirectToAction(nameof(Index));
@@ -115,10 +138,10 @@ return View(viewModel);
         {
             // Llamamos al DAO para actualizar la base de datos
             await _solicitudDAO.DesvalidarSolicitudAsync(id);
+
             // Recargamos la página 
             return RedirectToAction(nameof(Index));
         }
-
 
         [HttpGet]
         public async Task<IActionResult> DescargarValidas()
@@ -157,7 +180,6 @@ return View(viewModel);
             }
         }
 
-
         [HttpGet]
         public async Task<IActionResult> DescargarConErrores()
         {
@@ -194,8 +216,5 @@ return View(viewModel);
                 return RedirectToAction(nameof(Index));
             }
         }
-
-
-
     }
 }

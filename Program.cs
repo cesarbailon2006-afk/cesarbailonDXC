@@ -1,5 +1,6 @@
 
 
+using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,9 +12,6 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 
 // Registrar la base de datos
 builder.Services.AddSingleton(new ProyectoExcel.Models.DAO.DbConnection(connectionString));
-
-// Registramos el servicio de validación de solicitudes
-builder.Services.AddScoped<SolicitudValidationService>();
 
 // Registramos el servicio que lee el Excel
 builder.Services.AddScoped<ExcelReaderService>();
@@ -33,6 +31,8 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpleadoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.DetalleSolicitudDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.SolicitudDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.HistoricoDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
 
 
 var app = builder.Build();
