@@ -26,10 +26,13 @@ namespace ProyectoExcel.Models.DAO
             foreach (var s in solicitudes)
             {
                 var sql = @"IF NOT EXISTS (SELECT 1 FROM Solicitudes WHERE IdSolicitud = @id)
-                    INSERT INTO Solicitudes 
-                    (IdSolicitud, IdEmpleado, ManagerID, RequestType, RequestSubtype, DateCreated, 
-                     DateFirstSubmitted, DaysSinceFirstSubmission, CurrentRequestStatus, CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada) 
-                    VALUES (@id, @idEmp, @idMan, @reqType, @reqSub, @dCre, @dSub, @days, @status, @statusDate, @statusDesc, @validada)";
+                    INSERT INTO Solicitudes
+                    (IdSolicitud, IdEmpleado, ManagerID, RequestType, RequestSubtype, DateCreated,
+                     DateFirstSubmitted, DaysSinceFirstSubmission,
+                     IdCurrentRequestStatus, CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada)
+                    VALUES (@id, @idEmp, @idMan, @reqType, @reqSub, @dCre, @dSub, @days,
+                     (SELECT TOP 1 IdCurrentRequestStatus FROM CurrentRequestStatus WHERE Nombre = @status),
+                     @statusDate, @statusDesc, @validada)";
 
                 
                 using var cmd = new SqlCommand(sql, conexion);
@@ -66,17 +69,19 @@ namespace ProyectoExcel.Models.DAO
             //traemos las columnas necesarias 
 
             var sql = @"
-        SELECT 
-            s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
-            s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
-            s.CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
+        SELECT
+            s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype,
+            s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission,
+            crs.Nombre AS CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
             e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
             m.ManagerName, m.ManagerEmail,
-            d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.CodigoDePago, d.AmountInHours, d.CommentsNotes
+            d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, cp.Codigo AS CodigoDePago, d.AmountInHours, d.CommentsNotes
         FROM Solicitudes s
         LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
         LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
         LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+        LEFT JOIN CurrentRequestStatus crs ON s.IdCurrentRequestStatus = crs.IdCurrentRequestStatus
+        LEFT JOIN CodigosDePago cp ON d.IdCodigoDePago = cp.IdCodigoDePago
         WHERE s.Validada = 0";
 
             using var cmd = new SqlCommand(sql, conexion);
@@ -195,17 +200,19 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-SELECT 
-    s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
-    s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
-    s.CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
+SELECT
+    s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype,
+    s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission,
+    crs.Nombre AS CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
     e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
     m.ManagerName, m.ManagerEmail,
-    d.IdDetalle, d.FechaInicio, d.FechaFin, d.CodigoDePago, d.AmountInHours, d.CommentsNotes
+    d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, cp.Codigo AS CodigoDePago, d.AmountInHours, d.CommentsNotes
 FROM Solicitudes s
 LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
 LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
 LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+LEFT JOIN CurrentRequestStatus crs ON s.IdCurrentRequestStatus = crs.IdCurrentRequestStatus
+LEFT JOIN CodigosDePago cp ON d.IdCodigoDePago = cp.IdCodigoDePago
 WHERE s.IdSolicitud = @id";
 
             using var cmd = new SqlCommand(sql, conexion);
@@ -290,15 +297,15 @@ WHERE s.IdSolicitud = @id";
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            // SOLICITUDES 
-            var sqlSol = @"UPDATE Solicitudes 
-        SET 
-            
-            RequestSubtype = @reqSub, 
-            DateCreated = @dCre, 
-            DateFirstSubmitted = @dSub, 
-            CurrentRequestStatus = @status, 
-            CurrentRequestStatusDate = @statusDate 
+            // SOLICITUDES
+            var sqlSol = @"UPDATE Solicitudes
+        SET
+            RequestSubtype = @reqSub,
+            DateCreated = @dCre,
+            DateFirstSubmitted = @dSub,
+            IdCurrentRequestStatus = (SELECT TOP 1 IdCurrentRequestStatus FROM CurrentRequestStatus WHERE Nombre = @status),
+            CurrentRequestStatusDate = @statusDate,
+            CurrentRequestStatusDesc = @statusDesc
         WHERE IdSolicitud = @id";
 
             using var cmd1 = new SqlCommand(sqlSol, conexion);
@@ -308,6 +315,7 @@ WHERE s.IdSolicitud = @id";
             cmd1.Parameters.AddWithValue("@dSub", solicitud.DateFirstSubmitted ?? (object)DBNull.Value);
             cmd1.Parameters.AddWithValue("@status", solicitud.CurrentRequestStatus ?? (object)DBNull.Value);
             cmd1.Parameters.AddWithValue("@statusDate", solicitud.CurrentRequestStatusDate ?? (object)DBNull.Value);
+            cmd1.Parameters.AddWithValue("@statusDesc", solicitud.CurrentRequestStatusDesc ?? (object)DBNull.Value);
             await cmd1.ExecuteNonQueryAsync();
 
             // EMPLEADOS 
@@ -340,13 +348,13 @@ WHERE s.IdSolicitud = @id";
                 await cmd3.ExecuteNonQueryAsync();
             }
 
-            //DETALLE SOLICITUD 
+            //DETALLE SOLICITUD
             if (solicitud.detalles != null)
             {
-                var sqlDet = @"UPDATE DetalleSolicitud 
-            SET FechaInicio = @fIni, 
-                FechaFin = @fFin, 
-                CodigoDePago = @cod, 
+                var sqlDet = @"UPDATE DetalleSolicitud
+            SET FechaInicio = @fIni,
+                FechaFin = @fFin,
+                IdCodigoDePago = (SELECT TOP 1 IdCodigoDePago FROM CodigosDePago WHERE Codigo = @cod),
                 AmountInHours = @horas,
                 CommentsNotes = @comentarios
             WHERE IdSolicitud = @idSol";

@@ -8,10 +8,13 @@ namespace ProyectoExcel.Models.DAO
     {
         public async Task InsertarAsync(DetalleSolicitud d, SqlConnection conexion)
         {
-            var sql = @"INSERT INTO DetalleSolicitud 
-                (IdSolicitud, FechaInicio, FechaFin, HoraInicio, CodigoDePago, AmountInHours, 
-                 SymbolicSourceType, SymbolicAmountType, UnavailableAmountHours, OverrideShift, CreateOpenShift, AutomaticApproval, CommentsNotes) 
-                VALUES (@idSol, @fIni, @fFin, @hIni, @cod, @amt, @symSrc, @symAmt, @unav, @over, @create, @auto, @comments)";
+            var sql = @"INSERT INTO DetalleSolicitud
+                (IdSolicitud, FechaInicio, FechaFin, HoraInicio,
+                 IdCodigoDePago, AmountInHours,
+                 SymbolicSourceType, SymbolicAmountType, UnavailableAmountHours, OverrideShift, CreateOpenShift, AutomaticApproval, CommentsNotes)
+                VALUES (@idSol, @fIni, @fFin, @hIni,
+                 (SELECT TOP 1 IdCodigoDePago FROM CodigosDePago WHERE Codigo = @cod),
+                 @amt, @symSrc, @symAmt, @unav, @over, @create, @auto, @comments)";
 
             using var cmd = new SqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idSol", d.IdSolicitud);

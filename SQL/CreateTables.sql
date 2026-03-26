@@ -25,7 +25,7 @@ BEGIN
 END
 GO
 
--- 3. Tabla Solicitudes
+-- 3. Tabla Solicitudes (requiere CurrentRequestStatus creada antes)
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Solicitudes')
 BEGIN
     CREATE TABLE Solicitudes (
@@ -37,18 +37,19 @@ BEGIN
         DateCreated              DATETIME        NULL,
         DateFirstSubmitted       DATETIME        NULL,
         DaysSinceFirstSubmission INT             NULL,
-        CurrentRequestStatus     NVARCHAR(200)   NULL,
         CurrentRequestStatusDate DATETIME        NULL,
         CurrentRequestStatusDesc NVARCHAR(500)   NULL,
         Validada                 BIT             NOT NULL DEFAULT 0,
+        IdCurrentRequestStatus   INT             NULL,
 
         CONSTRAINT FK_Solicitudes_Empleados FOREIGN KEY (IdEmpleado) REFERENCES Empleados(IdEmpleado),
-        CONSTRAINT FK_Solicitudes_Managers  FOREIGN KEY (ManagerID)  REFERENCES Managers(ManagerID)
+        CONSTRAINT FK_Solicitudes_Managers  FOREIGN KEY (ManagerID)  REFERENCES Managers(ManagerID),
+        CONSTRAINT FK_Solicitudes_Status    FOREIGN KEY (IdCurrentRequestStatus) REFERENCES CurrentRequestStatus(IdCurrentRequestStatus)
     );
 END
 GO
 
--- 4. Tabla DetalleSolicitud
+-- 4. Tabla DetalleSolicitud (requiere CodigosDePago creada antes)
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'DetalleSolicitud')
 BEGIN
     CREATE TABLE DetalleSolicitud (
@@ -57,7 +58,7 @@ BEGIN
         FechaInicio          DATETIME        NULL,
         FechaFin             DATETIME        NULL,
         HoraInicio           TIME            NULL,
-        CodigoDePago         NVARCHAR(100)   NULL,
+        IdCodigoDePago       INT             NULL,
         AmountInHours        DECIMAL(10,2)   NULL,
         SymbolicSourceType   NVARCHAR(200)   NULL,
         SymbolicAmountType   NVARCHAR(200)   NULL,
@@ -67,7 +68,8 @@ BEGIN
         AutomaticApproval    BIT             NULL,
         CommentsNotes        NVARCHAR(MAX)   NULL,
 
-        CONSTRAINT FK_Detalle_Solicitudes FOREIGN KEY (IdSolicitud) REFERENCES Solicitudes(IdSolicitud)
+        CONSTRAINT FK_Detalle_Solicitudes FOREIGN KEY (IdSolicitud) REFERENCES Solicitudes(IdSolicitud),
+        CONSTRAINT FK_Detalle_CodigosPago FOREIGN KEY (IdCodigoDePago) REFERENCES CodigosDePago(IdCodigoDePago)
     );
 END
 GO
