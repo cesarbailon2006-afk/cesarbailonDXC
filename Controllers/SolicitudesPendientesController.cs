@@ -33,7 +33,7 @@ var viewModel = new SolicitudesPendientesViewModel();
 
 foreach (var s in solicitudes)
 {
-    var errores = _validator.Validar(s);
+    var errores = await _validator.ValidarAsync(s);
     var tieneErrores = errores.Any(e => e.Severidad == "ERROR");
 
     if (tieneErrores)
@@ -70,7 +70,7 @@ return View(viewModel);
             var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
             if (solicitud == null) return NotFound();
 
-            var errores = _validator.Validar(solicitud);
+            var errores = await _validator.ValidarAsync(solicitud);
             ViewBag.Warnings = errores.Where(e => e.Severidad == "WARNING").ToList();
             ViewBag.Errores = errores.Where(e => e.Severidad == "ERROR").ToList();
 
@@ -134,7 +134,7 @@ return View(viewModel);
                 var idsValidas = new List<int>();
                 foreach (var s in solicitudes)
                 {
-                    var errores = _validator.Validar(s);
+                    var errores = await _validator.ValidarAsync(s);
                     if (!errores.Any(e => e.Severidad == "ERROR"))
                     {
                         idsValidas.Add(s.IdSolicitud);
@@ -172,7 +172,7 @@ return View(viewModel);
                 var idsConErrores = new List<int>();
                 foreach (var s in solicitudes)
                 {
-                    var errores = _validator.Validar(s);
+                    var errores = await _validator.ValidarAsync(s);
                     if (errores.Any(e => e.Severidad == "ERROR"))
                     {
                         idsConErrores.Add(s.IdSolicitud);

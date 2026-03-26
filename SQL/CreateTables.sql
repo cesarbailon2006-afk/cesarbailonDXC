@@ -71,3 +71,13 @@ BEGIN
     );
 END
 GO
+
+-- 5. Tabla EmpresasValidas (lista maestra para validación CMT-003)
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmpresasValidas')
+BEGIN
+    CREATE TABLE EmpresasValidas (
+        Id      INT             IDENTITY(1,1) PRIMARY KEY,
+        Nombre  NVARCHAR(200)   NOT NULL
+    );
+END
+GO

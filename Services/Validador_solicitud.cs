@@ -1,5 +1,5 @@
 using ProyectoExcel.Models;
-using ProyectoExcel.Services.Empresas;
+using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services.RequestSubtype;
 using System.Text.RegularExpressions;
 
@@ -7,6 +7,8 @@ namespace ProyectoExcel.Services;
 
 public class Validador_solicitud
 {
+    private readonly EmpresaValidaDAO _empresaDAO;
+
     private static readonly Regex EmailRegex = new(
         @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -15,7 +17,12 @@ public class Validador_solicitud
         "submitted", "approved", "retract", "pending", "rejected", "cancelled"
     };
 
-    public List<ValidationError> Validar(Solicitud s)
+    public Validador_solicitud(EmpresaValidaDAO empresaDAO)
+    {
+        _empresaDAO = empresaDAO;
+    }
+
+    public async Task<List<ValidationError>> ValidarAsync(Solicitud s)
     {
         var errores = new List<ValidationError>();
 
@@ -221,7 +228,7 @@ public class Validador_solicitud
             {
                 Codigo = "FMT-007", Campo = "CurrentRequestStatus", Tabla = "Solicitudes",
                 Severidad = "WARNING",
-                Descripcion = "Valores válidos: submitted, approved, retract, pending, rejected, cancelled"
+                Descripcion = "Valores válidos: submitted, approved, retract."
             });
 
         // FMT-008: NombreEmpleado - Solo dígitos
@@ -285,17 +292,17 @@ public class Validador_solicitud
             }
             else
             {
-                // Detectar empresa de la lista maestra
-                var empresaEncontrada = Lista_empresas.ObtenerEmpresaEncontrada(s.detalles.CommentsNotes);
+                // Detectar empresa de la base de datos (dbo.EmpresasValidas)
+                var empresaEncontrada = await _empresaDAO.ObtenerEmpresaEncontradaAsync(s.detalles.CommentsNotes);
 
-                // CMT-005: No se detecta empresa de la lista maestra
+                // CMT-003: No se detecta empresa de la lista maestra
                 if (empresaEncontrada == null)
                 {
                     errores.Add(new ValidationError
                     {
-                        Codigo = "CMT-005", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
+                        Codigo = "CMT-003", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
                         Severidad = "WARNING",
-                        Descripcion = "Comments/Notes no contiene una empresa reconocida de la lista maestra"
+                        Descripcion = "Comments/Notes no contiene una empresa reconocida de la lista."
                     });
                 }
 
@@ -315,12 +322,12 @@ public class Validador_solicitud
                     .Where(p => p.Any(char.IsLetterOrDigit))
                     .ToArray();
 
-                // CMT-003: Sin comentario descriptivo (solo código + empresa)
+                // CMT-004: Sin comentario descriptivo (solo código + empresa)
                 if (palabrasComentario.Length == 0)
                 {
                     errores.Add(new ValidationError
                     {
-                        Codigo = "CMT-003", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
+                        Codigo = "CMT-004", Campo = "CommentsNotes", Tabla = "DetalleSolicitud",
                         Severidad = "WARNING",
                         Descripcion = "Comments/Notes no contiene comentario descriptivo además del código y empresa"
                     });
