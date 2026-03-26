@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.Vml.Spreadsheet;
+using DocumentFormat.OpenXml.Vml.Spreadsheet;
 using Microsoft.Data.SqlClient;
 using ProyectoExcel.Models;
 using System;
@@ -71,6 +71,7 @@ namespace ProyectoExcel.Models.DAO
             }
         }
 
+
         public async Task<List<Solicitud>> ObtenerTodasAsync()
         {
             var solicitudes = new List<Solicitud>();
@@ -79,16 +80,13 @@ namespace ProyectoExcel.Models.DAO
 
             // Añadidos LEFT JOIN para obtener los nombres reales de los estatus y códigos de pago
             var sql = @"
-        SELECT
-            s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype,
-            s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission,
-            s.IdCurrentRequestStatus, cre.Nombre AS CurrentRequestStatus,
-            s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
+        SELECT 
+            s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
+            s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
+            s.IdCurrentRequestStatus, cre.Nombre as CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
             e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
             m.ManagerName, m.ManagerEmail,
-            d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio,
-            d.IdCodigoDePago, cp.Codigo AS CodigoDePago,
-            d.AmountInHours, d.CommentsNotes
+            d.IdDetalle, d.FechaInicio, d.FechaFin, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
         FROM Solicitudes s
         LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
         LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
@@ -200,6 +198,7 @@ namespace ProyectoExcel.Models.DAO
             }
             return solicitudes;
         }
+
 
         // valida la solicitud 
         public async Task ValidarSolicitudAsync(int idSolicitud)
