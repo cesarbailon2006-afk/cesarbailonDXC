@@ -100,11 +100,14 @@
                                     <div class="col-sm-7"><input asp-for="RequestSubtype" class="form-control form-control-sm border-dark" required/></div>
                                 </div>
 
-                                <div class="row mb-2 align-items-center">
-                                    <label asp-for="IdCurrentRequestStatus" class="col-sm-5 col-form-label fw-bold text-dark">Estado Actual:</label>
-                                    <div class="col-sm-7">
-                                        <select asp-for="IdCurrentRequestStatus" asp-items="ViewBag.Estados" class="form-control"></select>
-                                    </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-bold">
+                                        <i class="bi bi-tag text-primary"></i> Current Request Status
+                                    </label>
+                                    <select asp-for="IdCurrentRequestStatus" asp-items="ViewBag.Estados" class="form-select">
+                                        <option value="">-- Seleccione un Estado --</option>
+                                    </select>
+                                    <span asp-validation-for="IdCurrentRequestStatus" class="text-danger small"></span>
                                 </div>
 
                                 <div class="mt-3 mb-2 row align-items-center">
@@ -136,11 +139,14 @@
                                         <input asp-for="detalles.FechaFin" type="date" value="@(Model.detalles?.FechaFin != DateTime.MinValue ? Model.detalles?.FechaFin?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm" required />
                                     </div>
                                 </div>
-                                <div class="row mb-2 align-items-center mt-3">
-                                    <label asp-for="detalles.IdCodigoDePago" class="col-sm-5 col-form-label fw-bold text-darks">Código de Pago:</label>
-                                    <div class="col-sm-7">
-                                        <select asp-for="detalles.IdCodigoDePago" asp-items="ViewBag.CodigosPago" class="form-control"></select>
-                                    </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-bold">
+                                        <i class="bi bi-credit-card text-primary"></i> Código de Pago
+                                    </label>
+                                    <select asp-for="detalles.IdCodigoDePago" asp-items="ViewBag.CodigosPago" class="form-select">
+                                        <option value="">-- Seleccione un Código --</option>
+                                    </select>
+                                    <span asp-validation-for="detalles.IdCodigoDePago" class="text-danger small"></span>
                                 </div>
                                 <div class="row mb-2 align-items-center">
                                     <label asp-for="detalles.AmountInHours" class="col-sm-5 col-form-label fw-bold text-darks">Total Horas:</label>

@@ -1,5 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Http;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services;
 using System;
@@ -10,27 +10,28 @@ namespace ProyectoExcel.Controllers
 {
     public class CargarExcelController : Controller
     {
-        private readonly ExcelReaderService _excelService;
-        private readonly ManagerDAO _managerDAO;
+        private readonly ExcelReaderService _excelReader;
         private readonly EmpleadoDAO _empleadoDAO;
+        private readonly ManagerDAO _managerDAO;
         private readonly SolicitudDAO _solicitudDAO;
-        private readonly CurrentRequestStatusDAO _currentRequestStatusDAO;
+
+        // Añadimos los nuevos DAOs
+        private readonly CurrentRequestStatusDAO _statusDAO;
         private readonly CodigoDePagoDAO _codigoDePagoDAO;
 
-        // Instanciamos los DAOs necesarios
         public CargarExcelController(
-            ExcelReaderService excelService,
-            ManagerDAO managerDAO,
+            ExcelReaderService excelReader,
             EmpleadoDAO empleadoDAO,
+            ManagerDAO managerDAO,
             SolicitudDAO solicitudDAO,
-            CurrentRequestStatusDAO currentRequestStatusDAO,
+            CurrentRequestStatusDAO statusDAO,
             CodigoDePagoDAO codigoDePagoDAO)
         {
-            _excelService = excelService;
-            _managerDAO = managerDAO;
+            _excelReader = excelReader;
             _empleadoDAO = empleadoDAO;
+            _managerDAO = managerDAO;
             _solicitudDAO = solicitudDAO;
-            _currentRequestStatusDAO = currentRequestStatusDAO;
+            _statusDAO = statusDAO;
             _codigoDePagoDAO = codigoDePagoDAO;
         }
 
@@ -44,48 +45,55 @@ namespace ProyectoExcel.Controllers
         {
             if (archivoExcel == null || archivoExcel.Length == 0)
             {
-                ViewBag.Error = "No se ha seleccionado ningún archivo.";
+                ViewBag.Error = "Por favor, seleccione un archivo válido.";
                 return View("Index");
             }
 
             try
             {
-                var filePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString() + ".xlsx");
+                // 1. Guardar el archivo temporalmente en el servidor
+                var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads");
+                if (!Directory.Exists(uploadsFolder))
+                {
+                    Directory.CreateDirectory(uploadsFolder);
+                }
+
+                var filePath = Path.Combine(uploadsFolder, archivoExcel.FileName);
+
                 using (var stream = new FileStream(filePath, FileMode.Create))
                 {
                     await archivoExcel.CopyToAsync(stream);
                 }
 
-                //  Extraer los datos del Excel
-                var (empleados, managers, estatus, codigos, solicitudes) = _excelService.LeerArchivoExcelRelacional(filePath);
+                // 2. Leer el Excel usando el servicio (ahora devuelve 5 listas)
+                var (empleados, managers, status, codigos, solicitudes) = _excelReader.LeerArchivoExcelRelacional(filePath);
 
+                // 3. Guardar en la Base de Datos en el orden correcto
+                // Primero las tablas maestras (sin dependencias)
                 await _empleadoDAO.InsertarListaAsync(empleados);
                 await _managerDAO.InsertarListaAsync(managers);
 
-                // Insertamos las 2 nuevas tablas maestras primero
-                await _currentRequestStatusDAO.InsertarListaAsync(estatus);
+                // NUEVO: Insertar los estados y códigos para que generen sus IDs
+                await _statusDAO.InsertarListaAsync(status);
                 await _codigoDePagoDAO.InsertarListaAsync(codigos);
 
-                // Finalmente las solicitudes (y dentro se insertan los detalles)
+                // Por último, las solicitudes (que dependen de todo lo anterior)
                 await _solicitudDAO.InsertarListaAsync(solicitudes);
 
-                System.IO.File.Delete(filePath);
+                // 4. Borrar el archivo temporal
+                if (System.IO.File.Exists(filePath))
+                {
+                    System.IO.File.Delete(filePath);
+                }
 
-                // Preparar mensaje con resumen detallado separando errores y warnings
-                var resumenHtml = $@"
-                    <div class='alert alert-success'>
-                        <h4> Importación completada con éxito</h4>
-
-                    </div>";
-
-                ViewBag.Mensaje = resumenHtml;
+                ViewBag.Mensaje = "Archivo procesado y datos guardados correctamente en la base de datos.";
+                return View("Index");
             }
             catch (Exception ex)
             {
-                ViewBag.Error = $"Ocurrió un error al procesar el archivo: {ex.Message}";
+                ViewBag.Error = "Ocurrió un error al procesar el archivo: " + ex.Message;
+                return View("Index");
             }
-
-            return View("Index");
         }
     }
 }

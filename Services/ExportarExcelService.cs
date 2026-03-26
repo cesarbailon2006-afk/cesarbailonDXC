@@ -18,10 +18,7 @@ namespace ProyectoExcel.Services
             _db = db;
         }
 
-        
         //Auxiliares  -- Porque teniamos 4 metodos que usaban todos lo mismo asi el codigo es mas eficiente
-       
-        
 
         //Añade los titulos a la tabala
         private void AñadirCabeceras(IXLWorksheet worksheet)
@@ -69,13 +66,19 @@ namespace ProyectoExcel.Services
                 worksheet.Cell(fila, 11).Value = reader.IsDBNull(10) ? "" : reader.GetDateTime(10);
                 worksheet.Cell(fila, 12).Value = reader.IsDBNull(11) ? "" : reader.GetDateTime(11);
                 worksheet.Cell(fila, 13).Value = reader.IsDBNull(12) ? 0 : reader.GetInt32(12);
+
+                // Estos leerán el texto de los LEFT JOIN sin problema
                 worksheet.Cell(fila, 14).Value = reader.IsDBNull(13) ? "" : reader.GetString(13);
+
                 worksheet.Cell(fila, 15).Value = reader.IsDBNull(14) ? "" : reader.GetDateTime(14);
                 worksheet.Cell(fila, 16).Value = reader.IsDBNull(15) ? "" : reader.GetString(15);
                 worksheet.Cell(fila, 17).Value = reader.IsDBNull(16) ? "" : reader.GetDateTime(16);
                 worksheet.Cell(fila, 18).Value = reader.IsDBNull(17) ? "" : reader.GetDateTime(17);
                 worksheet.Cell(fila, 19).Value = reader.IsDBNull(18) ? "" : reader.GetTimeSpan(18).ToString(@"hh\:mm");
+
+                // Este leerá el texto del Código de Pago
                 worksheet.Cell(fila, 20).Value = reader.IsDBNull(19) ? "" : reader.GetString(19);
+
                 worksheet.Cell(fila, 21).Value = reader.IsDBNull(20) ? 0 : reader.GetDecimal(20);
                 worksheet.Cell(fila, 22).Value = reader.IsDBNull(21) ? "" : reader.GetString(21);
                 worksheet.Cell(fila, 23).Value = reader.IsDBNull(22) ? "" : reader.GetString(22);
@@ -93,25 +96,29 @@ namespace ProyectoExcel.Services
         //comun para todas las consultas de extraccion
         private string GetSqlBase()
         {
+            // ACTUALIZADO CON LEFT JOIN Y ALIAS
             return @"SELECT 
                         e.IdEmpleado, e.NombreEmpleado, e.EmployeeEmail, 
                         e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
                         m.ManagerID, m.ManagerName, m.ManagerEmail,
                         s.RequestType, s.RequestSubtype, s.DateCreated, s.DateFirstSubmitted,
-                        s.DaysSinceFirstSubmission, s.CurrentRequestStatus, s.CurrentRequestStatusDate,
+                        s.DaysSinceFirstSubmission, 
+                        cre.Nombre AS CurrentRequestStatus, s.CurrentRequestStatusDate,
                         s.CurrentRequestStatusDesc,
-                        d.FechaInicio, d.FechaFin, d.HoraInicio, d.CodigoDePago,
+                        d.FechaInicio, d.FechaFin, d.HoraInicio, 
+                        cp.Codigo AS CodigoDePago,
                         d.AmountInHours, d.SymbolicSourceType, d.SymbolicAmountType,
                         d.UnavailableAmountHours, d.OverrideShift, d.CreateOpenShift,
-                        d.AutomaticApproval, s.IdSolicitud, d.CommentsNotes,s.Validada
+                        d.AutomaticApproval, s.IdSolicitud, d.CommentsNotes, s.Validada
                     FROM Solicitudes s
                     INNER JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
                     INNER JOIN Managers m ON s.ManagerID = m.ManagerID
-                    LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud ";
+                    LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud 
+                    LEFT JOIN CurrentRequestStatus cre ON s.IdCurrentRequestStatus = cre.IdCurrentRequestStatus
+                    LEFT JOIN CodigosDePago cp ON d.IdCodigoDePago = cp.IdCodigoDePago ";
         }
-        
+
         // Metodos para Exportar
-        
 
         // Exportación de Histórico (filtrado por ID)
         public async Task<MemoryStream> ExportarHistoricoExcelAsync(List<int> idsSolicitudes)
@@ -177,27 +184,22 @@ namespace ProyectoExcel.Services
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-
             // Exporta solo las validadas (Validada = 1)
             var sql = GetSqlBase() + " WHERE s.Validada = 1 ORDER BY s.IdSolicitud";
             using var cmd = new SqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
-
             using var workbook = new XLWorkbook();
             var worksheet = workbook.Worksheets.Add("Validadas");
 
-
             AñadirCabeceras(worksheet);
             await LlenarFilasAsync(worksheet, reader);
-
 
             var stream = new MemoryStream();
             workbook.SaveAs(stream);
             stream.Position = 0;
             return stream;
         }
-
 
         public async Task<MemoryStream> ExportarSolicitudesConErroresAsync()
         {

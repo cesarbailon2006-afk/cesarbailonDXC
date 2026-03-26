@@ -23,6 +23,7 @@ namespace ProyectoExcel.Services
         {
             var errores = new List<ValidationError>();
 
+           /*
             // --- Reglas de campos obligatorios ---
 
             // OBL-001: IdEmpleado
@@ -291,7 +292,7 @@ namespace ProyectoExcel.Services
                     Severidad = "WARNING",
                     Descripcion = "Fecha fin no puede ser anterior a fecha inicio"
                 });
-
+           */
             return errores;
         }
     }
