@@ -21,7 +21,7 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            var sql = "SELECT Nombre FROM dbo.EmpresasValidas";
+            var sql = "SELECT NombreEmpresa FROM dbo.EmpresasValidas";
             using var cmd = new SqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 

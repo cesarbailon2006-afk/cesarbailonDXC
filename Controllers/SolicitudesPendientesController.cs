@@ -43,7 +43,7 @@ namespace ProyectoExcel.Controllers
             var viewModel = new SolicitudesPendientesViewModel();
             foreach (var s in solicitudes)
             {
-                var errores = _validator.Validar(s);
+                var errores = await _validator.ValidarAsync(s);
                 var tieneErrores = errores.Any(e => e.Severidad == "ERROR");
 
 
@@ -92,6 +92,10 @@ namespace ProyectoExcel.Controllers
             var idCodigoActual = solicitud.detalles?.IdCodigoDePago;
             ViewBag.CodigosPago = new SelectList(codigosDesdeBD, "IdCodigoDePago", "Codigo", idCodigoActual);
 
+            // Ejecutar validación y pasar warnings/errores a la vista
+            var errores = await _validator.ValidarAsync(solicitud);
+            ViewBag.Warnings = errores.Where(e => e.Severidad == "WARNING").ToList();
+            ViewBag.Errores = errores.Where(e => e.Severidad == "ERROR").ToList();
 
             return View(solicitud);
         }

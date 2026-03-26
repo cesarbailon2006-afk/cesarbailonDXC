@@ -76,8 +76,8 @@ GO
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmpresasValidas')
 BEGIN
     CREATE TABLE EmpresasValidas (
-        Id      INT             IDENTITY(1,1) PRIMARY KEY,
-        Nombre  NVARCHAR(200)   NOT NULL
+        IdEmpresa       INT             IDENTITY(1,1) PRIMARY KEY,
+        NombreEmpresa   NVARCHAR(200)   NOT NULL
     );
 END
 GO
