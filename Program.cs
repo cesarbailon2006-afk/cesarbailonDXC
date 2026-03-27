@@ -33,6 +33,7 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.SolicitudDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.HistoricoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpresaValidaDAO>();
 
 
 var app = builder.Build();
