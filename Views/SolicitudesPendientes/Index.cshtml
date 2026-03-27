@@ -14,7 +14,7 @@
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
                             <th>Acción</th>
-                            <th>Id. de solicitud</th>
+                            
                             <th>Nombre empleado</th>
                             <th>Current Manager Name</th>
                             <th>Request Subtype</th>
@@ -117,7 +117,7 @@
                                             </div>
                                         }
                                     </td>
-                                    <td>@item.IdSolicitud</td>
+                                    
                                    
                                     <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
                                    
@@ -150,7 +150,7 @@
                         <tr>
                             <th>Errores / Warnings</th>
                             <th>Editar</th>
-                            <th>Id. de solicitud</th>
+                            
                             
                             <th>Nombre empleado</th>
                             
@@ -189,7 +189,7 @@
                                     <td>
                                         <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
                                     </td>
-                                    <td>@item.IdSolicitud</td>
+                                    
                                     <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
                                     
                                     <td>@(item.Manager?.ManagerName ?? "-")</td>

@@ -25,7 +25,7 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            // Consulta de SQL general
+            // Consulta de SQL general adaptada a la normalización
             var sql = @"
                 SELECT 
                     e.IdEmpleado,
@@ -39,73 +39,66 @@ namespace ProyectoExcel.Models.DAO
                     s.RequestSubtype,
                     s.DateCreated,
                     s.DateFirstSubmitted,
-                    s.CurrentRequestStatus,
+                    cre.Nombre AS CurrentRequestStatus, -- Traemos el texto real
                     s.CurrentRequestStatusDate,
                     s.Validada,
                     d.FechaInicio,
                     d.FechaFin,
-                    d.CodigoDePago,
+                    cp.Codigo AS CodigoDePago, -- Traemos el texto real
                     d.AmountInHours,
                     d.CommentsNotes
                 FROM Solicitudes s
                 INNER JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
                 INNER JOIN Managers m ON s.ManagerID = m.ManagerID
                 LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                LEFT JOIN CurrentRequestStatus cre ON s.IdCurrentRequestStatus = cre.IdCurrentRequestStatus
+                LEFT JOIN CodigosDePago cp ON d.IdCodigoDePago = cp.IdCodigoDePago
                 WHERE s.Validada = 1 ";
 
             using var cmd = new SqlCommand();
 
             // añadimos filtros
-            //fecha inicial
             if (!string.IsNullOrWhiteSpace(fecha_desde) && DateTime.TryParse(fecha_desde, out DateTime fDesde))
             {
                 sql += " AND d.FechaInicio >= @FechaDesde";
                 cmd.Parameters.AddWithValue("@FechaDesde", fDesde);
             }
-            //fecha final
             if (!string.IsNullOrWhiteSpace(fecha_hasta) && DateTime.TryParse(fecha_hasta, out DateTime fHasta))
             {
                 sql += " AND d.FechaInicio < @FechaHasta";
                 cmd.Parameters.AddWithValue("@FechaHasta", fHasta.AddDays(1));
             }
-            //trabajador
             if (!string.IsNullOrWhiteSpace(trabajador))
             {
                 sql += " AND e.NombreEmpleado LIKE @Trabajador";
                 cmd.Parameters.AddWithValue("@Trabajador", "%" + trabajador + "%");
             }
-            //empresa
             if (!string.IsNullOrWhiteSpace(empresa))
             {
                 sql += " AND e.CurrentEmployeePayrule LIKE @Empresa";
                 cmd.Parameters.AddWithValue("@Empresa", "%" + empresa + "%");
             }
-            //manager
             if (!string.IsNullOrWhiteSpace(manager))
             {
                 sql += " AND m.ManagerName LIKE @Manager";
                 cmd.Parameters.AddWithValue("@Manager", "%" + manager + "%");
             }
-            //tipo de trabajo
             if (!string.IsNullOrWhiteSpace(request_type))
             {
                 sql += " AND s.RequestSubtype = @RequestType";
                 cmd.Parameters.AddWithValue("@RequestType", request_type);
             }
-            //horas min
             if (!string.IsNullOrWhiteSpace(horas_minimas) && decimal.TryParse(horas_minimas, out decimal hMin))
             {
                 sql += " AND d.AmountInHours >= @HorasMinimas";
                 cmd.Parameters.AddWithValue("@HorasMinimas", hMin);
             }
-            //horas max
             if (!string.IsNullOrWhiteSpace(horas_maximas) && decimal.TryParse(horas_maximas, out decimal hMax))
             {
                 sql += " AND d.AmountInHours <= @HorasMaximas";
                 cmd.Parameters.AddWithValue("@HorasMaximas", hMax);
             }
 
-            // Mantenemos tu ordenación original
             sql += " ORDER BY s.DateFirstSubmitted DESC";
 
             cmd.CommandText = sql;
@@ -127,8 +120,10 @@ namespace ProyectoExcel.Models.DAO
                 var ordValidada = reader.GetOrdinal("Validada");
                 var ordDateCreated = reader.GetOrdinal("DateCreated");
                 var ordDateFirstSubmitted = reader.GetOrdinal("DateFirstSubmitted");
+
                 var ordCurrentRequestStatus = reader.GetOrdinal("CurrentRequestStatus");
                 var ordCurrentRequestStatusDate = reader.GetOrdinal("CurrentRequestStatusDate");
+
                 var ordFechaInicio = reader.GetOrdinal("FechaInicio");
                 var ordFechaFin = reader.GetOrdinal("FechaFin");
                 var ordCodigoDePago = reader.GetOrdinal("CodigoDePago");
@@ -149,11 +144,16 @@ namespace ProyectoExcel.Models.DAO
                     Validada = reader.GetBoolean(ordValidada),
                     DateCreated = reader.IsDBNull(ordDateCreated) ? null : reader.GetDateTime(ordDateCreated),
                     DateFirstSubmitted = reader.GetDateTime(ordDateFirstSubmitted),
+
+                    
                     CurrentRequestStatus = reader.IsDBNull(ordCurrentRequestStatus) ? "" : reader.GetString(ordCurrentRequestStatus),
                     CurrentRequestStatusDate = reader.GetDateTime(ordCurrentRequestStatusDate),
                     FechaInicio = reader.IsDBNull(ordFechaInicio) ? default : reader.GetDateTime(ordFechaInicio),
                     FechaFin = reader.IsDBNull(ordFechaFin) ? default : reader.GetDateTime(ordFechaFin),
+
+                    
                     CodigoDePago = reader.IsDBNull(ordCodigoDePago) ? "" : reader.GetString(ordCodigoDePago),
+
                     AmountInHours = reader.IsDBNull(ordAmountInHours) ? null : reader.GetDecimal(ordAmountInHours),
                     CommentsNotes = reader.IsDBNull(ordCommentsNotes) ? "" : reader.GetString(ordCommentsNotes)
                 });

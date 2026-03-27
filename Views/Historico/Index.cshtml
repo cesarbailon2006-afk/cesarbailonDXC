@@ -37,12 +37,6 @@
             <label class="form-label fw-bold">Trabajador</label>
             <input type="text" name="trabajador" class="form-control" placeholder="Nombre del empleado" value="@trabajador">
         </div>
-
-        <!-- Filtro: Empresa -->
-        <div class="col-md-6 col-lg-3">
-            <label class="form-label fw-bold">Empresa</label>
-            <input type="text" name="empresa" class="form-control" placeholder="Empresa" value="@empresa">
-        </div>
     </div>
 
     <div class="row g-3 mb-3">
@@ -58,7 +52,7 @@
             </select>
         </div>
 
-        <!-- Filtro: Request Type -->
+        <!-- Filtro: Request SubType -->
         <div class="col-md-6 col-lg-3">
             <label class="form-label fw-bold">Request Type</label>
             <select name="request_type" class="form-select">
@@ -70,17 +64,7 @@
             </select>
         </div>
 
-        <!-- Filtro: Horas mínimas -->
-        <div class="col-md-6 col-lg-3">
-            <label class="form-label fw-bold">Horas mínimas</label>
-            <input type="number" name="horas_minimas" class="form-control" placeholder="0" step="0.1" min="0" value="@horasMinimas">
-        </div>
-
-        <!-- Filtro: Horas máximas -->
-        <div class="col-md-6 col-lg-3">
-            <label class="form-label fw-bold">Horas máximas</label>
-            <input type="number" name="horas_maximas" class="form-control" placeholder="9999" step="0.1" min="0" value="@horasMaximas">
-        </div>
+       
     </div>
 
     <div class="row g-2">
@@ -127,23 +111,17 @@ else
             <thead class="table-dark">
                 <tr>
                     <th>Acciones</th>
-                    <th>Id Solicitud</th>
-                    <th>Id Empleado</th>
+                    
                     <th>Nombre Empleado</th>
-                    <th>Employee E-mail</th>
-                    <th>Current Employee Payrule</th>
-                    <th>Manager ID</th>
+                   
                     <th>Manager Name</th>
-                    <th>Manager E-mail</th>
+                    
                     <th>Request Subtype</th>
-                    <th>Date Created</th>
-                    <th>Date First Submitted</th>
-                    <th>Current Request Status</th>
-                    <th>Current Request Status Date</th>
+                   
+                   
                     <th>Fecha Inicio</th>
                     <th>Fecha Fin</th>
-                    <th>Código de Pago</th>
-                    <th>Amount In Hours</th>
+                    
                     <th>Comments / Notes</th>
                     
                 </tr>
@@ -158,30 +136,17 @@ else
                             </form>
                         
                         </td>
-                        <td>@item.IdSolicitud</td>
-                        <td>@item.IdEmpleado</td>
+                       
                         <td>@item.NombreEmpleado</td>
-                        <td>@item.EmployeeEmail</td>
-                        <td>@item.CurrentEmployeePayrule</td>
-                        <td>@item.ManagerID</td>
+                        
                         <td>@item.ManagerName</td>
-                        <td>@item.ManagerEmail</td>
+                        
                         <td>@item.RequestSubtype</td>
-                        <td>@(item.DateCreated?.ToString("dd/MM/yyyy") ?? "—")</td>
-                        <td>@item.DateFirstSubmitted.ToString("dd/MM/yyyy")</td>
-                        @{
-                            var histStatus = (item.CurrentRequestStatus ?? "").Trim();
-                            var histWarning = histStatus.Equals("SUBMITTED", StringComparison.OrdinalIgnoreCase)
-                                           || histStatus.Equals("RETRACT", StringComparison.OrdinalIgnoreCase);
-                        }
-                        <td class="@(histWarning ? "celda-warning" : "")">
-                            @item.CurrentRequestStatus
-                        </td>
-                        <td>@item.CurrentRequestStatusDate.ToString("dd/MM/yyyy")</td>
+                        
+                        
                         <td>@(item.FechaInicio == default ? "—" : item.FechaInicio.ToString("dd/MM/yyyy"))</td>
                         <td>@(item.FechaFin == default ? "—" : item.FechaFin.ToString("dd/MM/yyyy"))</td>
-                        <td>@item.CodigoDePago</td>
-                        <td>@(item.AmountInHours?.ToString("F2") ?? "—")</td>
+                      
                         <td>@item.CommentsNotes</td>
                         
                     </tr>
