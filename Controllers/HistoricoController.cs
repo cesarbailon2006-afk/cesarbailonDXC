@@ -86,5 +86,20 @@ namespace ProyectoExcel.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        
+
+        [HttpGet]
+        public async Task<IActionResult> Details(int id)
+        {
+            var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
+
+            if (solicitud == null)
+            {
+                return NotFound();
+            }
+
+            return View(solicitud);
+        }
+
     }
 }
