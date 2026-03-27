@@ -74,7 +74,7 @@ BEGIN
 END
 GO
 
--- 5. Tabla EmpresasValidas (lista maestra para validación CMT-003)
+-- 5. Tabla EmpresasValidas (lista para validación CMT-003)
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmpresasValidas')
 BEGIN
     CREATE TABLE EmpresasValidas (

@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using ProyectoExcel.Filters;
 using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services;
@@ -10,6 +11,7 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
 {
+    [Autenticado]
     public class SolicitudesPendientesController : Controller
     {
         private readonly SolicitudDAO _solicitudDAO;

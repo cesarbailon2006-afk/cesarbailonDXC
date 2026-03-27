@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using ProyectoExcel.Models.DAO;
+using ProyectoExcel.Filters;
 using ProyectoExcel.Services;
 using System;
 using System.IO;
@@ -8,6 +9,7 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
 {
+    [Autenticado]
     public class CargarExcelController : Controller
     {
         private readonly ExcelReaderService _excelReader;
