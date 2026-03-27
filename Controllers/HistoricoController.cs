@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using ProyectoExcel.Filters;
 using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services;
 using System;
@@ -7,6 +8,7 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
 {
+    [Autenticado]
     public class HistoricoController : Controller
     {
         private readonly HistoricoDAO _historicoDAO;
