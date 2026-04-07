@@ -9,7 +9,10 @@ namespace ProyectoExcel.Models
         public int ManagerID { get; set; }
 
         public string? RequestType { get; set; }
-        public string? RequestSubtype { get; set; }
+        
+        public int IdSubtipo { get; set; }
+        
+        
         public DateTime? DateCreated { get; set; }
         public DateTime? DateFirstSubmitted { get; set; }
         public int DaysSinceFirstSubmission { get; set; }
@@ -27,5 +30,6 @@ namespace ProyectoExcel.Models
         public Manager Manager { get; set; }
         public DetalleSolicitud detalles { get; set; }
         public CurrentRequestStatus CurrentRequestStatusObj { get; set; }
+        public SubtipoValido? SubtipoObj { get; set; }
     }
 }

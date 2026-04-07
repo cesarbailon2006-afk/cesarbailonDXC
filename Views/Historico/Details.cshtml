@@ -92,8 +92,10 @@
                             <h6 class="text-dark mb-1 border-bottom pb-1" style="font-size:0.85rem;">Datos de Estado y Fechas</h6>
 
                             <div class="row mb-1 align-items-center">
-                                <label asp-for="RequestSubtype" class="col-sm-5 col-form-label col-form-label-sm fw-bold text-dark">Subtipo Petición:</label>
-                                <div class="col-sm-7"><input asp-for="RequestSubtype" class="form-control-plaintext form-control-sm" readonly /></div>
+                                <label class="col-sm-5 col-form-label col-form-label-sm fw-bold text-dark">Subtipo Petición:</label>
+                                <div class="col-sm-7">
+                                    <input type="text" value="@(Model.SubtipoObj.Codigo)" class="form-control-plaintext form-control-sm" readonly />
+                                </div>
                             </div>
 
                             <div class="col-md-6 mb-3">

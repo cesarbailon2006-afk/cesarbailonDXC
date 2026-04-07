@@ -62,7 +62,10 @@ namespace ProyectoExcel.Services
                 worksheet.Cell(fila, 7).Value = reader.IsDBNull(6) ? "" : reader.GetString(6);
                 worksheet.Cell(fila, 8).Value = reader.IsDBNull(7) ? "" : reader.GetString(7);
                 worksheet.Cell(fila, 9).Value = reader.IsDBNull(8) ? "" : reader.GetString(8);
+
+                // Lee el texto del Subtipo desde la tabla SubtiposValidos
                 worksheet.Cell(fila, 10).Value = reader.IsDBNull(9) ? "" : reader.GetString(9);
+
                 worksheet.Cell(fila, 11).Value = reader.IsDBNull(10) ? "" : reader.GetDateTime(10);
                 worksheet.Cell(fila, 12).Value = reader.IsDBNull(11) ? "" : reader.GetDateTime(11);
                 worksheet.Cell(fila, 13).Value = reader.IsDBNull(12) ? 0 : reader.GetInt32(12);
@@ -96,12 +99,12 @@ namespace ProyectoExcel.Services
         //comun para todas las consultas de extraccion
         private string GetSqlBase()
         {
-            // ACTUALIZADO CON LEFT JOIN Y ALIAS
+            // ACTUALIZADO CON LEFT JOIN Y ALIAS PARA EL SUBTIPO
             return @"SELECT 
                         e.IdEmpleado, e.NombreEmpleado, e.EmployeeEmail, 
                         e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
                         m.ManagerID, m.ManagerName, m.ManagerEmail,
-                        s.RequestType, s.RequestSubtype, s.DateCreated, s.DateFirstSubmitted,
+                        s.RequestType, sv.Codigo AS RequestSubtype, s.DateCreated, s.DateFirstSubmitted,
                         s.DaysSinceFirstSubmission, 
                         cre.Nombre AS CurrentRequestStatus, s.CurrentRequestStatusDate,
                         s.CurrentRequestStatusDesc,
@@ -115,7 +118,8 @@ namespace ProyectoExcel.Services
                     INNER JOIN Managers m ON s.ManagerID = m.ManagerID
                     LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud 
                     LEFT JOIN CurrentRequestStatus cre ON s.IdCurrentRequestStatus = cre.IdCurrentRequestStatus
-                    LEFT JOIN CodigosDePago cp ON d.IdCodigoDePago = cp.IdCodigoDePago ";
+                    LEFT JOIN CodigosDePago cp ON d.IdCodigoDePago = cp.IdCodigoDePago 
+                    LEFT JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo ";
         }
 
         // Metodos para Exportar
