@@ -119,16 +119,16 @@ public class Validador_solicitud
         {
             return regla.TipoValidacion switch
             {
-                "OBLIGATORIO_ENTERO" => EvalObligatorioEntero(regla, s),
-                "OBLIGATORIO_TEXTO" => EvalObligatorioTexto(regla, s),
+                "OBLIGATORIO_ENTERO" => EvalObligatorioEntero(regla, s),//
+                "OBLIGATORIO_TEXTO" => EvalObligatorioTexto(regla, s),//
                 "OBLIGATORIO_FECHA" => EvalObligatorioFecha(regla, s),
-                "FORMATO_EMAIL" => EvalFormatoEmail(regla, s),
+                "FORMATO_EMAIL" => EvalFormatoEmail(regla, s),//
                 "FORMATO_ENTERO_POSITIVO" => EvalEnteroPositivo(regla, s),
                 "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
                 "FORMATO_DECIMAL_NEGATIVO" => EvalDecimalNegativo(regla, s),
                 "FORMATO_ESTADO_VALIDO" => EvalEstadoValido(regla, s),
-                "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
-                "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s),
+                "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),//
+                "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s), //
                 "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
                 "FORMATO_FECHA_FUTURA" => EvalFechaFutura(regla, s),
                 "FORMATO_FECHA_FUTURA_DIAS" => EvalFechaFuturaDias(regla, s),
