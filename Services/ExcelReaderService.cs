@@ -10,14 +10,15 @@ namespace ProyectoExcel.Services
 {
     public class ExcelReaderService
     {
-        public (List<Empleado>, List<Manager>, List<CurrentRequestStatus>, List<CodigoDePago>, List<Solicitud>) LeerArchivoExcelRelacional(string rutaArchivo)
+        
+        public (List<Empleado>, List<Manager>, List<CurrentRequestStatus>, List<CodigoDePago>, List<SubtipoValido>, List<Solicitud>) LeerArchivoExcelRelacional(string rutaArchivo)
         {
             var dicEmpleados = new Dictionary<int, Empleado>();
             var dicManagers = new Dictionary<int, Manager>();
 
-            // Diccionarios para las nuevas entidades
             var dicStatus = new Dictionary<string, CurrentRequestStatus>();
             var dicCodigosPago = new Dictionary<string, CodigoDePago>();
+            var dicSubtipos = new Dictionary<string, SubtipoValido>();
 
             var listaSolicitudes = new List<Solicitud>();
 
@@ -107,7 +108,19 @@ namespace ProyectoExcel.Services
                             }
                         }
 
-                        // 5. SOLICITUD 
+                        //5 SUBTIPO VALIDO 
+                        var subtipoStr = row[9]?.ToString();
+                        SubtipoValido subtipoObj = null;
+                        if (!string.IsNullOrWhiteSpace(subtipoStr))
+                        {
+                            if (!dicSubtipos.TryGetValue(subtipoStr, out subtipoObj))
+                            {
+                                subtipoObj = new SubtipoValido { Codigo = subtipoStr };
+                                dicSubtipos.Add(subtipoStr, subtipoObj);
+                            }
+                        }
+
+                        // 6 SOLICITUD 
                         var solicitud = new Solicitud
                         {
                             IdSolicitud = idSolicitud,
@@ -115,12 +128,15 @@ namespace ProyectoExcel.Services
                             ManagerID = idManager,
 
                             RequestType = row[8]?.ToString(),
-                            RequestSubtype = row[9]?.ToString(),
+
+                           
+                            SubtipoObj = subtipoObj,
+
                             DateCreated = ParseDate(row[10]),
                             DateFirstSubmitted = ParseDate(row[11]),
                             DaysSinceFirstSubmission = ParseInt(row[12]),
 
-                            CurrentRequestStatusObj = estatusObj, // Asignamos el objeto
+                            CurrentRequestStatusObj = estatusObj,
 
                             CurrentRequestStatusDate = ParseDate(row[14]),
                             CurrentRequestStatusDesc = row[15]?.ToString(),
@@ -130,7 +146,7 @@ namespace ProyectoExcel.Services
                             Manager = manager
                         };
 
-                        // 6. DETALLE DE SOLICITUD
+                        // 7. DETALLE DE SOLICITUD
                         solicitud.detalles = new DetalleSolicitud
                         {
                             IdSolicitud = idSolicitud,
@@ -138,7 +154,7 @@ namespace ProyectoExcel.Services
                             FechaFin = ParseDate(row[17]),
                             HoraInicio = ParseTime(row[18]),
 
-                            CodigoDePagoObj = codPagoObj, // Asignamos el objeto
+                            CodigoDePagoObj = codPagoObj,
 
                             AmountInHours = ParseDecimal(row[20]),
                             SymbolicSourceType = row[21]?.ToString(),
@@ -157,7 +173,7 @@ namespace ProyectoExcel.Services
                 }
             }
 
-            return (dicEmpleados.Values.ToList(), dicManagers.Values.ToList(), dicStatus.Values.ToList(), dicCodigosPago.Values.ToList(), listaSolicitudes);
+            return (dicEmpleados.Values.ToList(), dicManagers.Values.ToList(), dicStatus.Values.ToList(), dicCodigosPago.Values.ToList(), dicSubtipos.Values.ToList(), listaSolicitudes);
         }
 
         // --- MÉTODOS AUXILIARES ---
