@@ -43,28 +43,37 @@ namespace ProyectoExcel.Controllers
         {
             var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
             var viewModel = new SolicitudesPendientesViewModel();
-            foreach (var s in solicitudes)
+
+            // Crear una lista de tareas de validación que se ejecutarán concurrentemente
+            var validacionesTasks = solicitudes.Select(async s =>
             {
                 var errores = await _validator.ValidarAsync(s);
-                var tieneErrores = errores.Any(e => e.Severidad == "ERROR");
+                return new { Solicitud = s, Errores = errores };
+            });
 
+            // Esperar a que TODAS las validaciones terminen al mismo tiempo
+            var resultados = await Task.WhenAll(validacionesTasks);
+
+            // Procesar los resultados ya en memoria
+            foreach (var resultado in resultados)
+            {
+                var tieneErrores = resultado.Errores.Any(e => e.Severidad == "ERROR");
 
                 if (tieneErrores)
                 {
                     viewModel.SolicitudesConErrores.Add(new SolicitudConErrores
                     {
-                        Solicitud = s,
-                        Errores = errores
+                        Solicitud = resultado.Solicitud,
+                        Errores = resultado.Errores
                     });
                 }
                 else
                 {
-                    // Puede tener warnings pero no errores bloqueantes
-                    viewModel.SolicitudesValidas.Add(s);
+                    viewModel.SolicitudesValidas.Add(resultado.Solicitud);
                 }
             }
-            return View(viewModel);
 
+            return View(viewModel);
         }
 
         // GET: SolicitudesPendientes/Details/id
@@ -83,11 +92,11 @@ namespace ProyectoExcel.Controllers
             if (solicitud == null) return NotFound();
 
 
-            // 1. Obtener los datos reales desde la BD usando los nuevos DAOs
+            // Obtener los datos reales desde la BD usando los nuevos DAOs
             var estadosDesdeBD = await _estatusDAO.ObtenerTodosAsync();
             var codigosDesdeBD = await _codigoDePagoDAO.ObtenerTodosAsync();
 
-            // 2. Pasarlos a la vista indicando (Lista, Value, Text, ValorSeleccionado)
+            // Pasarlos a la vista indicando (Lista, Value, Text, ValorSeleccionado)
             ViewBag.Estados = new SelectList(estadosDesdeBD, "IdCurrentRequestStatus", "Nombre", solicitud.IdCurrentRequestStatus);
 
             // Verificamos si detalles es nulo antes de buscar su ID para evitar excepciones
@@ -118,7 +127,7 @@ namespace ProyectoExcel.Controllers
             {
                 ModelState.AddModelError("", "Error al guardar: " + ex.Message);
 
-                // ¡IMPORTANTE! Si hay error y recargamos la vista, debemos volver a cargar las listas de la BD
+                //  Si hay error y recargamos la vista, debemos volver a cargar las listas de la BD
                 var estadosDesdeBD = await _estatusDAO.ObtenerTodosAsync();
                 var codigosDesdeBD = await _codigoDePagoDAO.ObtenerTodosAsync();
 
