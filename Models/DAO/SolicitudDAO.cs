@@ -27,13 +27,10 @@ namespace ProyectoExcel.Models.DAO
             foreach (var s in solicitudes)
             {
                 var sql = @"IF NOT EXISTS (SELECT 1 FROM Solicitudes WHERE IdSolicitud = @id)
-                    INSERT INTO Solicitudes
-                    (IdSolicitud, IdEmpleado, ManagerID, RequestType, RequestSubtype, DateCreated,
-                     DateFirstSubmitted, DaysSinceFirstSubmission,
-                     IdCurrentRequestStatus, CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada)
-                    VALUES (@id, @idEmp, @idMan, @reqType, @reqSub, @dCre, @dSub, @days,
-                     (SELECT TOP 1 IdCurrentRequestStatus FROM CurrentRequestStatus WHERE Nombre = @status),
-                     @statusDate, @statusDesc, @validada)";
+            INSERT INTO Solicitudes 
+            (IdSolicitud, IdEmpleado, ManagerID, RequestType, RequestSubtype, DateCreated, 
+             DateFirstSubmitted, DaysSinceFirstSubmission, IdCurrentRequestStatus, CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada) 
+            VALUES (@id, @idEmp, @idMan, @reqType, @reqSub, @dCre, @dSub, @days, @idStatus, @statusDate, @statusDesc, @validada)";
 
                 using var cmd = new SqlCommand(sql, conexion);
                 cmd.Parameters.AddWithValue("@id", s.IdSolicitud);
@@ -70,7 +67,6 @@ namespace ProyectoExcel.Models.DAO
                 }
             }
         }
-
 
         public async Task<List<Solicitud>> ObtenerTodasAsync()
         {
@@ -199,7 +195,6 @@ namespace ProyectoExcel.Models.DAO
             return solicitudes;
         }
 
-
         // valida la solicitud 
         public async Task ValidarSolicitudAsync(int idSolicitud)
         {
@@ -230,21 +225,18 @@ namespace ProyectoExcel.Models.DAO
 
             // Añadidos los JOIN correspondientes
             var sql = @"
-SELECT
-    s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype,
-    s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission,
-    s.IdCurrentRequestStatus, crs.Nombre AS CurrentRequestStatus,
-    s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
+SELECT 
+    s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.RequestSubtype, 
+    s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
+    s.IdCurrentRequestStatus, cre.Nombre as CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
     e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
     m.ManagerName, m.ManagerEmail,
-    d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio,
-    d.IdCodigoDePago, cp.Codigo AS CodigoDePago,
-    d.AmountInHours, d.CommentsNotes
+    d.IdDetalle, d.FechaInicio, d.FechaFin, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
 FROM Solicitudes s
 LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
 LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
 LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
-LEFT JOIN CurrentRequestStatus crs ON s.IdCurrentRequestStatus = crs.IdCurrentRequestStatus
+LEFT JOIN CurrentRequestStatus cre ON s.IdCurrentRequestStatus = cre.IdCurrentRequestStatus
 LEFT JOIN CodigosDePago cp ON d.IdCodigoDePago = cp.IdCodigoDePago
 WHERE s.IdSolicitud = @id";
 
@@ -346,15 +338,14 @@ WHERE s.IdSolicitud = @id";
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            // SOLICITUDES
-            var sqlSol = @"UPDATE Solicitudes
-        SET
-            RequestSubtype = @reqSub,
-            DateCreated = @dCre,
-            DateFirstSubmitted = @dSub,
-            IdCurrentRequestStatus = @idStatus,
-            CurrentRequestStatusDate = @statusDate,
-            CurrentRequestStatusDesc = @statusDesc
+            // SOLICITUDES 
+            var sqlSol = @"UPDATE Solicitudes 
+        SET 
+            RequestSubtype = @reqSub, 
+            DateCreated = @dCre, 
+            DateFirstSubmitted = @dSub, 
+            IdCurrentRequestStatus = @idStatus, 
+            CurrentRequestStatusDate = @statusDate 
         WHERE IdSolicitud = @id";
 
             using var cmd1 = new SqlCommand(sqlSol, conexion);
@@ -363,6 +354,7 @@ WHERE s.IdSolicitud = @id";
             cmd1.Parameters.AddWithValue("@dCre", solicitud.DateCreated ?? (object)DBNull.Value);
             cmd1.Parameters.AddWithValue("@dSub", solicitud.DateFirstSubmitted ?? (object)DBNull.Value);
 
+            // Asignar el nuevo Id en lugar del antiguo string
             if (solicitud.IdCurrentRequestStatus.HasValue)
                 cmd1.Parameters.AddWithValue("@idStatus", solicitud.IdCurrentRequestStatus.Value);
             else if (solicitud.CurrentRequestStatusObj != null && solicitud.CurrentRequestStatusObj.IdCurrentRequestStatus > 0)
@@ -371,7 +363,6 @@ WHERE s.IdSolicitud = @id";
                 cmd1.Parameters.AddWithValue("@idStatus", DBNull.Value);
 
             cmd1.Parameters.AddWithValue("@statusDate", solicitud.CurrentRequestStatusDate ?? (object)DBNull.Value);
-            cmd1.Parameters.AddWithValue("@statusDesc", solicitud.CurrentRequestStatusDesc ?? (object)DBNull.Value);
             await cmd1.ExecuteNonQueryAsync();
 
             // EMPLEADOS 
@@ -419,7 +410,15 @@ WHERE s.IdSolicitud = @id";
                 cmd4.Parameters.AddWithValue("@idSol", solicitud.IdSolicitud);
                 cmd4.Parameters.AddWithValue("@fIni", solicitud.detalles.FechaInicio ?? (object)DBNull.Value);
                 cmd4.Parameters.AddWithValue("@fFin", solicitud.detalles.FechaFin ?? (object)DBNull.Value);
-                cmd4.Parameters.AddWithValue("@idCod", solicitud.detalles.IdCodigoDePago ?? (object)DBNull.Value);
+
+                // Asignar el nuevo Id en lugar del antiguo string
+                if (solicitud.detalles.IdCodigoDePago.HasValue)
+                    cmd4.Parameters.AddWithValue("@idCod", solicitud.detalles.IdCodigoDePago.Value);
+                else if (solicitud.detalles.CodigoDePagoObj != null && solicitud.detalles.CodigoDePagoObj.IdCodigoDePago > 0)
+                    cmd4.Parameters.AddWithValue("@idCod", solicitud.detalles.CodigoDePagoObj.IdCodigoDePago);
+                else
+                    cmd4.Parameters.AddWithValue("@idCod", DBNull.Value);
+
                 cmd4.Parameters.AddWithValue("@horas", solicitud.detalles.AmountInHours);
                 cmd4.Parameters.AddWithValue("@comentarios", solicitud.detalles.CommentsNotes ?? (object)DBNull.Value);
                 await cmd4.ExecuteNonQueryAsync();
