@@ -32,7 +32,7 @@ namespace ProyectoExcel.Models.DAO
                      DateFirstSubmitted, DaysSinceFirstSubmission,
                      IdCurrentRequestStatus, CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada)
                     VALUES (@id, @idEmp, @idMan, @reqType, @reqSub, @dCre, @dSub, @days,
-                     (SELECT TOP 1 IdCurrentRequestStatus FROM CurrentRequestStatus WHERE Nombre = @status),
+                     @idStatus,
                      @statusDate, @statusDesc, @validada)";
 
                 using var cmd = new SqlCommand(sql, conexion);
