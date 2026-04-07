@@ -25,7 +25,7 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            // Consulta de SQL general adaptada a la normalización
+            // Consulta de SQL general adaptada a la normalización (Añadido SubtiposValidos)
             var sql = @"
                 SELECT 
                     e.IdEmpleado,
@@ -36,7 +36,7 @@ namespace ProyectoExcel.Models.DAO
                     m.ManagerName,
                     m.ManagerEmail,
                     s.IdSolicitud,
-                    s.RequestSubtype,
+                    sv.Codigo AS RequestSubtype, -- Traemos el texto real del subtipo
                     s.DateCreated,
                     s.DateFirstSubmitted,
                     cre.Nombre AS CurrentRequestStatus, -- Traemos el texto real
@@ -53,6 +53,7 @@ namespace ProyectoExcel.Models.DAO
                 LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 LEFT JOIN CurrentRequestStatus cre ON s.IdCurrentRequestStatus = cre.IdCurrentRequestStatus
                 LEFT JOIN CodigosDePago cp ON d.IdCodigoDePago = cp.IdCodigoDePago
+                LEFT JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
                 WHERE s.Validada = 1 ";
 
             using var cmd = new SqlCommand();
@@ -85,7 +86,8 @@ namespace ProyectoExcel.Models.DAO
             }
             if (!string.IsNullOrWhiteSpace(request_type))
             {
-                sql += " AND s.RequestSubtype = @RequestType";
+                
+                sql += " AND sv.Codigo = @RequestType";
                 cmd.Parameters.AddWithValue("@RequestType", request_type);
             }
             if (!string.IsNullOrWhiteSpace(horas_minimas) && decimal.TryParse(horas_minimas, out decimal hMin))
@@ -140,18 +142,18 @@ namespace ProyectoExcel.Models.DAO
                     ManagerName = reader.IsDBNull(ordManagerName) ? "" : reader.GetString(ordManagerName),
                     ManagerEmail = reader.IsDBNull(ordManagerEmail) ? "" : reader.GetString(ordManagerEmail),
                     IdSolicitud = reader.GetInt32(ordIdSolicitud),
+
                     RequestSubtype = reader.IsDBNull(ordRequestSubtype) ? "" : reader.GetString(ordRequestSubtype),
+
                     Validada = reader.GetBoolean(ordValidada),
                     DateCreated = reader.IsDBNull(ordDateCreated) ? null : reader.GetDateTime(ordDateCreated),
                     DateFirstSubmitted = reader.GetDateTime(ordDateFirstSubmitted),
 
-                    
                     CurrentRequestStatus = reader.IsDBNull(ordCurrentRequestStatus) ? "" : reader.GetString(ordCurrentRequestStatus),
                     CurrentRequestStatusDate = reader.GetDateTime(ordCurrentRequestStatusDate),
                     FechaInicio = reader.IsDBNull(ordFechaInicio) ? default : reader.GetDateTime(ordFechaInicio),
                     FechaFin = reader.IsDBNull(ordFechaFin) ? default : reader.GetDateTime(ordFechaFin),
 
-                    
                     CodigoDePago = reader.IsDBNull(ordCodigoDePago) ? "" : reader.GetString(ordCodigoDePago),
 
                     AmountInHours = reader.IsDBNull(ordAmountInHours) ? null : reader.GetDecimal(ordAmountInHours),

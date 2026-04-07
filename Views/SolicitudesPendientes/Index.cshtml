@@ -14,11 +14,9 @@
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
                             <th>Acción</th>
-                            
                             <th>Nombre empleado</th>
                             <th>Current Manager Name</th>
                             <th>Request Subtype</th>
-
                         </tr>
                     </thead>
                     <tbody>
@@ -26,16 +24,13 @@
                         {
                             foreach (var item in Model.SolicitudesValidas)
                             {
-     
                                 <tr>
                                     <td>
                                         <div class="d-flex gap-1">
                                             <button type="button" class="btn btn-outline-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
                                                 Validar
                                             </button>
-        
                                             <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
-                                            
                                         </div>
 
                                         @if (!item.Validada)
@@ -47,7 +42,6 @@
                                                             <h5 class="modal-title" id="modalValidarLabel-@item.IdSolicitud">Confirmar Validación de Solicitud #@item.IdSolicitud</h5>
                                                             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                                                         </div>
-                
                                                         <div class="modal-body text-start">
                                                             <div class="row g-4">
                                                                 <div class="col-md-4">
@@ -57,31 +51,25 @@
                                                                     <p class="mb-1"><strong>Email:</strong> @(item.Empleado?.EmployeeEmail ?? "-")</p>
                                                                     <p class="mb-1"><strong>Payrule:</strong> @(item.Empleado?.CurrentEmployeePayrule ?? "-")</p>
                                                                 </div>
-                        
                                                                 <div class="col-md-4 border-start">
                                                                     <h6 class="text-dark border-bottom pb-2 fw-bold">2. Datos del Manager</h6>
                                                                     <p class="mb-1"><strong>Manager ID:</strong> @item.ManagerID</p>
                                                                     <p class="mb-1"><strong>Nombre:</strong> @(item.Manager?.ManagerName ?? "-")</p>
                                                                     <p class="mb-1"><strong>Email:</strong> @(item.Manager?.ManagerEmail ?? "-")</p>
                                                                 </div>
-                        
                                                                 <div class="col-md-4 border-start">
                                                                     <h6 class="text-dark border-bottom pb-2 fw-bold">3. Detalles de Pago</h6>
                                                                     <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
                                                                     <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
-                                                                    
                                                                     <p class="mb-1"><strong>Código de Pago:</strong> @(item.detalles?.CodigoDePagoObj?.Codigo ?? "-")</p>
-                                                                    
                                                                     <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</p>
                                                                 </div>
-                        
                                                                 <div class="col-12 mt-4 bg-light p-3 rounded border">
                                                                     <h6 class="text-dark border-bottom pb-2 fw-bold">4. Información de la Solicitud</h6>
                                                                     <div class="row">
                                                                         <div class="col-md-4">
                                                                             <p class="mb-1"><strong>Id Solicitud:</strong> @item.IdSolicitud</p>
-                                                                            
-                                                                            <p class="mb-1"><strong>Subtipo:</strong> @item.RequestSubtype</p>
+                                                                            <p class="mb-1"><strong>Subtipo:</strong> @(item.SubtipoObj?.Codigo ?? "-")</p>
                                                                         </div>
                                                                         <div class="col-md-4">
                                                                             <p class="mb-1"><strong>Fecha Creación:</strong> @(item.DateCreated?.ToShortDateString() ?? "-")</p>
@@ -93,7 +81,6 @@
                                                                         </div>
                                                                     </div>
                                                                 </div>
-
                                                                 <div class="col-12 mt-3">
                                                                     <h6 class="text-dark fw-bold">5. Comentarios / Notas</h6>
                                                                     <div class="p-2 bg-white border rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">
@@ -101,10 +88,7 @@
                                                                     </div>
                                                                 </div>
                                                             </div>
-
-                                                            
                                                         </div>
-                
                                                         <div class="modal-footer bg-light">
                                                             <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Cancelar</button>
                                                             <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post">
@@ -117,14 +101,9 @@
                                             </div>
                                         }
                                     </td>
-                                    
-                                   
                                     <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
-                                   
                                     <td>@(item.Manager?.ManagerName ?? "-")</td>
-                                   
-                                    <td>@item.RequestSubtype</td>
-
+                                    <td>@(item.SubtipoObj?.Codigo ?? "-")</td>
                                 </tr>
                             }
                         }
@@ -150,16 +129,9 @@
                         <tr>
                             <th>Errores / Warnings</th>
                             <th>Editar</th>
-                            
-                            
                             <th>Nombre empleado</th>
-                            
                             <th>Current Manager Name</th>
-                            
                             <th>Request Subtype</th>
-                            
-                            
-                            
                         </tr>
                     </thead>
                     <tbody>
@@ -189,13 +161,9 @@
                                     <td>
                                         <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
                                     </td>
-                                    
                                     <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
-                                    
                                     <td>@(item.Manager?.ManagerName ?? "-")</td>
-                                    
-                                    <td>@item.RequestSubtype</td>
-
+                                    <td>@(item.SubtipoObj?.Codigo ?? "-")</td>
                                 </tr>
                             }
                         }
@@ -212,6 +180,5 @@
                 <i class="bi bi-file-earmark-excel"></i> Exportar Erroneas
             </a>
         </div>
-        
     </div>
 </div>

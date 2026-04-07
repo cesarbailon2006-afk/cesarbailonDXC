@@ -17,26 +17,25 @@ namespace ProyectoExcel.Controllers
         private readonly SolicitudDAO _solicitudDAO;
         private readonly Validador_solicitud _validator;
         private readonly ExportarExcelService _excelService;
-        
 
-        // NUEVOS DAOS inyectados
         private readonly CurrentRequestStatusDAO _estatusDAO;
         private readonly CodigoDePagoDAO _codigoDePagoDAO;
+        private readonly SubtipoValidoDAO _subtipoDAO;
 
         public SolicitudesPendientesController(
             SolicitudDAO solicitudDAO,
             Validador_solicitud validator,
             ExportarExcelService excelService,
-            
             CurrentRequestStatusDAO estatusDAO,
-            CodigoDePagoDAO codigoDePagoDAO)
+            CodigoDePagoDAO codigoDePagoDAO,
+            SubtipoValidoDAO subtipoDAO) 
         {
             _solicitudDAO = solicitudDAO;
             _validator = validator;
             _excelService = excelService;
-            
             _estatusDAO = estatusDAO;
             _codigoDePagoDAO = codigoDePagoDAO;
+            _subtipoDAO = subtipoDAO;
         }
 
         public async Task<IActionResult> Index()
@@ -44,17 +43,14 @@ namespace ProyectoExcel.Controllers
             var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
             var viewModel = new SolicitudesPendientesViewModel();
 
-            // Crear una lista de tareas de validación que se ejecutarán concurrentemente
             var validacionesTasks = solicitudes.Select(async s =>
             {
                 var errores = await _validator.ValidarAsync(s);
                 return new { Solicitud = s, Errores = errores };
             });
 
-            // Esperar a que TODAS las validaciones terminen al mismo tiempo
             var resultados = await Task.WhenAll(validacionesTasks);
 
-            // Procesar los resultados ya en memoria
             foreach (var resultado in resultados)
             {
                 var tieneErrores = resultado.Errores.Any(e => e.Severidad == "ERROR");
@@ -76,7 +72,6 @@ namespace ProyectoExcel.Controllers
             return View(viewModel);
         }
 
-        // GET: SolicitudesPendientes/Details/id
         public async Task<IActionResult> Details(int id)
         {
             var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
@@ -85,25 +80,21 @@ namespace ProyectoExcel.Controllers
             return View(solicitud);
         }
 
-        // GET: SolicitudesPendientes/Edit/id
         public async Task<IActionResult> Edit(int id)
         {
             var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
             if (solicitud == null) return NotFound();
 
-
-            // Obtener los datos reales desde la BD usando los nuevos DAOs
             var estadosDesdeBD = await _estatusDAO.ObtenerTodosAsync();
             var codigosDesdeBD = await _codigoDePagoDAO.ObtenerTodosAsync();
+            var subtiposDesdeBD = await _subtipoDAO.ObtenerTodosAsync();
 
-            // Pasarlos a la vista indicando (Lista, Value, Text, ValorSeleccionado)
             ViewBag.Estados = new SelectList(estadosDesdeBD, "IdCurrentRequestStatus", "Nombre", solicitud.IdCurrentRequestStatus);
+            ViewBag.Subtipos = new SelectList(subtiposDesdeBD, "IdSubtipo", "Codigo", solicitud.IdSubtipo); // NUEVO
 
-            // Verificamos si detalles es nulo antes de buscar su ID para evitar excepciones
             var idCodigoActual = solicitud.detalles?.IdCodigoDePago;
             ViewBag.CodigosPago = new SelectList(codigosDesdeBD, "IdCodigoDePago", "Codigo", idCodigoActual);
 
-            // Ejecutar validación y pasar warnings/errores a la vista
             var errores = await _validator.ValidarAsync(solicitud);
             ViewBag.Warnings = errores.Where(e => e.Severidad == "WARNING").ToList();
             ViewBag.Errores = errores.Where(e => e.Severidad == "ERROR").ToList();
@@ -111,7 +102,6 @@ namespace ProyectoExcel.Controllers
             return View(solicitud);
         }
 
-        // POST: SolicitudesPendientes/Edit/id
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, Solicitud solicitud)
@@ -127,11 +117,12 @@ namespace ProyectoExcel.Controllers
             {
                 ModelState.AddModelError("", "Error al guardar: " + ex.Message);
 
-                //  Si hay error y recargamos la vista, debemos volver a cargar las listas de la BD
                 var estadosDesdeBD = await _estatusDAO.ObtenerTodosAsync();
                 var codigosDesdeBD = await _codigoDePagoDAO.ObtenerTodosAsync();
+                var subtiposDesdeBD = await _subtipoDAO.ObtenerTodosAsync();
 
                 ViewBag.Estados = new SelectList(estadosDesdeBD, "IdCurrentRequestStatus", "Nombre", solicitud.IdCurrentRequestStatus);
+                ViewBag.Subtipos = new SelectList(subtiposDesdeBD, "IdSubtipo", "Codigo", solicitud.IdSubtipo);
 
                 var idCodigoActual = solicitud.detalles?.IdCodigoDePago;
                 ViewBag.CodigosPago = new SelectList(codigosDesdeBD, "IdCodigoDePago", "Codigo", idCodigoActual);
@@ -140,25 +131,17 @@ namespace ProyectoExcel.Controllers
             }
         }
 
-        //boton validar
         [HttpPost]
         public async Task<IActionResult> Validar(int id)
         {
-            // Llamamos al DAO para actualizar la base de datos
             await _solicitudDAO.ValidarSolicitudAsync(id);
-
-            // Recargamos la página 
             return RedirectToAction(nameof(Index));
         }
 
-        //boton desvalidar
         [HttpPost]
         public async Task<IActionResult> Desvalidar(int id)
         {
-            // Llamamos al DAO para actualizar la base de datos
             await _solicitudDAO.DesvalidarSolicitudAsync(id);
-
-            // Recargamos la página 
             return RedirectToAction(nameof(Index));
         }
 
@@ -167,7 +150,6 @@ namespace ProyectoExcel.Controllers
         {
             try
             {
-                //obtenemos todas y vemos cuáles son válidas para sacar sus IDs
                 var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
                 var idsValidas = new List<int>();
                 foreach (var s in solicitudes)
@@ -179,17 +161,14 @@ namespace ProyectoExcel.Controllers
                     }
                 }
 
-                // Generamos el Excel en memoria
                 var stream = await _excelService.ExportarSolicitudesValidadasAsync();
                 var fileName = $"Solicitudes_Validas_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
 
-                // eliminamos  las solicitudes que acabamos de exportar
                 foreach (var id in idsValidas)
                 {
                     await _solicitudDAO.EliminarSolicitudAsync(id);
                 }
 
-                // devolvemos el Excel
                 return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
             }
             catch (Exception ex)
@@ -204,7 +183,6 @@ namespace ProyectoExcel.Controllers
         {
             try
             {
-                // obtenemos todas y vemos cuáles tienen errores para sacar sus IDs
                 var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
                 var idsConErrores = new List<int>();
                 foreach (var s in solicitudes)
@@ -216,17 +194,14 @@ namespace ProyectoExcel.Controllers
                     }
                 }
 
-                // generamos el Excel en memoria
                 var stream = await _excelService.ExportarSolicitudesConErroresAsync();
                 var fileName = $"Solicitudes_ConErrores_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
 
-                // eliminamos de la base de datos las solicitudes que acabamos de exportar
                 foreach (var id in idsConErrores)
                 {
                     await _solicitudDAO.EliminarSolicitudAsync(id);
                 }
 
-                // devolvemos el Excel
                 return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
             }
             catch (Exception ex)

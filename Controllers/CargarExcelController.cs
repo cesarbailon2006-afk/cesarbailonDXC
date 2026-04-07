@@ -17,9 +17,9 @@ namespace ProyectoExcel.Controllers
         private readonly ManagerDAO _managerDAO;
         private readonly SolicitudDAO _solicitudDAO;
 
-        // Añadimos los nuevos DAOs
         private readonly CurrentRequestStatusDAO _statusDAO;
         private readonly CodigoDePagoDAO _codigoDePagoDAO;
+        private readonly SubtipoValidoDAO _subtipoDAO;
 
         public CargarExcelController(
             ExcelReaderService excelReader,
@@ -27,7 +27,8 @@ namespace ProyectoExcel.Controllers
             ManagerDAO managerDAO,
             SolicitudDAO solicitudDAO,
             CurrentRequestStatusDAO statusDAO,
-            CodigoDePagoDAO codigoDePagoDAO)
+            CodigoDePagoDAO codigoDePagoDAO,
+            SubtipoValidoDAO subtipoDAO) 
         {
             _excelReader = excelReader;
             _empleadoDAO = empleadoDAO;
@@ -35,6 +36,7 @@ namespace ProyectoExcel.Controllers
             _solicitudDAO = solicitudDAO;
             _statusDAO = statusDAO;
             _codigoDePagoDAO = codigoDePagoDAO;
+            _subtipoDAO = subtipoDAO;
         }
 
         public IActionResult Index()
@@ -53,7 +55,6 @@ namespace ProyectoExcel.Controllers
 
             try
             {
-                // 1. Guardar el archivo temporalmente en el servidor
                 var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads");
                 if (!Directory.Exists(uploadsFolder))
                 {
@@ -67,22 +68,20 @@ namespace ProyectoExcel.Controllers
                     await archivoExcel.CopyToAsync(stream);
                 }
 
-                // 2. Leer el Excel usando el servicio (ahora devuelve 5 listas)
-                var (empleados, managers, status, codigos, solicitudes) = _excelReader.LeerArchivoExcelRelacional(filePath);
+                var (empleados, managers, status, codigos, subtipos, solicitudes) = _excelReader.LeerArchivoExcelRelacional(filePath);
 
-                // 3. Guardar en la Base de Datos en el orden correcto
-                // Primero las tablas maestras (sin dependencias)
+                // Guardar en la Base de Datos en el orden correcto
                 await _empleadoDAO.InsertarListaAsync(empleados);
                 await _managerDAO.InsertarListaAsync(managers);
 
-                // NUEVO: Insertar los estados y códigos para que generen sus IDs
                 await _statusDAO.InsertarListaAsync(status);
                 await _codigoDePagoDAO.InsertarListaAsync(codigos);
 
-                // Por último, las solicitudes (que dependen de todo lo anterior)
+               
+                await _subtipoDAO.InsertarListaAsync(subtipos);
+
                 await _solicitudDAO.InsertarListaAsync(solicitudes);
 
-                // 4. Borrar el archivo temporal
                 if (System.IO.File.Exists(filePath))
                 {
                     System.IO.File.Delete(filePath);

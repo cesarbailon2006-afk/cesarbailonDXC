@@ -64,11 +64,13 @@ public class Validador_solicitud
         }
 
         // 2. Reglas contextuales por categoria del subtipo
-        if (!string.IsNullOrWhiteSpace(s.RequestSubtype))
+        var codigoSubtipo = s.SubtipoObj.Codigo ;
+
+        if (!string.IsNullOrWhiteSpace(codigoSubtipo))
         {
-            var subtipo = await _subtipoDAO.ObtenerSubtipoAsync(s.RequestSubtype);
-            var categoria = subtipo?.Categoria ?? ParsearCategoriaFallback(s.RequestSubtype);
-            var turno = subtipo?.Turno ?? ParsearTurnoFallback(s.RequestSubtype);
+            var subtipo = await _subtipoDAO.ObtenerSubtipoAsync(codigoSubtipo);
+            var categoria = subtipo?.Categoria ?? ParsearCategoriaFallback(codigoSubtipo);
+            var turno = subtipo?.Turno ?? ParsearTurnoFallback(codigoSubtipo);
 
             if (!string.IsNullOrEmpty(categoria))
             {
@@ -354,7 +356,7 @@ public class Validador_solicitud
             "IdEmpleado" => s.IdEmpleado,
             "ManagerID" => s.ManagerID,
             "RequestType" => s.RequestType,
-            "RequestSubtype" => s.RequestSubtype,
+            "RequestSubtype" => s.SubtipoObj.Codigo ,
             "DateCreated" => s.DateCreated,
             "DateFirstSubmitted" => s.DateFirstSubmitted,
             "DaysSinceFirstSubmission" => s.DaysSinceFirstSubmission,
@@ -556,12 +558,11 @@ public class Validador_solicitud
         if (!esFinDeSemana)
             return false;
 
-        // Si es fin de semana, el subtipo deberia incluir referencia a festivo/fin de semana
-        // Esta validacion advierte que las intervenciones en fin de semana necesitan subtipo especifico
-        var subtipo = s.RequestSubtype?.ToUpperInvariant() ?? "";
+        
+        var codigoSubtipo = s.SubtipoObj.Codigo ;
+        var subtipo = codigoSubtipo.ToUpperInvariant();
         return !subtipo.Contains("WEEKEND") && !subtipo.Contains("FESTIVO") && !subtipo.Contains("HOLIDAY");
     }
-
     /// <summary>
     /// SERV_TIME: Si el subtipo indica festivo, la fecha no deberia caer en dia laboral.
     /// </summary>
@@ -570,16 +571,18 @@ public class Validador_solicitud
         if (s.detalles?.FechaInicio == null)
             return false;
 
-        var subtipo = s.RequestSubtype?.ToUpperInvariant() ?? "";
+        
+        var codigoSubtipo = s.SubtipoObj.Codigo ;
+        var subtipo = codigoSubtipo.ToUpperInvariant();
         bool subtipoEsFestivo = subtipo.Contains("FESTIVO") || subtipo.Contains("HOLIDAY");
 
         if (!subtipoEsFestivo)
             return false;
 
-        // Si el subtipo dice festivo pero es dia laboral (lunes a viernes), advertir
         var dia = s.detalles.FechaInicio.Value.DayOfWeek;
         return dia >= DayOfWeek.Monday && dia <= DayOfWeek.Friday;
     }
+    
 
     // =========================================================================
     // FALLBACK PARSERS: Extraen categoria y turno del nombre del subtipo
