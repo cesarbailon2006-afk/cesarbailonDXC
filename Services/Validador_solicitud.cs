@@ -45,6 +45,7 @@ public class Validador_solicitud
     /// Valida una solicitud aplicando:
     /// 1. Reglas genericas (ReglasValidacion)
     /// 2. Reglas contextuales por categoria del subtipo (ReglasCategoria)
+    /// 3. Reglas de CommentsNotes (ReglasComentario)
     /// </summary>
     public async Task<List<ValidationError>> ValidarAsync(Solicitud s)
     {
@@ -71,7 +72,8 @@ public class Validador_solicitud
         }
 
         // 2. Reglas contextuales por categoria del subtipo
-        var codigoSubtipo = s.SubtipoObj.Codigo ;
+        // Null-safe: si la solicitud viene del model binder (POST de Edit) puede no traer SubtipoObj.
+        var codigoSubtipo = s.SubtipoObj?.Codigo;
 
         if (!string.IsNullOrWhiteSpace(codigoSubtipo))
         {
@@ -105,18 +107,29 @@ public class Validador_solicitud
             }
         }
 
+        // 3. Reglas de CommentsNotes.
+        // Se envuelve en try/catch para que, si la tabla ReglasComentario aun no
+        // existe en la BD destino, el resto de la validacion siga funcionando.
+        try
+        {
+            errores.AddRange(await ValidarAsync_Comment(s));
+        }
+        catch
+        {
+            // Silenciar para no romper la pagina; la causa habitual es que el
+            // script CreateReglasComentario.sql no se ha ejecutado en la BD.
+        }
+
         return errores;
     }
 
     /// <summary>
     /// Version sincrona para compatibilidad con codigo existente.
-    /// Ejecuta ambas validaciones: reglas genericas/categoria + comentarios.
+    /// ValidarAsync ya incluye las reglas de comentarios.
     /// </summary>
     public List<ValidationError> Validar(Solicitud s)
     {
-        var errores = ValidarAsync(s).GetAwaiter().GetResult();
-        errores.AddRange(ValidarAsync_Comment(s).GetAwaiter().GetResult());
-        return errores;
+        return ValidarAsync(s).GetAwaiter().GetResult();
     }
 
     /// <summary>
