@@ -23,7 +23,7 @@ public class ReglaCategoriaDAO
         var reglas = new List<ReglaCategoria>();
 
         const string query = @"
-            SELECT IdReglaCategoria, Categoria, TipoValidacion, Severidad, Descripcion,
+            SELECT IdReglaCategoria, Codigo, Categoria, TipoValidacion, Severidad, Descripcion,
                    Parametro1, Parametro2, AplicaATurno, Activa, Orden
             FROM ReglasCategoria
             WHERE Activa = 1 AND Categoria = @Categoria
@@ -41,15 +41,16 @@ public class ReglaCategoriaDAO
             reglas.Add(new ReglaCategoria
             {
                 IdReglaCategoria = reader.GetInt32(0),
-                Categoria = reader.GetString(1),
-                TipoValidacion = reader.GetString(2),
-                Severidad = reader.GetString(3),
-                Descripcion = reader.GetString(4),
-                Parametro1 = reader.IsDBNull(5) ? null : reader.GetString(5),
-                Parametro2 = reader.IsDBNull(6) ? null : reader.GetString(6),
-                AplicaATurno = reader.IsDBNull(7) ? null : reader.GetString(7),
-                Activa = reader.GetBoolean(8),
-                Orden = reader.GetInt32(9)
+                Codigo = reader.GetString(1),
+                Categoria = reader.GetString(2),
+                TipoValidacion = reader.GetString(3),
+                Severidad = reader.GetString(4),
+                Descripcion = reader.GetString(5),
+                Parametro1 = reader.IsDBNull(6) ? null : reader.GetString(6),
+                Parametro2 = reader.IsDBNull(7) ? null : reader.GetString(7),
+                AplicaATurno = reader.IsDBNull(8) ? null : reader.GetString(8),
+                Activa = reader.GetBoolean(9),
+                Orden = reader.GetInt32(10)
             });
         }
 

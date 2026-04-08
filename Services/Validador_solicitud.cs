@@ -96,7 +96,7 @@ public class Validador_solicitud
                     {
                         errores.Add(new ValidationError
                         {
-                            Codigo = $"CAT-{regla.IdReglaCategoria:D3}",
+                            Codigo = regla.Codigo,
                             Campo = regla.TipoValidacion,
                             Tabla = "Categoria",
                             Severidad = regla.Severidad,

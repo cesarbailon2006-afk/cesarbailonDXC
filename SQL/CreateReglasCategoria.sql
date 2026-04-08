@@ -841,6 +841,7 @@ IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'ReglasCategoria')
 BEGIN
     CREATE TABLE ReglasCategoria (
         IdReglaCategoria    INT             IDENTITY(1,1) PRIMARY KEY,
+        Codigo              NVARCHAR(20)    NOT NULL,       -- Ej: "CAT-001", estable e independiente del Id
         Categoria           NVARCHAR(30)    NOT NULL,       -- ON_CALL, INTERVENCION, SERV_TIME, etc.
         TipoValidacion      NVARCHAR(50)    NOT NULL,       -- Tipo de evaluacion (ver catalogo)
         Severidad           NVARCHAR(10)    NOT NULL,       -- ERROR o WARNING
@@ -854,112 +855,135 @@ BEGIN
 END
 GO
 
+-- Migracion idempotente: si la tabla ya existia sin Codigo, lo agregamos.
+-- Se crea primero como NULL, se limpia en el DELETE siguiente y se repuebla
+-- con los INSERTs mas abajo (que ya incluyen Codigo).
+IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('ReglasCategoria') AND name = 'Codigo')
+BEGIN
+    ALTER TABLE ReglasCategoria ADD Codigo NVARCHAR(20) NULL;
+END
+GO
+
 -- ============================================================================
 -- PASO 4: Insertar reglas de negocio por categoria
 -- ============================================================================
 
+-- Numeracion por bloques para dejar huecos libres al agregar reglas nuevas:
+--   ON_CALL            -> CAT-001..CAT-009
+--   INTERVENCION       -> CAT-010..CAT-019
+--   SERV_TIME          -> CAT-020..CAT-029
+--   HORAS_EXTRA        -> CAT-030..CAT-039
+--   EXTENSION_SERVICIO -> CAT-040..CAT-049
+
 DELETE FROM ReglasCategoria;
 GO
 
-INSERT INTO ReglasCategoria (Categoria, TipoValidacion, Severidad, Descripcion, Parametro1, Parametro2, AplicaATurno, Activa, Orden)
+-- Tras el DELETE, Codigo vuelve a ser obligatorio
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('ReglasCategoria') AND name = 'Codigo' AND is_nullable = 1)
+BEGIN
+    ALTER TABLE ReglasCategoria ALTER COLUMN Codigo NVARCHAR(20) NOT NULL;
+END
+GO
+
+INSERT INTO ReglasCategoria (Codigo, Categoria, TipoValidacion, Severidad, Descripcion, Parametro1, Parametro2, AplicaATurno, Activa, Orden)
 VALUES
 -- =========================================
--- ON_CALL (Guardias)
+-- ON_CALL (Guardias)  -> CAT-001..CAT-009
 -- =========================================
 -- Fecha inicio debe ser igual a fecha fin
-('ON_CALL', 'FECHA_INICIO_IGUAL_FIN', 'ERROR',
+('CAT-001', 'ON_CALL', 'FECHA_INICIO_IGUAL_FIN', 'ERROR',
  'En guardias, la fecha de inicio y fin deben ser la misma.',
  NULL, NULL, NULL, 1, 1),
 
 -- Guardias semanales deben empezar en lunes
-('ON_CALL', 'FECHA_DIA_SEMANA', 'WARNING',
+('CAT-002', 'ON_CALL', 'FECHA_DIA_SEMANA', 'WARNING',
  'Las guardias semanales normalmente empiezan en lunes.',
  '1', NULL, NULL, 1, 2),   -- 1 = Monday (DayOfWeek)
 
 -- AmountInHours debe ser 0 en guardias (es disponibilidad)
-('ON_CALL', 'AMOUNT_DEBE_SER_CERO', 'WARNING',
+('CAT-003', 'ON_CALL', 'AMOUNT_DEBE_SER_CERO', 'WARNING',
  'Las guardias representan disponibilidad, Amount In Hours deberia ser 0.',
  NULL, NULL, NULL, 1, 3),
 
 -- No requiere HoraInicio
-('ON_CALL', 'HORA_INICIO_NO_REQUERIDA', 'WARNING',
+('CAT-004', 'ON_CALL', 'HORA_INICIO_NO_REQUERIDA', 'WARNING',
  'Las guardias no requieren hora de inicio.',
  NULL, NULL, NULL, 1, 4),
 
 -- =========================================
--- INTERVENCION
+-- INTERVENCION  -> CAT-010..CAT-019
 -- =========================================
 -- Maximo 24 horas
-('INTERVENCION', 'AMOUNT_MAX_HORAS', 'ERROR',
+('CAT-010', 'INTERVENCION', 'AMOUNT_MAX_HORAS', 'ERROR',
  'Una intervencion no puede superar las 24 horas.',
  '24', NULL, NULL, 1, 10),
 
 -- HoraInicio obligatoria
-('INTERVENCION', 'HORA_INICIO_OBLIGATORIA', 'ERROR',
+('CAT-011', 'INTERVENCION', 'HORA_INICIO_OBLIGATORIA', 'ERROR',
  'Las intervenciones requieren hora de inicio.',
  NULL, NULL, NULL, 1, 11),
 
 -- Intervencion DIA: HoraInicio entre 6:00 y 22:00
-('INTERVENCION', 'HORA_EN_RANGO', 'ERROR',
+('CAT-012', 'INTERVENCION', 'HORA_EN_RANGO', 'ERROR',
  'Intervencion de dia: la hora de inicio debe estar entre 6:00 AM y 10:00 PM.',
  '06:00', '22:00', 'DIA', 1, 12),
 
 -- Intervencion NOCHE: HoraInicio entre 22:00 y 6:00
-('INTERVENCION', 'HORA_EN_RANGO_NOCTURNO', 'ERROR',
+('CAT-013', 'INTERVENCION', 'HORA_EN_RANGO_NOCTURNO', 'ERROR',
  'Intervencion nocturna: la hora de inicio debe estar entre 10:00 PM y 6:00 AM.',
  '22:00', '06:00', 'NOCHE', 1, 13),
 
 -- Intervenciones en fin de semana deben ser FEST
-('INTERVENCION', 'FIN_SEMANA_REQUIERE_FESTIVO', 'WARNING',
+('CAT-014', 'INTERVENCION', 'FIN_SEMANA_REQUIERE_FESTIVO', 'WARNING',
  'Las intervenciones en fin de semana deberian clasificarse como intervenciones festivas.',
  NULL, NULL, NULL, 1, 14),
 
 -- =========================================
--- SERV_TIME (UTS)
+-- SERV_TIME (UTS)  -> CAT-020..CAT-029
 -- =========================================
 -- HoraInicio obligatoria
-('SERV_TIME', 'HORA_INICIO_OBLIGATORIA', 'ERROR',
+('CAT-020', 'SERV_TIME', 'HORA_INICIO_OBLIGATORIA', 'ERROR',
  'Los servicios (UTS) requieren hora de inicio.',
  NULL, NULL, NULL, 1, 20),
 
 -- UTS DIA: HoraInicio entre 6:00 y 22:00
-('SERV_TIME', 'HORA_EN_RANGO', 'ERROR',
+('CAT-021', 'SERV_TIME', 'HORA_EN_RANGO', 'ERROR',
  'Servicio de dia: la hora de inicio debe estar entre 6:00 AM y 10:00 PM.',
  '06:00', '22:00', 'DIA', 1, 21),
 
 -- UTS NOCHE: HoraInicio entre 22:00 y 6:00
-('SERV_TIME', 'HORA_EN_RANGO_NOCTURNO', 'ERROR',
+('CAT-022', 'SERV_TIME', 'HORA_EN_RANGO_NOCTURNO', 'ERROR',
  'Servicio nocturno: la hora de inicio debe estar entre 10:00 PM y 6:00 AM.',
  '22:00', '06:00', 'NOCHE', 1, 22),
 
 -- Festivos deben caer en fin de semana o festivo real
-('SERV_TIME', 'FESTIVO_EN_DIA_LABORAL', 'WARNING',
+('CAT-023', 'SERV_TIME', 'FESTIVO_EN_DIA_LABORAL', 'WARNING',
  'Servicio marcado como festivo pero la fecha cae en dia laboral (lunes a viernes).',
  NULL, NULL, NULL, 1, 23),
 
 -- =========================================
--- HORAS_EXTRA
+-- HORAS_EXTRA  -> CAT-030..CAT-039
 -- =========================================
 -- HoraInicio obligatoria
-('HORAS_EXTRA', 'HORA_INICIO_OBLIGATORIA', 'WARNING',
+('CAT-030', 'HORAS_EXTRA', 'HORA_INICIO_OBLIGATORIA', 'WARNING',
  'Las horas extra deberian tener hora de inicio.',
  NULL, NULL, NULL, 1, 30),
 
 -- HE DIA: rango horario
-('HORAS_EXTRA', 'HORA_EN_RANGO', 'WARNING',
+('CAT-031', 'HORAS_EXTRA', 'HORA_EN_RANGO', 'WARNING',
  'Hora extra diurna: la hora de inicio deberia estar entre 6:00 AM y 10:00 PM.',
  '06:00', '22:00', 'DIA', 1, 31),
 
 -- HE NOCHE: rango horario
-('HORAS_EXTRA', 'HORA_EN_RANGO_NOCTURNO', 'WARNING',
+('CAT-032', 'HORAS_EXTRA', 'HORA_EN_RANGO_NOCTURNO', 'WARNING',
  'Hora extra nocturna: la hora de inicio deberia estar entre 10:00 PM y 6:00 AM.',
  '22:00', '06:00', 'NOCHE', 1, 32),
 
 -- =========================================
--- EXTENSION_SERVICIO
+-- EXTENSION_SERVICIO  -> CAT-040..CAT-049
 -- =========================================
 -- Maximo 24 horas
-('EXTENSION_SERVICIO', 'AMOUNT_MAX_HORAS', 'ERROR',
+('CAT-040', 'EXTENSION_SERVICIO', 'AMOUNT_MAX_HORAS', 'ERROR',
  'Una extension de servicio no puede superar las 24 horas.',
  '24', NULL, NULL, 1, 40);
 GO

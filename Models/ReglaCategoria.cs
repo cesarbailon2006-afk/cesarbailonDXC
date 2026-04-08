@@ -8,6 +8,7 @@ namespace ProyectoExcel.Models;
 public class ReglaCategoria
 {
     public int IdReglaCategoria { get; set; }
+    public string Codigo { get; set; } = string.Empty;   // Ej: "CAT-001"
     public string Categoria { get; set; } = string.Empty;
     public string TipoValidacion { get; set; } = string.Empty;
     public string Severidad { get; set; } = string.Empty;
