@@ -19,6 +19,7 @@ public class Validador_solicitud
     private readonly SubtipoValidoDAO _subtipoDAO;
     private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
     private readonly EmpresaValidaDAO _empresaDAO;
+    private readonly ReglaComentarioDAO _reglaComentarioDAO;
 
     private static readonly Regex EmailRegex = new(
         @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -26,12 +27,18 @@ public class Validador_solicitud
     private static readonly Regex HoraRegex = new(
         @"^(\d{1,2}):(\d{2})\s*(AM|PM)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    public Validador_solicitud(ReglaValidacionDAO reglaDAO, SubtipoValidoDAO subtipoDAO, ReglaCategoriaDAO reglaCategoriaDAO, EmpresaValidaDAO empresaDAO)
+    public Validador_solicitud(
+        ReglaValidacionDAO reglaDAO,
+        SubtipoValidoDAO subtipoDAO,
+        ReglaCategoriaDAO reglaCategoriaDAO,
+        EmpresaValidaDAO empresaDAO,
+        ReglaComentarioDAO reglaComentarioDAO)
     {
         _reglaDAO = reglaDAO;
         _subtipoDAO = subtipoDAO;
         _reglaCategoriaDAO = reglaCategoriaDAO;
         _empresaDAO = empresaDAO;
+        _reglaComentarioDAO = reglaComentarioDAO;
     }
 
     /// <summary>
@@ -682,94 +689,96 @@ public class Validador_solicitud
         return null;
     }
 
+    /// <summary>
+    /// Valida el campo CommentsNotes aplicando las reglas almacenadas en la tabla
+    /// ReglasComentario. La logica del motor sigue siendo conditional (CMT-002..004
+    /// dependen del resultado de CMT-001/CMT-002), pero los codigos, mensajes,
+    /// severidades y prefijos de codigo se externalizan a la BD.
+    /// </summary>
     public async Task<List<ValidationError>> ValidarAsync_Comment(Solicitud s)
     {
         var errores = new List<ValidationError>();
 
-        // Reglas de campos obligatorios
+        var reglas = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
+        if (reglas.Count == 0)
+            return errores;
 
+        var texto = s.detalles?.CommentsNotes ?? string.Empty;
+        bool textoVacio = string.IsNullOrWhiteSpace(texto);
 
-        // Reglas de Comments/Notes
+        // Prefijos validos para el codigo (ej: "ES1-|PT1") los toma de la regla
+        // COMMENT_PREFIJO_CODIGO. De este modo se pueden agregar/quitar prefijos
+        // en BD sin modificar el codigo.
+        var prefijosCodigo = reglas
+            .FirstOrDefault(r => r.TipoValidacion == "COMMENT_PREFIJO_CODIGO")?.Parametro1;
 
-        // CMT-001: CommentsNotes - NULL o vacío
-        if (string.IsNullOrWhiteSpace(s.detalles?.CommentsNotes))
+        string? codigoEncontrado = null;
+        string? empresaEncontrada = null;
+        string[] palabrasComentario = Array.Empty<string>();
+
+        if (!textoVacio)
         {
-            errores.Add(new ValidationError
+            var palabras = texto.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+            if (!string.IsNullOrWhiteSpace(prefijosCodigo))
             {
-                Codigo = "CMT-001",
-                Campo = "CommentsNotes",
-                Tabla = "DetalleSolicitud",
-                Severidad = "ERROR",
-                Descripcion = "Comments/Notes es obligatorio"
-            });
+                var prefs = prefijosCodigo.Split('|', StringSplitOptions.RemoveEmptyEntries);
+                codigoEncontrado = palabras.FirstOrDefault(
+                    p => prefs.Any(pr => p.StartsWith(pr, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            // Detectar empresa de la base de datos (dbo.EmpresasValidas)
+            empresaEncontrada = await _empresaDAO.ObtenerEmpresaEncontradaAsync(texto);
+
+            // Calcular palabras descriptivas: excluir codigo y nombre de empresa
+            var textoLimpio = texto;
+            if (codigoEncontrado != null)
+                textoLimpio = textoLimpio.Replace(codigoEncontrado, "", StringComparison.OrdinalIgnoreCase);
+
+            if (empresaEncontrada != null)
+            {
+                var idx = textoLimpio.IndexOf(empresaEncontrada, StringComparison.OrdinalIgnoreCase);
+                if (idx >= 0)
+                    textoLimpio = textoLimpio.Remove(idx, empresaEncontrada.Length);
+            }
+
+            palabrasComentario = textoLimpio
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                .Where(p => p.Any(char.IsLetterOrDigit))
+                .ToArray();
         }
-        else
+
+        foreach (var regla in reglas)
         {
-            var palabras = s.detalles.CommentsNotes
-                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            bool falla = regla.TipoValidacion switch
+            {
+                // CommentsNotes vacio
+                "COMMENT_OBLIGATORIO" => textoVacio,
 
-            var codigoEncontrado = palabras
-                .FirstOrDefault(p => p.StartsWith("ES1-", StringComparison.OrdinalIgnoreCase)
-                                  || p.StartsWith("PT1", StringComparison.OrdinalIgnoreCase));
+                // No se encontro un token con alguno de los prefijos validos.
+                // Solo aplica si hay texto (si esta vacio ya lo reporta COMMENT_OBLIGATORIO).
+                "COMMENT_PREFIJO_CODIGO" => !textoVacio && codigoEncontrado == null,
 
-            // CMT-002: No contiene código válido (ES1-... o PT1...)
-            if (codigoEncontrado == null)
+                // No se detecta empresa de la lista maestra.
+                // Solo se evalua cuando hay codigo (replicando la logica original).
+                "COMMENT_EMPRESA_VALIDA" => !textoVacio && codigoEncontrado != null && empresaEncontrada == null,
+
+                // No queda comentario descriptivo tras quitar codigo y empresa.
+                "COMMENT_DESCRIPCION_REQUERIDA" => !textoVacio && codigoEncontrado != null && palabrasComentario.Length == 0,
+
+                _ => false
+            };
+
+            if (falla)
             {
                 errores.Add(new ValidationError
                 {
-                    Codigo = "CMT-002",
-                    Campo = "CommentsNotes",
-                    Tabla = "DetalleSolicitud",
-                    Severidad = "ERROR",
-                    Descripcion = "Comments/Notes debe contener un código válido que empiece por ES1- o PT1"
+                    Codigo = regla.Codigo,
+                    Campo = regla.Campo,
+                    Tabla = regla.Tabla,
+                    Severidad = regla.Severidad,
+                    Descripcion = regla.Descripcion
                 });
-            }
-            else
-            {
-                // Detectar empresa de la base de datos (dbo.EmpresasValidas)
-                var empresaEncontrada = await _empresaDAO.ObtenerEmpresaEncontradaAsync(s.detalles.CommentsNotes);
-
-                // CMT-003: No se detecta empresa de la lista maestra
-                if (empresaEncontrada == null)
-                {
-                    errores.Add(new ValidationError
-                    {
-                        Codigo = "CMT-003",
-                        Campo = "CommentsNotes",
-                        Tabla = "DetalleSolicitud",
-                        Severidad = "WARNING",
-                        Descripcion = "Comments/Notes no contiene una empresa reconocida de la lista."
-                    });
-                }
-
-                // Contar palabras descriptivas: excluir código y nombre de empresa
-                var textoLimpio = s.detalles.CommentsNotes;
-                textoLimpio = textoLimpio.Replace(codigoEncontrado, "", StringComparison.OrdinalIgnoreCase);
-
-                if (empresaEncontrada != null)
-                {
-                    var idx = textoLimpio.IndexOf(empresaEncontrada, StringComparison.OrdinalIgnoreCase);
-                    if (idx >= 0)
-                        textoLimpio = textoLimpio.Remove(idx, empresaEncontrada.Length);
-                }
-
-                var palabrasComentario = textoLimpio
-                    .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-                    .Where(p => p.Any(char.IsLetterOrDigit))
-                    .ToArray();
-
-                // CMT-004: Sin comentario descriptivo (solo código + empresa)
-                if (palabrasComentario.Length == 0)
-                {
-                    errores.Add(new ValidationError
-                    {
-                        Codigo = "CMT-004",
-                        Campo = "CommentsNotes",
-                        Tabla = "DetalleSolicitud",
-                        Severidad = "WARNING",
-                        Descripcion = "Comments/Notes no contiene comentario descriptivo además del código y empresa"
-                    });
-                }
             }
         }
 
