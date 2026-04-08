@@ -65,7 +65,11 @@ namespace ProyectoExcel.Controllers
                 }
                 else
                 {
-                    viewModel.SolicitudesValidas.Add(resultado.Solicitud);
+                    viewModel.SolicitudesValidas.Add(new SolicitudConErrores
+                    {
+                        Solicitud = resultado.Solicitud,
+                        Errores = resultado.Errores
+                    });
                 }
             }
 

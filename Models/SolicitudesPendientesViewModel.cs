@@ -2,7 +2,7 @@ namespace ProyectoExcel.Models;
 
 public class SolicitudesPendientesViewModel
 {
-    public List<Solicitud> SolicitudesValidas { get; set; } = new();
+    public List<SolicitudConErrores> SolicitudesValidas { get; set; } = new();
     public List<SolicitudConErrores> SolicitudesConErrores { get; set; } = new();
 }
 

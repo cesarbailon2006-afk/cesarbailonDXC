@@ -22,8 +22,9 @@
                     <tbody>
                         @if (Model.SolicitudesValidas != null && Model.SolicitudesValidas.Any())
                         {
-                            foreach (var item in Model.SolicitudesValidas)
+                            foreach (var entry in Model.SolicitudesValidas)
                             {
+                                var item = entry.Solicitud;
                                 <tr>
                                     <td>
                                         <div class="d-flex gap-1">
@@ -83,9 +84,15 @@
                                                                 </div>
                                                                 <div class="col-12 mt-3">
                                                                     <h6 class="text-dark fw-bold">5. Comentarios / Notas</h6>
-                                                                    <div class="p-2 bg-white border rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">
+                                                                    <div class="p-2 bg-white @(entry.Errores.Any(e => e.Campo == "CommentsNotes" && e.Severidad == "ERROR") ? "border border-danger" : entry.Errores.Any(e => e.Campo == "CommentsNotes") ? "border border-warning" : "border") rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">
                                                                         @(string.IsNullOrEmpty(item.detalles?.CommentsNotes) ? "Sin comentarios registrados en la base de datos." : item.detalles.CommentsNotes)
                                                                     </div>
+                                                                    @foreach (var w in entry.Errores.Where(e => e.Campo == "CommentsNotes"))
+                                                                    {
+                                                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
+                                                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                        </small>
+                                                                    }
                                                                 </div>
                                                             </div>
                                                         </div>
