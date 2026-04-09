@@ -8,6 +8,9 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
+// Cache en memoria para datos de referencia (reglas, subtipos, empresas)
+builder.Services.AddMemoryCache();
+
 // Configurar sesión para el login
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>

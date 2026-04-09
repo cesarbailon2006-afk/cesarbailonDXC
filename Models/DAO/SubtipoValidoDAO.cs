@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Caching.Memory;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -7,44 +8,52 @@ namespace ProyectoExcel.Models.DAO
 {
     /// <summary>
     /// DAO para leer los Request Subtypes validos desde la tabla SubtiposValidos en Azure SQL.
-    /// Reemplaza la lista hardcodeada en Lista_subtype.cs.
+    /// Los datos se cachean en memoria durante 10 minutos para evitar roundtrips repetitivos.
     /// </summary>
     public class SubtipoValidoDAO
     {
         private readonly DbConnection _db;
+        private readonly IMemoryCache _cache;
+        private const string CacheKeyTodos = "subtipos_todos";
 
-        public SubtipoValidoDAO(DbConnection db)
+        public SubtipoValidoDAO(DbConnection db, IMemoryCache cache)
         {
             _db = db;
+            _cache = cache;
         }
 
         // Obtiene todos los subtipos activos para mostrarlos en listas desplegables.
-       
+
         public async Task<List<SubtipoValido>> ObtenerTodosAsync()
         {
-            var lista = new List<SubtipoValido>();
-            var sql = "SELECT IdSubtipo, Codigo, Activo, Categoria, Turno, EsFestivo, EsFinDeSemana FROM SubtiposValidos WHERE Activo = 1 ORDER BY Codigo";
-
-            using var conexion = _db.GetConnection();
-            await conexion.OpenAsync();
-            using var cmd = new SqlCommand(sql, conexion);
-            using var reader = await cmd.ExecuteReaderAsync();
-
-            while (await reader.ReadAsync())
+            return await _cache.GetOrCreateAsync(CacheKeyTodos, async entry =>
             {
-                lista.Add(new SubtipoValido
-                {
-                    IdSubtipo = reader.GetInt32(0),
-                    Codigo = reader.GetString(1),
-                    Activo = reader.GetBoolean(2),
-                    Categoria = reader.IsDBNull(3) ? null : reader.GetString(3),
-                    Turno = reader.IsDBNull(4) ? null : reader.GetString(4),
-                    EsFestivo = reader.GetBoolean(5),
-                    EsFinDeSemana = reader.GetBoolean(6)
-                });
-            }
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
 
-            return lista;
+                var lista = new List<SubtipoValido>();
+                var sql = "SELECT IdSubtipo, Codigo, Activo, Categoria, Turno, EsFestivo, EsFinDeSemana FROM SubtiposValidos WHERE Activo = 1 ORDER BY Codigo";
+
+                using var conexion = _db.GetConnection();
+                await conexion.OpenAsync();
+                using var cmd = new SqlCommand(sql, conexion);
+                using var reader = await cmd.ExecuteReaderAsync();
+
+                while (await reader.ReadAsync())
+                {
+                    lista.Add(new SubtipoValido
+                    {
+                        IdSubtipo = reader.GetInt32(0),
+                        Codigo = reader.GetString(1),
+                        Activo = reader.GetBoolean(2),
+                        Categoria = reader.IsDBNull(3) ? null : reader.GetString(3),
+                        Turno = reader.IsDBNull(4) ? null : reader.GetString(4),
+                        EsFestivo = reader.GetBoolean(5),
+                        EsFinDeSemana = reader.GetBoolean(6)
+                    });
+                }
+
+                return lista;
+            }) ?? new List<SubtipoValido>();
         }
 
         // Inserta una lista de subtipos nuevos en la base de datos si no existen.
@@ -59,9 +68,9 @@ namespace ProyectoExcel.Models.DAO
             {
                 var sql = @"
             IF NOT EXISTS (SELECT 1 FROM SubtiposValidos WHERE Codigo = @codigo)
-                INSERT INTO SubtiposValidos (Codigo, Activo, EsFestivo, EsFinDeSemana) 
+                INSERT INTO SubtiposValidos (Codigo, Activo, EsFestivo, EsFinDeSemana)
                 VALUES (@codigo, 1, 0, 0);
-            
+
             SELECT IdSubtipo FROM SubtiposValidos WHERE Codigo = @codigo;";
 
                 using var cmd = new SqlCommand(sql, conexion);
@@ -70,93 +79,48 @@ namespace ProyectoExcel.Models.DAO
                 // Ejecuta la consulta y recupera el ID (ya sea el recién insertado o el que ya existía)
                 subtipo.IdSubtipo = (int)await cmd.ExecuteScalarAsync();
             }
+
+            // Invalidar cache tras insertar nuevos subtipos
+            _cache.Remove(CacheKeyTodos);
         }
 
         /// <summary>
         /// Obtiene todos los codigos de subtipos activos como un HashSet para busqueda O(1).
+        /// Derivado del cache de ObtenerTodosAsync para evitar queries adicionales.
         /// </summary>
         public async Task<HashSet<string>> ObtenerSubtiposActivosAsync()
         {
-            var subtipos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            const string query = @"
-                SELECT Codigo
-                FROM SubtiposValidos
-                WHERE Activo = 1";
-
-            using var connection = _db.GetConnection();
-            await connection.OpenAsync();
-
-            using var cmd = new SqlCommand(query, connection);
-            using var reader = await cmd.ExecuteReaderAsync();
-
-            while (await reader.ReadAsync())
-            {
-                subtipos.Add(reader.GetString(0));
-            }
-
-            return subtipos;
+            var todos = await ObtenerTodosAsync();
+            return new HashSet<string>(
+                todos.Select(s => s.Codigo),
+                StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>
         /// Verifica si un subtipo especifico es valido (existe y esta activo).
+        /// Derivado del cache.
         /// </summary>
         public async Task<bool> EsSubtipoValidoAsync(string codigo)
         {
             if (string.IsNullOrWhiteSpace(codigo))
                 return false;
 
-            const string query = @"
-                SELECT COUNT(1)
-                FROM SubtiposValidos
-                WHERE Codigo = @Codigo AND Activo = 1";
-
-            using var connection = _db.GetConnection();
-            await connection.OpenAsync();
-
-            using var cmd = new SqlCommand(query, connection);
-            cmd.Parameters.AddWithValue("@Codigo", codigo.Trim());
-
-            var count = (int)await cmd.ExecuteScalarAsync()!;
-            return count > 0;
+            var subtipos = await ObtenerSubtiposActivosAsync();
+            return subtipos.Contains(codigo.Trim());
         }
 
         /// <summary>
         /// Obtiene la informacion completa de un subtipo (con categoria, turno, festivo).
-        /// Retorna null si no existe.
+        /// Derivado del cache. Retorna null si no existe.
         /// </summary>
         public async Task<SubtipoValido?> ObtenerSubtipoAsync(string codigo)
         {
             if (string.IsNullOrWhiteSpace(codigo))
                 return null;
 
-            const string query = @"
-                SELECT IdSubtipo, Codigo, Categoria, Turno, EsFestivo, EsFinDeSemana, Activo
-                FROM SubtiposValidos
-                WHERE Codigo = @Codigo AND Activo = 1";
-
-            using var connection = _db.GetConnection();
-            await connection.OpenAsync();
-
-            using var cmd = new SqlCommand(query, connection);
-            cmd.Parameters.AddWithValue("@Codigo", codigo.Trim());
-            using var reader = await cmd.ExecuteReaderAsync();
-
-            if (await reader.ReadAsync())
-            {
-                return new SubtipoValido
-                {
-                    IdSubtipo = reader.GetInt32(0),
-                    Codigo = reader.GetString(1),
-                    Categoria = reader.IsDBNull(2) ? null : reader.GetString(2),
-                    Turno = reader.IsDBNull(3) ? null : reader.GetString(3),
-                    EsFestivo = reader.GetBoolean(4),
-                    EsFinDeSemana = reader.GetBoolean(5),
-                    Activo = reader.GetBoolean(6)
-                };
-            }
-
-            return null;
+            var todos = await ObtenerTodosAsync();
+            return todos.FirstOrDefault(s =>
+                string.Equals(s.Codigo, codigo.Trim(), StringComparison.OrdinalIgnoreCase));
         }
     }
 }
