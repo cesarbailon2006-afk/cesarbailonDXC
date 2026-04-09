@@ -13,7 +13,13 @@ namespace ProyectoExcel.Models.DAO
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
+            using var tx = (SqlTransaction)await conexion.BeginTransactionAsync();
+            try { await InsertarListaAsync(estados, conexion, tx); await tx.CommitAsync(); }
+            catch { await tx.RollbackAsync(); throw; }
+        }
 
+        public async Task InsertarListaAsync(List<CurrentRequestStatus> estados, SqlConnection conexion, SqlTransaction transaccion)
+        {
             foreach (var est in estados)
             {
                 var sql = @"
@@ -21,7 +27,7 @@ namespace ProyectoExcel.Models.DAO
                         INSERT INTO CurrentRequestStatus (Nombre) VALUES (@nombre);
                     SELECT IdCurrentRequestStatus FROM CurrentRequestStatus WHERE Nombre = @nombre;";
 
-                using var cmd = new SqlCommand(sql, conexion);
+                using var cmd = new SqlCommand(sql, conexion, transaccion);
                 cmd.Parameters.AddWithValue("@nombre", est.Nombre);
 
                 est.IdCurrentRequestStatus = (int)await cmd.ExecuteScalarAsync();

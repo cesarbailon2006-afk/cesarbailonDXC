@@ -60,11 +60,17 @@ namespace ProyectoExcel.Models.DAO
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
+            using var tx = (SqlTransaction)await conexion.BeginTransactionAsync();
+            try { await InsertarListaAsync(managers, conexion, tx); await tx.CommitAsync(); }
+            catch { await tx.RollbackAsync(); throw; }
+        }
 
+        public async Task InsertarListaAsync(List<Manager> managers, SqlConnection conexion, SqlTransaction transaccion)
+        {
             foreach (var m in managers)
             {
                 var sql = "IF NOT EXISTS (SELECT 1 FROM Managers WHERE ManagerID = @id) INSERT INTO Managers (ManagerID, ManagerName, ManagerEmail) VALUES (@id, @nombre, @email)";
-                using var cmd = new SqlCommand(sql, conexion);
+                using var cmd = new SqlCommand(sql, conexion, transaccion);
                 cmd.Parameters.AddWithValue("@id", m.ManagerID);
                 cmd.Parameters.AddWithValue("@nombre", m.ManagerName);
                 cmd.Parameters.AddWithValue("@email", m.ManagerEmail);
