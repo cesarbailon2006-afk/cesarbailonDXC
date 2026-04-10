@@ -50,7 +50,10 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpresaValidaDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
 
-
+builder.Services.AddHttpClient<Validador_solicitud>(client =>
+{
+    client.BaseAddress = new Uri("http://127.0.0.1:8000"); // URL del servidor Uvicorn (Python)
+});
 
 var app = builder.Build();
 
