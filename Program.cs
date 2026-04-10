@@ -1,23 +1,73 @@
 
 
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Identity.Web;
+using Microsoft.Identity.Web.UI;
 using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews()
+    .AddMicrosoftIdentityUI();
 
 // Cache en memoria para datos de referencia (reglas, subtipos, empresas)
 builder.Services.AddMemoryCache();
 
-// Configurar sesión para el login
+// Configurar sesion para mantener ManagerID/ManagerName
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromMinutes(60);
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
+});
+
+// Configurar autenticacion con Azure AD (Microsoft Entra ID)
+builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
+
+builder.Services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
+{
+    options.Events.OnRedirectToIdentityProvider = context =>
+    {
+        // Si el Challenge incluye prompt=select_account, forzar selector de cuentas
+        if (context.Properties.Items.TryGetValue("prompt", out var prompt))
+        {
+            context.ProtocolMessage.Prompt = prompt;
+        }
+        return Task.CompletedTask;
+    };
+
+    options.Events.OnTokenValidated = async context =>
+    {
+        var email = context.Principal?.FindFirst("preferred_username")?.Value
+                 ?? context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
+
+        if (string.IsNullOrEmpty(email))
+        {
+            context.Fail("No se encontro el email en el token de Azure AD.");
+            return;
+        }
+
+        var serviceProvider = context.HttpContext.RequestServices;
+        var managerDAO = serviceProvider.GetRequiredService<ManagerDAO>();
+        var manager = await managerDAO.ObtenerPorEmailAsync(email);
+
+        if (manager == null)
+        {
+            // Usuario autenticado en Azure AD pero NO es un manager reconocido
+            var identity = context.Principal?.Identity as System.Security.Claims.ClaimsIdentity;
+            identity?.AddClaim(new System.Security.Claims.Claim("ManagerLookupFailed", "true"));
+        }
+        else
+        {
+            // Popular sesion con los datos del manager
+            context.HttpContext.Session.SetInt32("ManagerID", manager.ManagerID);
+            context.HttpContext.Session.SetString("ManagerName", manager.ManagerName ?? "Manager");
+        }
+    };
 });
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
@@ -31,7 +81,7 @@ builder.Services.AddScoped<ExcelReaderService>();
 // Registrar servicio para exportar a Excel desde MySQL
 builder.Services.AddScoped<ExportarExcelService>();
 
-// Registrar servicio de validación de solicitudes
+// Registrar servicio de validacion de solicitudes
 builder.Services.AddScoped<Validador_solicitud>();
 
 //  DAOs
@@ -66,6 +116,7 @@ app.UseHttpsRedirection();
 app.UseRouting();
 
 app.UseSession();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();

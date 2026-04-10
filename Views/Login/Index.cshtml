@@ -1,6 +1,5 @@
-@model ProyectoExcel.Models.LoginViewModel
 @{
-    ViewData["Title"] = "Iniciar Sesión";
+    ViewData["Title"] = "Iniciar Sesion";
     Layout = "_Layout";
 }
 
@@ -8,31 +7,22 @@
     <div class="col-md-5">
         <div class="card shadow">
             <div class="card-header bg-primary text-white text-center">
-                <h4 class="mb-0">Iniciar Sesión</h4>
+                <h4 class="mb-0">Verificacion de Datos</h4>
             </div>
-            <div class="card-body">
-                <form asp-action="Index" asp-controller="Login" method="post">
-                    <div asp-validation-summary="All" class="text-danger mb-3"></div>
-
-                    <div class="mb-3">
-                        <label asp-for="ManagerID" class="form-label"></label>
-                        <select asp-for="ManagerID" class="form-select"
-                                asp-items="@(new SelectList(Model.Managers, "ManagerID", "ManagerName"))">
-                            <option value="0">-- Seleccione un manager --</option>
-                        </select>
-                        <span asp-validation-for="ManagerID" class="text-danger"></span>
-                    </div>
-
-                    <div class="mb-3">
-                        <label asp-for="Password" class="form-label"></label>
-                        <input asp-for="Password" class="form-control" placeholder="Introduzca la contraseña" />
-                        <span asp-validation-for="Password" class="text-danger"></span>
-                    </div>
-
-                    <div class="d-grid">
-                        <button type="submit" class="btn btn-primary">Entrar</button>
-                    </div>
-                </form>
+            <div class="card-body text-center">
+                <p class="mb-4 text-muted">
+                    Inicie sesion con su cuenta corporativa de Microsoft para acceder al sistema.
+                </p>
+                <a href="/MicrosoftIdentity/Account/SignIn?redirectUri=@Url.Action("Index", "CargarExcel")"
+                   class="btn btn-primary btn-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 21 21" class="me-2" style="vertical-align: text-bottom;">
+                        <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
+                        <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
+                        <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
+                        <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+                    </svg>
+                    Iniciar sesion con Microsoft
+                </a>
             </div>
         </div>
     </div>

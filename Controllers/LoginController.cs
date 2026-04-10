@@ -1,14 +1,14 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
-using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
 {
     public class LoginController : Controller
     {
         private readonly ManagerDAO _managerDAO;
-        private const string PasswordFija = "1234";
 
         public LoginController(ManagerDAO managerDAO)
         {
@@ -16,56 +16,44 @@ namespace ProyectoExcel.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index()
+        public IActionResult Index()
         {
-            // Si ya tiene sesión, redirigir a la página principal
-            if (HttpContext.Session.GetInt32("ManagerID") != null)
+            // Si ya esta autenticado y tiene sesion, ir directo a la app
+            if (User?.Identity != null && User.Identity.IsAuthenticated
+                && HttpContext.Session.GetInt32("ManagerID") != null)
             {
                 return RedirectToAction("Index", "CargarExcel");
             }
 
-            var model = new LoginViewModel
-            {
-                Managers = await _managerDAO.ObtenerTodosAsync()
-            };
-            return View(model);
+            // Mostrar pagina con boton "Iniciar sesion con Microsoft"
+            return View();
         }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Index(LoginViewModel model)
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult AccessDenied()
         {
-            // Recargar la lista de managers para el desplegable
-            model.Managers = await _managerDAO.ObtenerTodosAsync();
+            return View();
+        }
 
-            if (model.ManagerID == 0)
+        [HttpGet]
+        [Authorize]
+        public async Task<IActionResult> RevalidateSession()
+        {
+            var email = User.FindFirst("preferred_username")?.Value
+                     ?? User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
+
+            if (string.IsNullOrEmpty(email))
             {
-                ModelState.AddModelError("ManagerID", "Debe seleccionar un manager.");
-                return View(model);
+                return RedirectToAction("AccessDenied");
             }
 
-            if (string.IsNullOrWhiteSpace(model.Password))
-            {
-                ModelState.AddModelError("Password", "Debe introducir la contraseña.");
-                return View(model);
-            }
-
-            // Validar que el manager existe en la base de datos
-            var manager = await _managerDAO.ObtenerPorIdAsync(model.ManagerID);
+            var manager = await _managerDAO.ObtenerPorEmailAsync(email);
             if (manager == null)
             {
-                ModelState.AddModelError(string.Empty, "El manager seleccionado no es válido.");
-                return View(model);
+                return RedirectToAction("AccessDenied");
             }
 
-            // Validar contraseña fija de prueba
-            if (model.Password != PasswordFija)
-            {
-                ModelState.AddModelError(string.Empty, "La contraseña es incorrecta.");
-                return View(model);
-            }
-
-            // Autenticación exitosa: guardar datos en sesión
             HttpContext.Session.SetInt32("ManagerID", manager.ManagerID);
             HttpContext.Session.SetString("ManagerName", manager.ManagerName ?? "Manager");
 
@@ -77,7 +65,50 @@ namespace ProyectoExcel.Controllers
         public IActionResult Logout()
         {
             HttpContext.Session.Clear();
-            return RedirectToAction("Index", "Login");
+            return SignOut(
+                new AuthenticationProperties
+                {
+                    RedirectUri = "/"
+                },
+                OpenIdConnectDefaults.AuthenticationScheme,
+                "Cookies"
+            );
+        }
+
+        /// <summary>
+        /// Cierra la sesion actual y fuerza al usuario a elegir otra cuenta de Microsoft.
+        /// Se usa desde la pagina AccessDenied para cambiar de cuenta facilmente.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult CambiarCuenta()
+        {
+            HttpContext.Session.Clear();
+
+            // Primero cerrar sesion, luego re-autenticar forzando selector de cuentas
+            return SignOut(
+                new AuthenticationProperties
+                {
+                    RedirectUri = "/Login/LoginConSelector"
+                },
+                OpenIdConnectDefaults.AuthenticationScheme,
+                "Cookies"
+            );
+        }
+
+        /// <summary>
+        /// Despues del logout, inicia un nuevo login forzando prompt=select_account
+        /// para que Microsoft muestre el selector de cuentas.
+        /// </summary>
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult LoginConSelector()
+        {
+            return Challenge(new AuthenticationProperties
+            {
+                RedirectUri = Url.Action("Index", "CargarExcel"),
+                Items = { { "prompt", "select_account" } }
+            });
         }
     }
 }
