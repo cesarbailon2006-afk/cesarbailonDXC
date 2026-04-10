@@ -666,41 +666,41 @@ public class Validador_solicitud
     /// Convierte una cadena de hora como "5:30 PM", "10:00 PM", "0:40 AM"
     /// a TimeSpan en formato 24h. Soporta formatos con y sin AM/PM.
     /// </summary>
-    private static TimeSpan? ParsearHora(string horaStr)
-    {
-        if (string.IsNullOrWhiteSpace(horaStr))
-            return null;
+    //private static TimeSpan? ParsearHora(string horaStr)
+    //{
+    //    if (string.IsNullOrWhiteSpace(horaStr))
+    //        return null;
 
-        horaStr = horaStr.Trim();
+    //    horaStr = horaStr.Trim();
 
-        // Intentar parsear con formatos comunes
-        string[] formatos = { "h:mm tt", "hh:mm tt", "H:mm", "HH:mm", "h:mm", "hh:mm" };
+    //    // Intentar parsear con formatos comunes
+    //    string[] formatos = { "h:mm tt", "hh:mm tt", "H:mm", "HH:mm", "h:mm", "hh:mm" };
 
-        if (DateTime.TryParseExact(horaStr, formatos, CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out DateTime resultado))
-        {
-            return resultado.TimeOfDay;
-        }
+    //    if (DateTime.TryParseExact(horaStr, formatos, CultureInfo.InvariantCulture,
+    //            DateTimeStyles.None, out DateTime resultado))
+    //    {
+    //        return resultado.TimeOfDay;
+    //    }
 
-        // Intentar con regex como ultimo recurso
-        var match = HoraRegex.Match(horaStr);
-        if (!match.Success)
-            return null;
+    //    // Intentar con regex como ultimo recurso
+    //    var match = HoraRegex.Match(horaStr);
+    //    if (!match.Success)
+    //        return null;
 
-        int horas = int.Parse(match.Groups[1].Value);
-        int minutos = int.Parse(match.Groups[2].Value);
-        string? ampm = match.Groups[3].Success ? match.Groups[3].Value.ToUpper() : null;
+    //    int horas = int.Parse(match.Groups[1].Value);
+    //    int minutos = int.Parse(match.Groups[2].Value);
+    //    string? ampm = match.Groups[3].Success ? match.Groups[3].Value.ToUpper() : null;
 
-        if (ampm == "PM" && horas < 12)
-            horas += 12;
-        else if (ampm == "AM" && horas == 12)
-            horas = 0;
+    //    if (ampm == "PM" && horas < 12)
+    //        horas += 12;
+    //    else if (ampm == "AM" && horas == 12)
+    //        horas = 0;
 
-        if (horas >= 0 && horas <= 23 && minutos >= 0 && minutos <= 59)
-            return new TimeSpan(horas, minutos, 0);
+    //    if (horas >= 0 && horas <= 23 && minutos >= 0 && minutos <= 59)
+    //        return new TimeSpan(horas, minutos, 0);
 
-        return null;
-    }
+    //    return null;
+    //}
 
     /// <summary>
     /// Valida el campo CommentsNotes aplicando las reglas almacenadas en la tabla
