@@ -7,40 +7,48 @@
     var trabajador = ViewBag.Trabajador as string ?? "";
     var empresa = ViewBag.Empresa as string ?? "";
     var manager = ViewBag.Manager as string ?? "";
-    var requestType = ViewBag.RequestType as string ?? "";
+    var requestSubtype = ViewBag.RequestSubtype as string ?? ""; // Cambiado a Subtype
     var horasMinimas = ViewBag.HorasMinimas as string ?? "";
     var horasMaximas = ViewBag.HorasMaximas as string ?? "";
 
     // Obtener valores únicos para los selectores
-    var managers = Model != null ? Model.Select(h => h.ManagerName).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct().OrderBy(m => m).ToList() : new List<string>();
-    var requestTypes = Model != null ? Model.Select(h => h.RequestSubtype).Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().OrderBy(r => r).ToList() : new List<string>();
+    var trabajadores = Model != null ?
+        Model.Select(h => h.NombreEmpleado).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct().OrderBy(t => t).ToList() : new List<string>();
+        
+    var managers = Model != null ?
+        Model.Select(h => h.ManagerName).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct().OrderBy(m => m).ToList() : new List<string>();
+        
+    var requestSubtypes = Model != null ?
+        Model.Select(h => h.RequestSubtype).Where(r => !string.IsNullOrWhiteSpace(r)).Distinct().OrderBy(r => r).ToList() : new List<string>();
 }
 
 <h2 class="mb-4">Histórico de Solicitudes</h2>
 
 <form id="filtroHistoricoForm" method="get" asp-action="Index" class="mb-4">
     <div class="row g-3 mb-3">
-        <!-- Filtro: Fecha desde -->
         <div class="col-md-6 col-lg-3">
             <label class="form-label fw-bold">Fecha desde</label>
             <input type="date" name="fecha_desde" class="form-control" value="@fechaDesde">
         </div>
 
-        <!-- Filtro: Fecha hasta -->
         <div class="col-md-6 col-lg-3">
             <label class="form-label fw-bold">Fecha hasta</label>
             <input type="date" name="fecha_hasta" class="form-control" value="@fechaHasta">
         </div>
 
-        <!-- Filtro: Trabajador -->
         <div class="col-md-6 col-lg-3">
             <label class="form-label fw-bold">Trabajador</label>
-            <input type="text" name="trabajador" class="form-control" placeholder="Nombre del empleado" value="@trabajador">
+            <select name="trabajador" class="form-select">
+                <option value="">Todos</option>
+                @foreach (var t in trabajadores)
+                {
+                    <option value="@t" selected="@(trabajador == t ? "selected" : null)">@t</option>
+                }
+            </select>
         </div>
     </div>
 
     <div class="row g-3 mb-3">
-        <!-- Filtro: Manager -->
         <div class="col-md-6 col-lg-3">
             <label class="form-label fw-bold">Manager</label>
             <select name="manager" class="form-select">
@@ -52,19 +60,16 @@
             </select>
         </div>
 
-        <!-- Filtro: Request SubType -->
         <div class="col-md-6 col-lg-3">
-            <label class="form-label fw-bold">Request Type</label>
-            <select name="request_type" class="form-select">
+            <label class="form-label fw-bold">Request Subtype</label>
+            <select name="request_subtype" class="form-select">
                 <option value="">Todos</option>
-                @foreach (var rt in requestTypes)
+                @foreach (var rs in requestSubtypes)
                 {
-                    <option value="@rt" selected="@(requestType == rt ? "selected" : null)">@rt</option>
+                    <option value="@rs" selected="@(requestSubtype == rs ? "selected" : null)">@rs</option>
                 }
             </select>
         </div>
-
-       
     </div>
 
     <div class="row g-2">
@@ -124,11 +129,10 @@ else
         </table>
     </div>
 }
-    <p class="text-muted mt-2">Total de registros: @Model.Count</p>
+<p class="text-muted mt-2">Total de registros: @Model.Count</p>
 
-    <div class="text-end mt-3 mb-4">
-        <button type="submit" form="filtroHistoricoForm" asp-controller="Historico" asp-action="ExportarExcel" class="btn btn-success fw-bold">
-            <i class="bi bi-file-earmark-excel"></i> Exportar Histórico Filtrado
-        </button>
-    </div>
-
+<div class="text-end mt-3 mb-4">
+    <button type="submit" form="filtroHistoricoForm" asp-controller="Historico" asp-action="ExportarExcel" class="btn btn-success fw-bold">
+        <i class="bi bi-file-earmark-excel"></i> Exportar Histórico Filtrado
+    </button>
+</div>
