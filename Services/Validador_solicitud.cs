@@ -565,40 +565,12 @@ public class Validador_solicitud
         return null; 
     }
 
-    private static TimeSpan? ParsearHora(string horaStr)
-    {
-        if (string.IsNullOrWhiteSpace(horaStr))
-            return null;
-
-        horaStr = horaStr.Trim();
-
-        string[] formatos = { "h:mm tt", "hh:mm tt", "H:mm", "HH:mm", "h:mm", "hh:mm" };
-
-        if (DateTime.TryParseExact(horaStr, formatos, CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out DateTime resultado))
-        {
-            return resultado.TimeOfDay;
-        }
-
-        var match = HoraRegex.Match(horaStr);
-        if (!match.Success)
-            return null;
-
-        int horas = int.Parse(match.Groups[1].Value);
-        int minutos = int.Parse(match.Groups[2].Value);
-        string? ampm = match.Groups[3].Success ? match.Groups[3].Value.ToUpper() : null;
-
-        if (ampm == "PM" && horas < 12)
-            horas += 12;
-        else if (ampm == "AM" && horas == 12)
-            horas = 0;
-
-        if (horas >= 0 && horas <= 23 && minutos >= 0 && minutos <= 59)
-            return new TimeSpan(horas, minutos, 0);
-
-        return null;
-    }
-
+    /// <summary>
+    /// Valida el campo CommentsNotes aplicando las reglas almacenadas en la tabla
+    /// ReglasComentario. La logica del motor sigue siendo conditional (CMT-002..004
+    /// dependen del resultado de CMT-001/CMT-002), pero los codigos, mensajes,
+    /// severidades y prefijos de codigo se externalizan a la BD.
+    /// </summary>
     public async Task<List<ValidationError>> ValidarAsync_Comment(Solicitud s)
     {
         var errores = new List<ValidationError>();

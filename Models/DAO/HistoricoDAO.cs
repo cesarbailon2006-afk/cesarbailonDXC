@@ -17,7 +17,7 @@ namespace ProyectoExcel.Models.DAO
 
         public async Task<List<HistoricoViewModel>> ObtenerHistoricoFiltradoAsync(
             string fecha_desde, string fecha_hasta, string trabajador,
-            string empresa, string manager, string request_type,
+            string empresa, string manager, string request_subtype, // Parámetro actualizado
             string horas_minimas, string horas_maximas)
         {
             var lista = new List<HistoricoViewModel>();
@@ -71,8 +71,9 @@ namespace ProyectoExcel.Models.DAO
             }
             if (!string.IsNullOrWhiteSpace(trabajador))
             {
-                sql += " AND e.NombreEmpleado LIKE @Trabajador";
-                cmd.Parameters.AddWithValue("@Trabajador", "%" + trabajador + "%");
+                // Como ahora es un desplegable con el nombre exacto, usamos "=" en lugar de "LIKE"
+                sql += " AND e.NombreEmpleado = @Trabajador";
+                cmd.Parameters.AddWithValue("@Trabajador", trabajador);
             }
             if (!string.IsNullOrWhiteSpace(empresa))
             {
@@ -81,14 +82,14 @@ namespace ProyectoExcel.Models.DAO
             }
             if (!string.IsNullOrWhiteSpace(manager))
             {
-                sql += " AND m.ManagerName LIKE @Manager";
-                cmd.Parameters.AddWithValue("@Manager", "%" + manager + "%");
+                // El manager también viene de un desplegable, podrías usar "=" en lugar de "LIKE" también
+                sql += " AND m.ManagerName = @Manager";
+                cmd.Parameters.AddWithValue("@Manager", manager);
             }
-            if (!string.IsNullOrWhiteSpace(request_type))
+            if (!string.IsNullOrWhiteSpace(request_subtype)) // CORREGIDO: Usamos request_subtype
             {
-                
-                sql += " AND sv.Codigo = @RequestType";
-                cmd.Parameters.AddWithValue("@RequestType", request_type);
+                sql += " AND sv.Codigo = @RequestSubtype"; // CORREGIDO: Nombre del parámetro adaptado (opcional, pero más limpio)
+                cmd.Parameters.AddWithValue("@RequestSubtype", request_subtype); // CORREGIDO: Variable correcta
             }
             if (!string.IsNullOrWhiteSpace(horas_minimas) && decimal.TryParse(horas_minimas, out decimal hMin))
             {
