@@ -85,7 +85,18 @@ namespace ProyectoExcel.Controllers
         {
             HttpContext.Session.Clear();
 
-            // Primero cerrar sesion, luego re-autenticar forzando selector de cuentas
+            // Eliminar cookies de OpenIdConnect residuales (nonce, correlacion)
+            // que pueden interferir con el nuevo flujo de autenticacion
+            foreach (var cookie in Request.Cookies.Keys)
+            {
+                if (cookie.StartsWith(".AspNetCore.OpenIdConnect") ||
+                    cookie.StartsWith(".AspNetCore.Correlation"))
+                {
+                    Response.Cookies.Delete(cookie);
+                }
+            }
+
+            // Cerrar sesion en Microsoft y en la app, luego re-autenticar con selector
             return SignOut(
                 new AuthenticationProperties
                 {
@@ -97,13 +108,23 @@ namespace ProyectoExcel.Controllers
         }
 
         /// <summary>
-        /// Despues del logout, inicia un nuevo login forzando prompt=select_account
-        /// para que Microsoft muestre el selector de cuentas.
+        /// Despues del logout, inicia un nuevo login forzando prompt=select_account.
+        /// El parametro se propaga en OnRedirectToIdentityProvider junto con la
+        /// limpieza de login_hint para evitar pre-seleccion automatica.
         /// </summary>
         [HttpGet]
         [AllowAnonymous]
         public IActionResult LoginConSelector()
         {
+            // Limpiar cookies de autenticacion residuales por si el sign-out no fue completo
+            foreach (var cookie in Request.Cookies.Keys)
+            {
+                if (cookie.StartsWith(".AspNetCore."))
+                {
+                    Response.Cookies.Delete(cookie);
+                }
+            }
+
             return Challenge(new AuthenticationProperties
             {
                 RedirectUri = Url.Action("Index", "CargarExcel"),

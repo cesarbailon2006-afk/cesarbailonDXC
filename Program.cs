@@ -28,20 +28,36 @@ builder.Services.AddSession(options =>
 builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
     .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
 
-builder.Services.Configure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
+// PostConfigure garantiza que nuestros handlers se registren DESPUES de los de Microsoft Identity Web,
+// permitiendo encadenarlos en lugar de sobrescribirlos.
+builder.Services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
 {
-    options.Events.OnRedirectToIdentityProvider = context =>
+    // Guardar los handlers existentes de Microsoft Identity Web para encadenarlos
+    var handlerOriginalRedirect = options.Events.OnRedirectToIdentityProvider;
+    var handlerOriginalTokenValidated = options.Events.OnTokenValidated;
+
+    options.Events.OnRedirectToIdentityProvider = async context =>
     {
-        // Si el Challenge incluye prompt=select_account, forzar selector de cuentas
+        // Ejecutar primero el handler de Microsoft Identity Web (maneja nonce, state, etc.)
+        if (handlerOriginalRedirect != null)
+            await handlerOriginalRedirect(context);
+
+        // Si el Challenge incluye prompt (ej. select_account), forzar selector de cuentas
         if (context.Properties.Items.TryGetValue("prompt", out var prompt))
         {
             context.ProtocolMessage.Prompt = prompt;
+            // Limpiar login_hint para que Microsoft no pre-seleccione la cuenta anterior
+            context.ProtocolMessage.LoginHint = null;
+            context.ProtocolMessage.DomainHint = null;
         }
-        return Task.CompletedTask;
     };
 
     options.Events.OnTokenValidated = async context =>
     {
+        // Ejecutar primero el handler de Microsoft Identity Web
+        if (handlerOriginalTokenValidated != null)
+            await handlerOriginalTokenValidated(context);
+
         var email = context.Principal?.FindFirst("preferred_username")?.Value
                  ?? context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
 
