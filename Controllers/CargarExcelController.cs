@@ -1,5 +1,6 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Filters;
 using ProyectoExcel.Services;
@@ -21,6 +22,8 @@ namespace ProyectoExcel.Controllers
         private readonly CodigoDePagoDAO _codigoDePagoDAO;
         private readonly SubtipoValidoDAO _subtipoDAO;
 
+        private readonly DbConnection _db;
+
         public CargarExcelController(
             ExcelReaderService excelReader,
             EmpleadoDAO empleadoDAO,
@@ -28,7 +31,8 @@ namespace ProyectoExcel.Controllers
             SolicitudDAO solicitudDAO,
             CurrentRequestStatusDAO statusDAO,
             CodigoDePagoDAO codigoDePagoDAO,
-            SubtipoValidoDAO subtipoDAO) 
+            SubtipoValidoDAO subtipoDAO,
+            DbConnection db)
         {
             _excelReader = excelReader;
             _empleadoDAO = empleadoDAO;
@@ -37,6 +41,7 @@ namespace ProyectoExcel.Controllers
             _statusDAO = statusDAO;
             _codigoDePagoDAO = codigoDePagoDAO;
             _subtipoDAO = subtipoDAO;
+            _db = db;
         }
 
         public IActionResult Index()
@@ -70,17 +75,27 @@ namespace ProyectoExcel.Controllers
 
                 var (empleados, managers, status, codigos, subtipos, solicitudes) = _excelReader.LeerArchivoExcelRelacional(filePath);
 
-                // Guardar en la Base de Datos en el orden correcto
-                await _empleadoDAO.InsertarListaAsync(empleados);
-                await _managerDAO.InsertarListaAsync(managers);
+                // Guardar todo en una sola transaccion para consistencia y rendimiento
+                using var conexion = _db.GetConnection();
+                await conexion.OpenAsync();
+                using var transaccion = (SqlTransaction)await conexion.BeginTransactionAsync();
 
-                await _statusDAO.InsertarListaAsync(status);
-                await _codigoDePagoDAO.InsertarListaAsync(codigos);
+                try
+                {
+                    await _empleadoDAO.InsertarListaAsync(empleados, conexion, transaccion);
+                    await _managerDAO.InsertarListaAsync(managers, conexion, transaccion);
+                    await _statusDAO.InsertarListaAsync(status, conexion, transaccion);
+                    await _codigoDePagoDAO.InsertarListaAsync(codigos, conexion, transaccion);
+                    await _subtipoDAO.InsertarListaAsync(subtipos, conexion, transaccion);
+                    await _solicitudDAO.InsertarListaAsync(solicitudes, conexion, transaccion);
 
-               
-                await _subtipoDAO.InsertarListaAsync(subtipos);
-
-                await _solicitudDAO.InsertarListaAsync(solicitudes);
+                    await transaccion.CommitAsync();
+                }
+                catch
+                {
+                    await transaccion.RollbackAsync();
+                    throw;
+                }
 
                 if (System.IO.File.Exists(filePath))
                 {

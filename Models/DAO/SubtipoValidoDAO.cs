@@ -63,7 +63,13 @@ namespace ProyectoExcel.Models.DAO
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
+            using var tx = (SqlTransaction)await conexion.BeginTransactionAsync();
+            try { await InsertarListaAsync(subtipos, conexion, tx); await tx.CommitAsync(); }
+            catch { await tx.RollbackAsync(); throw; }
+        }
 
+        public async Task InsertarListaAsync(List<SubtipoValido> subtipos, SqlConnection conexion, SqlTransaction transaccion)
+        {
             foreach (var subtipo in subtipos)
             {
                 var sql = @"
@@ -73,10 +79,9 @@ namespace ProyectoExcel.Models.DAO
 
             SELECT IdSubtipo FROM SubtiposValidos WHERE Codigo = @codigo;";
 
-                using var cmd = new SqlCommand(sql, conexion);
+                using var cmd = new SqlCommand(sql, conexion, transaccion);
                 cmd.Parameters.AddWithValue("@codigo", subtipo.Codigo);
 
-                // Ejecuta la consulta y recupera el ID (ya sea el recién insertado o el que ya existía)
                 subtipo.IdSubtipo = (int)await cmd.ExecuteScalarAsync();
             }
 

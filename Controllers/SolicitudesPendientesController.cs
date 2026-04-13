@@ -154,25 +154,9 @@ namespace ProyectoExcel.Controllers
         {
             try
             {
-                var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
-                var idsValidas = new List<int>();
-                foreach (var s in solicitudes)
-                {
-                    var errores = await _validator.ValidarAsync(s);
-                    if (!errores.Any(e => e.Severidad == "ERROR"))
-                    {
-                        idsValidas.Add(s.IdSolicitud);
-                    }
-                }
-
                 var stream = await _excelService.ExportarSolicitudesValidadasAsync();
                 var fileName = $"Solicitudes_Validas_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
-
-                foreach (var id in idsValidas)
-                {
-                    await _solicitudDAO.EliminarSolicitudAsync(id);
-                }
-
+                await _solicitudDAO.EliminarPorValidadaAsync(true);
                 return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
             }
             catch (Exception ex)
@@ -187,25 +171,9 @@ namespace ProyectoExcel.Controllers
         {
             try
             {
-                var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
-                var idsConErrores = new List<int>();
-                foreach (var s in solicitudes)
-                {
-                    var errores = await _validator.ValidarAsync(s);
-                    if (errores.Any(e => e.Severidad == "ERROR"))
-                    {
-                        idsConErrores.Add(s.IdSolicitud);
-                    }
-                }
-
                 var stream = await _excelService.ExportarSolicitudesConErroresAsync();
                 var fileName = $"Solicitudes_ConErrores_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
-
-                foreach (var id in idsConErrores)
-                {
-                    await _solicitudDAO.EliminarSolicitudAsync(id);
-                }
-
+                await _solicitudDAO.EliminarPorValidadaAsync(false);
                 return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
             }
             catch (Exception ex)

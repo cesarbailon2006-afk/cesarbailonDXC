@@ -1,8 +1,8 @@
-using DocumentFormat.OpenXml.Vml.Spreadsheet;
 using Microsoft.Data.SqlClient;
 using ProyectoExcel.Models;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
@@ -18,55 +18,225 @@ namespace ProyectoExcel.Models.DAO
             _detalleDAO = detalleDAO;
         }
 
+        // =====================================================================
+        // INSERCION MASIVA (SqlBulkCopy)
+        // =====================================================================
+
+        /// <summary>
+        /// Inserta solicitudes en lote usando SqlBulkCopy + tabla temporal.
+        /// Abre su propia conexion y transaccion.
+        /// </summary>
         public async Task InsertarListaAsync(List<Solicitud> solicitudes)
         {
+            if (solicitudes.Count == 0) return;
+
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
+            using var transaccion = (SqlTransaction)await conexion.BeginTransactionAsync();
+
+            try
+            {
+                await InsertarListaAsync(solicitudes, conexion, transaccion);
+                await transaccion.CommitAsync();
+            }
+            catch
+            {
+                await transaccion.RollbackAsync();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Inserta solicitudes en lote usando una conexion y transaccion existentes.
+        /// Usado desde CargarExcelController para compartir transaccion con los demas DAOs.
+        /// </summary>
+        public async Task InsertarListaAsync(List<Solicitud> solicitudes, SqlConnection conexion, SqlTransaction transaccion)
+        {
+            if (solicitudes.Count == 0) return;
+
+            // Resolver IdCodigoDePago desde CodigoDePagoObj antes de construir DataTables
+            foreach (var s in solicitudes)
+            {
+                if (s.detalles != null && s.detalles.CodigoDePagoObj != null && s.detalles.CodigoDePagoObj.IdCodigoDePago > 0)
+                {
+                    s.detalles.IdCodigoDePago = s.detalles.CodigoDePagoObj.IdCodigoDePago;
+                }
+            }
+
+            // 1. Crear tabla temporal
+            var sqlCreateTemp = @"
+                CREATE TABLE #TempSolicitudes (
+                    IdSolicitud               INT NOT NULL,
+                    IdEmpleado                INT NOT NULL,
+                    ManagerID                 INT NOT NULL,
+                    RequestType               NVARCHAR(200) NULL,
+                    IdSubtipo                 INT NOT NULL,
+                    DateCreated               DATETIME NULL,
+                    DateFirstSubmitted        DATETIME NULL,
+                    DaysSinceFirstSubmission  INT NOT NULL,
+                    IdCurrentRequestStatus    INT NULL,
+                    CurrentRequestStatusDate  DATETIME NULL,
+                    CurrentRequestStatusDesc  NVARCHAR(500) NULL,
+                    Validada                  BIT NOT NULL
+                )";
+            using (var cmd = new SqlCommand(sqlCreateTemp, conexion, transaccion))
+                await cmd.ExecuteNonQueryAsync();
+
+            // 2. BulkCopy solicitudes a la tabla temporal
+            var dtSolicitudes = BuildSolicitudesDataTable(solicitudes);
+            using (var bulk = new SqlBulkCopy(conexion, SqlBulkCopyOptions.Default, transaccion))
+            {
+                bulk.DestinationTableName = "#TempSolicitudes";
+                bulk.BatchSize = 5000;
+                await bulk.WriteToServerAsync(dtSolicitudes);
+            }
+
+            // 3. INSERT desde temporal a tabla real (solo filas nuevas), capturar IDs insertados
+            var insertedIds = new HashSet<int>();
+            var sqlMerge = @"
+                INSERT INTO Solicitudes
+                    (IdSolicitud, IdEmpleado, ManagerID, RequestType, IdSubtipo, DateCreated,
+                     DateFirstSubmitted, DaysSinceFirstSubmission, IdCurrentRequestStatus,
+                     CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada)
+                OUTPUT inserted.IdSolicitud
+                SELECT t.IdSolicitud, t.IdEmpleado, t.ManagerID, t.RequestType, t.IdSubtipo, t.DateCreated,
+                       t.DateFirstSubmitted, t.DaysSinceFirstSubmission, t.IdCurrentRequestStatus,
+                       t.CurrentRequestStatusDate, t.CurrentRequestStatusDesc, t.Validada
+                FROM #TempSolicitudes t
+                WHERE NOT EXISTS (SELECT 1 FROM Solicitudes s WHERE s.IdSolicitud = t.IdSolicitud)";
+
+            using (var cmd = new SqlCommand(sqlMerge, conexion, transaccion))
+            using (var reader = await cmd.ExecuteReaderAsync())
+            {
+                while (await reader.ReadAsync())
+                    insertedIds.Add(reader.GetInt32(0));
+            }
+
+            // 4. BulkCopy detalles (solo para solicitudes realmente insertadas)
+            var dtDetalles = BuildDetallesDataTable(solicitudes, insertedIds);
+            if (dtDetalles.Rows.Count > 0)
+            {
+                using var bulk = new SqlBulkCopy(conexion, SqlBulkCopyOptions.Default, transaccion);
+                bulk.DestinationTableName = "DetalleSolicitud";
+                bulk.BatchSize = 5000;
+                // Mapear columnas explicitamente (la tabla tiene IdDetalle IDENTITY que no enviamos)
+                bulk.ColumnMappings.Add("IdSolicitud", "IdSolicitud");
+                bulk.ColumnMappings.Add("FechaInicio", "FechaInicio");
+                bulk.ColumnMappings.Add("FechaFin", "FechaFin");
+                bulk.ColumnMappings.Add("HoraInicio", "HoraInicio");
+                bulk.ColumnMappings.Add("IdCodigoDePago", "IdCodigoDePago");
+                bulk.ColumnMappings.Add("AmountInHours", "AmountInHours");
+                bulk.ColumnMappings.Add("SymbolicSourceType", "SymbolicSourceType");
+                bulk.ColumnMappings.Add("SymbolicAmountType", "SymbolicAmountType");
+                bulk.ColumnMappings.Add("UnavailableAmountHours", "UnavailableAmountHours");
+                bulk.ColumnMappings.Add("OverrideShift", "OverrideShift");
+                bulk.ColumnMappings.Add("CreateOpenShift", "CreateOpenShift");
+                bulk.ColumnMappings.Add("AutomaticApproval", "AutomaticApproval");
+                bulk.ColumnMappings.Add("CommentsNotes", "CommentsNotes");
+                await bulk.WriteToServerAsync(dtDetalles);
+            }
+
+            // 5. Limpiar tabla temporal
+            using (var cmd = new SqlCommand("DROP TABLE #TempSolicitudes", conexion, transaccion))
+                await cmd.ExecuteNonQueryAsync();
+        }
+
+        // =====================================================================
+        // HELPERS: Construir DataTables para SqlBulkCopy
+        // =====================================================================
+
+        private static DataTable BuildSolicitudesDataTable(List<Solicitud> solicitudes)
+        {
+            var dt = new DataTable();
+            dt.Columns.Add("IdSolicitud", typeof(int));
+            dt.Columns.Add("IdEmpleado", typeof(int));
+            dt.Columns.Add("ManagerID", typeof(int));
+            dt.Columns.Add("RequestType", typeof(string));
+            dt.Columns.Add("IdSubtipo", typeof(int));
+            dt.Columns.Add("DateCreated", typeof(DateTime));
+            dt.Columns.Add("DateFirstSubmitted", typeof(DateTime));
+            dt.Columns.Add("DaysSinceFirstSubmission", typeof(int));
+            dt.Columns.Add("IdCurrentRequestStatus", typeof(int));
+            dt.Columns.Add("CurrentRequestStatusDate", typeof(DateTime));
+            dt.Columns.Add("CurrentRequestStatusDesc", typeof(string));
+            dt.Columns.Add("Validada", typeof(bool));
 
             foreach (var s in solicitudes)
             {
-                var sql = @"IF NOT EXISTS (SELECT 1 FROM Solicitudes WHERE IdSolicitud = @id)
-            INSERT INTO Solicitudes 
-            (IdSolicitud, IdEmpleado, ManagerID, RequestType, IdSubtipo, DateCreated, 
-             DateFirstSubmitted, DaysSinceFirstSubmission, IdCurrentRequestStatus, CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada) 
-            VALUES (@id, @idEmp, @idMan, @reqType, @idSubtipo, @dCre, @dSub, @days, @idStatus, @statusDate, @statusDesc, @validada)";
-
-                using var cmd = new SqlCommand(sql, conexion);
-                cmd.Parameters.AddWithValue("@id", s.IdSolicitud);
-                cmd.Parameters.AddWithValue("@idEmp", s.IdEmpleado);
-                cmd.Parameters.AddWithValue("@idMan", s.ManagerID);
-                cmd.Parameters.AddWithValue("@reqType", s.RequestType ?? (object)DBNull.Value);
-                
-               
-                cmd.Parameters.AddWithValue("@idSubtipo", s.SubtipoObj.IdSubtipo);
-
-                cmd.Parameters.AddWithValue("@dCre", s.DateCreated ?? (object)DBNull.Value);
-                cmd.Parameters.AddWithValue("@dSub", s.DateFirstSubmitted ?? (object)DBNull.Value);
-                cmd.Parameters.AddWithValue("@days", s.DaysSinceFirstSubmission);
-
+                // Resolver IdCurrentRequestStatus con la misma logica cascading del codigo original
+                object idStatus;
                 if (s.CurrentRequestStatusObj != null && s.CurrentRequestStatusObj.IdCurrentRequestStatus > 0)
-                    cmd.Parameters.AddWithValue("@idStatus", s.CurrentRequestStatusObj.IdCurrentRequestStatus);
+                    idStatus = s.CurrentRequestStatusObj.IdCurrentRequestStatus;
                 else if (s.IdCurrentRequestStatus.HasValue)
-                    cmd.Parameters.AddWithValue("@idStatus", s.IdCurrentRequestStatus.Value);
+                    idStatus = s.IdCurrentRequestStatus.Value;
                 else
-                    cmd.Parameters.AddWithValue("@idStatus", DBNull.Value);
+                    idStatus = DBNull.Value;
 
-                cmd.Parameters.AddWithValue("@statusDate", s.CurrentRequestStatusDate ?? (object)DBNull.Value);
-                cmd.Parameters.AddWithValue("@statusDesc", s.CurrentRequestStatusDesc ?? (object)DBNull.Value);
-                cmd.Parameters.AddWithValue("@validada", s.Validada);
-
-                int rowsAffected = await cmd.ExecuteNonQueryAsync();
-
-                if (rowsAffected > 0 && s.detalles != null)
-                {
-                    if (s.detalles.CodigoDePagoObj != null && s.detalles.CodigoDePagoObj.IdCodigoDePago > 0)
-                    {
-                        s.detalles.IdCodigoDePago = s.detalles.CodigoDePagoObj.IdCodigoDePago;
-                    }
-                    await _detalleDAO.InsertarAsync(s.detalles, conexion);
-                }
+                dt.Rows.Add(
+                    s.IdSolicitud,
+                    s.IdEmpleado,
+                    s.ManagerID,
+                    (object?)s.RequestType ?? DBNull.Value,
+                    s.SubtipoObj?.IdSubtipo ?? 0,
+                    (object?)s.DateCreated ?? DBNull.Value,
+                    (object?)s.DateFirstSubmitted ?? DBNull.Value,
+                    s.DaysSinceFirstSubmission,
+                    idStatus,
+                    (object?)s.CurrentRequestStatusDate ?? DBNull.Value,
+                    (object?)s.CurrentRequestStatusDesc ?? DBNull.Value,
+                    s.Validada
+                );
             }
+
+            return dt;
         }
+
+        private static DataTable BuildDetallesDataTable(List<Solicitud> solicitudes, HashSet<int> insertedIds)
+        {
+            var dt = new DataTable();
+            dt.Columns.Add("IdSolicitud", typeof(int));
+            dt.Columns.Add("FechaInicio", typeof(DateTime));
+            dt.Columns.Add("FechaFin", typeof(DateTime));
+            dt.Columns.Add("HoraInicio", typeof(TimeSpan));
+            dt.Columns.Add("IdCodigoDePago", typeof(int));
+            dt.Columns.Add("AmountInHours", typeof(decimal));
+            dt.Columns.Add("SymbolicSourceType", typeof(string));
+            dt.Columns.Add("SymbolicAmountType", typeof(string));
+            dt.Columns.Add("UnavailableAmountHours", typeof(decimal));
+            dt.Columns.Add("OverrideShift", typeof(bool));
+            dt.Columns.Add("CreateOpenShift", typeof(bool));
+            dt.Columns.Add("AutomaticApproval", typeof(bool));
+            dt.Columns.Add("CommentsNotes", typeof(string));
+
+            foreach (var s in solicitudes)
+            {
+                if (s.detalles == null || !insertedIds.Contains(s.IdSolicitud))
+                    continue;
+
+                var d = s.detalles;
+                dt.Rows.Add(
+                    s.IdSolicitud,
+                    (object?)d.FechaInicio ?? DBNull.Value,
+                    (object?)d.FechaFin ?? DBNull.Value,
+                    d.HoraInicio,
+                    d.IdCodigoDePago.HasValue && d.IdCodigoDePago > 0 ? d.IdCodigoDePago.Value : DBNull.Value,
+                    d.AmountInHours,
+                    (object?)d.SymbolicSourceType ?? DBNull.Value,
+                    (object?)d.SymbolicAmountType ?? DBNull.Value,
+                    d.UnavailableAmountHours,
+                    d.OverrideShift,
+                    d.CreateOpenShift,
+                    d.AutomaticApproval,
+                    (object?)d.CommentsNotes ?? DBNull.Value
+                );
+            }
+
+            return dt;
+        }
+
+        // =====================================================================
+        // CONSULTAS
+        // =====================================================================
 
         public async Task<List<Solicitud>> ObtenerTodasAsync()
         {
@@ -75,10 +245,10 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-        SELECT 
-            s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, 
-            s.IdSubtipo, sv.Codigo as CodigoSubtipo, 
-            s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
+        SELECT
+            s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType,
+            s.IdSubtipo, sv.Codigo as CodigoSubtipo,
+            s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission,
             s.IdCurrentRequestStatus, cre.Nombre as CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
             e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
             m.ManagerName, m.ManagerEmail,
@@ -128,10 +298,10 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-        SELECT 
-            s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, 
-            s.IdSubtipo, sv.Codigo as CodigoSubtipo, 
-            s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission, 
+        SELECT
+            s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType,
+            s.IdSubtipo, sv.Codigo as CodigoSubtipo,
+            s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission,
             s.IdCurrentRequestStatus, cre.Nombre as CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
             e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
             m.ManagerName, m.ManagerEmail,
@@ -156,30 +326,32 @@ namespace ProyectoExcel.Models.DAO
             return null;
         }
 
+        // =====================================================================
+        // ACTUALIZACION
+        // =====================================================================
+
         public async Task ActualizarAsync(Solicitud solicitud)
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            var sqlSol = @"UPDATE Solicitudes 
-                   SET IdSubtipo = @idSubtipo, 
-                       DateCreated = @dCre, 
-                       DateFirstSubmitted = @dSub, 
-                       IdCurrentRequestStatus = @idStatus, 
-                       CurrentRequestStatusDate = @statusDate 
+            var sqlSol = @"UPDATE Solicitudes
+                   SET IdSubtipo = @idSubtipo,
+                       DateCreated = @dCre,
+                       DateFirstSubmitted = @dSub,
+                       IdCurrentRequestStatus = @idStatus,
+                       CurrentRequestStatusDate = @statusDate
                    WHERE IdSolicitud = @id";
 
             using var cmd1 = new SqlCommand(sqlSol, conexion);
             cmd1.Parameters.AddWithValue("@id", solicitud.IdSolicitud);
 
-            
             if (solicitud.IdSubtipo > 0)
                 cmd1.Parameters.AddWithValue("@idSubtipo", solicitud.IdSubtipo);
             else if (solicitud.SubtipoObj != null && solicitud.SubtipoObj.IdSubtipo > 0)
                 cmd1.Parameters.AddWithValue("@idSubtipo", solicitud.SubtipoObj.IdSubtipo);
             else
                 cmd1.Parameters.AddWithValue("@idSubtipo", DBNull.Value);
-            
 
             cmd1.Parameters.AddWithValue("@dCre", solicitud.DateCreated ?? (object)DBNull.Value);
             cmd1.Parameters.AddWithValue("@dSub", solicitud.DateFirstSubmitted ?? (object)DBNull.Value);
@@ -236,6 +408,13 @@ namespace ProyectoExcel.Models.DAO
             }
         }
 
+        // =====================================================================
+        // ELIMINACION
+        // =====================================================================
+
+        /// <summary>
+        /// Elimina una sola solicitud y su detalle. Conservado para usos puntuales.
+        /// </summary>
         public async Task EliminarSolicitudAsync(int idSolicitud)
         {
             using var conexion = _db.GetConnection();
@@ -252,14 +431,76 @@ namespace ProyectoExcel.Models.DAO
             await cmdSolicitud.ExecuteNonQueryAsync();
         }
 
-        // METODO AUXILIAR PARA MAPEAR 
+        /// <summary>
+        /// Elimina en lote todas las solicitudes (y sus detalles) segun el estado de Validada.
+        /// Usado por DescargarValidas (true) y DescargarConErrores (false).
+        /// </summary>
+        public async Task EliminarPorValidadaAsync(bool validada)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sqlDet = "DELETE FROM DetalleSolicitud WHERE IdSolicitud IN (SELECT IdSolicitud FROM Solicitudes WHERE Validada = @v)";
+            using (var cmd = new SqlCommand(sqlDet, conexion))
+            {
+                cmd.Parameters.AddWithValue("@v", validada);
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            var sqlSol = "DELETE FROM Solicitudes WHERE Validada = @v";
+            using (var cmd = new SqlCommand(sqlSol, conexion))
+            {
+                cmd.Parameters.AddWithValue("@v", validada);
+                await cmd.ExecuteNonQueryAsync();
+            }
+        }
+
+        /// <summary>
+        /// Elimina en lote solicitudes por lista de IDs. Chunking automatico a 2000 parametros.
+        /// </summary>
+        public async Task EliminarSolicitudesAsync(List<int> ids)
+        {
+            if (ids.Count == 0) return;
+
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            foreach (var chunk in ids.Chunk(2000))
+            {
+                var paramNames = new string[chunk.Length];
+                for (int i = 0; i < chunk.Length; i++)
+                    paramNames[i] = $"@id{i}";
+                var inClause = string.Join(",", paramNames);
+
+                var sqlDet = $"DELETE FROM DetalleSolicitud WHERE IdSolicitud IN ({inClause})";
+                using (var cmd = new SqlCommand(sqlDet, conexion))
+                {
+                    for (int i = 0; i < chunk.Length; i++)
+                        cmd.Parameters.AddWithValue($"@id{i}", chunk[i]);
+                    await cmd.ExecuteNonQueryAsync();
+                }
+
+                var sqlSol = $"DELETE FROM Solicitudes WHERE IdSolicitud IN ({inClause})";
+                using (var cmd = new SqlCommand(sqlSol, conexion))
+                {
+                    for (int i = 0; i < chunk.Length; i++)
+                        cmd.Parameters.AddWithValue($"@id{i}", chunk[i]);
+                    await cmd.ExecuteNonQueryAsync();
+                }
+            }
+        }
+
+        // =====================================================================
+        // METODO AUXILIAR PARA MAPEAR
+        // =====================================================================
+
         private Solicitud MapearSolicitud(SqlDataReader reader)
         {
             var ordIdSolicitud = reader.GetOrdinal("IdSolicitud");
             var ordIdEmpleado = reader.GetOrdinal("IdEmpleado");
             var ordManagerID = reader.GetOrdinal("ManagerID");
             var ordRequestType = reader.GetOrdinal("RequestType");
-            
+
             var ordIdSubtipo = reader.GetOrdinal("IdSubtipo");
             var ordCodigoSubtipo = reader.GetOrdinal("CodigoSubtipo");
 
