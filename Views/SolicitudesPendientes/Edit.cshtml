@@ -11,22 +11,23 @@
 
 @section Styles {
 <style>
-    .edit-page { display: flex; flex-direction: column; height: calc(100vh - 120px); }
-    .edit-page .cards-row { flex: 1; min-height: 0; }
-    .edit-page .cards-row > div { height: 100%; }
-    .edit-page .cards-row .card { height: 100%; display: flex; flex-direction: column; }
-    .edit-page .cards-row .card .card-body { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; padding: 1rem 1.2rem; }
-    .edit-page .card-header { padding: 0.6rem 1.2rem; }
-    .edit-page .col-stack { display: flex; flex-direction: column; height: 100%; gap: 0.5rem; }
-    .edit-page .col-stack .card { flex: 1; }
-    .edit-page .row.field { margin-bottom: 0.3rem; }
-    .edit-page .col-form-label-sm { padding-top: 0.25rem; padding-bottom: 0.25rem; font-size: 0.88rem; }
-    .edit-page .form-control-sm, .edit-page .form-select-sm { padding: 0.35rem 0.6rem; font-size: 0.88rem; }
-    .edit-page .form-control-plaintext { padding-top: 0.25rem; padding-bottom: 0.25rem; font-size: 0.88rem; }
-    .edit-page hr { margin: 0.5rem 0; }
-    .edit-page textarea { resize: none; flex: 1; }
-    .edit-page .comments-col { display: flex; flex-direction: column; height: 100%; }
-    .edit-page .comments-col textarea { flex: 1; min-height: 100px; }
+    .edit-page { height: calc(100vh - 120px); display: flex; flex-direction: column; }
+    .edit-page form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .edit-page .top-row { flex: 0 0 auto; }
+    .edit-page .bottom-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .edit-page .bottom-card .card { flex: 1; display: flex; flex-direction: column; }
+    .edit-page .bottom-card .card .card-body { flex: 1; }
+    .edit-page .card-body { padding: 0.4rem 1.2rem; }
+    .edit-page .card-header { padding: 0.35rem 1.2rem; }
+    .edit-page .top-row .card-body { padding: 0.25rem 1rem; }
+    .edit-page .top-row .row.field { margin-bottom: 0; }
+    .edit-page .row.field { margin-bottom: 0.35rem; }
+    .edit-page label { font-size: 0.86rem; }
+    .edit-page .form-control-sm, .edit-page .form-select-sm { padding: 0.35rem 0.7rem; font-size: 0.86rem; }
+    .edit-page .form-control-plaintext { padding-top: 0.15rem; padding-bottom: 0.15rem; font-size: 0.86rem; }
+    .edit-page hr { margin: 0.4rem 0; }
+    .edit-page textarea { resize: none; }
+    .edit-page .sub-title { font-size: 0.82rem; color: #5200b3; font-weight: 700; border-bottom: 1px solid #eee; padding-bottom: 0.25rem; margin-bottom: 0.5rem; }
 </style>
 }
 
@@ -39,160 +40,153 @@
         <!-- Header -->
         <div class="d-flex justify-content-between align-items-center mb-2">
             <div class="d-flex align-items-center gap-2">
-                <div class="icon" style="width:30px; height:30px; background:linear-gradient(135deg,#5200b3,#7b2ff2); border-radius:8px; display:flex; align-items:center; justify-content:center;">
+                <div style="width:30px; height:30px; background:linear-gradient(135deg,#5200b3,#7b2ff2); border-radius:8px; display:flex; align-items:center; justify-content:center;">
                     <i class="bi bi-pencil-square text-white" style="font-size:0.85rem;"></i>
                 </div>
                 <h5 class="mb-0" style="font-size:1.05rem;">Editar Solicitud #@Model.IdSolicitud</h5>
                 @if (Model.Validada)
-                {
-                    <span class="badge bg-success">Validada</span>
-                }
+                { <span class="badge bg-success">Validada</span> }
                 else
-                {
-                    <span class="badge bg-warning text-dark">Pendiente</span>
-                }
+                { <span class="badge bg-warning text-dark">Pendiente</span> }
             </div>
             <div class="d-flex gap-2">
                 <a asp-action="Index" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Cancelar</a>
-                <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check-lg me-1"></i>Guardar</button>
+                <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check-lg me-1"></i>Guardar Cambios</button>
             </div>
         </div>
 
-        <!-- Todas las secciones en una fila -->
-        <div class="row g-2 cards-row">
-
-            <!-- Col 1: Empleado + Manager apilados -->
-            <div class="col-lg-3">
-            <div class="col-stack">
-                <!-- Empleado -->
-                <div class="card">
-                    <div class="card-header bg-dark text-white">
-                        <h6 class="mb-0 fw-bold" style="font-size:0.82rem;"><i class="bi bi-person me-1"></i>Empleado</h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="row field align-items-center">
-                            <label asp-for="IdEmpleado" class="col-4 col-form-label col-form-label-sm fw-bold">ID:</label>
-                            <div class="col-8"><input asp-for="IdEmpleado" class="form-control-plaintext form-control-sm" readonly /></div>
-                        </div>
-                        <div class="row field align-items-center">
-                            <label asp-for="Empleado.NombreEmpleado" class="col-4 col-form-label col-form-label-sm fw-bold">Nombre:</label>
-                            <div class="col-8"><input asp-for="Empleado.NombreEmpleado" class="form-control-plaintext form-control-sm" readonly /></div>
-                        </div>
-                        <div class="row field align-items-center">
-                            <label asp-for="Empleado.EmployeeEmail" class="col-4 col-form-label col-form-label-sm fw-bold">Email:</label>
-                            <div class="col-8"><input asp-for="Empleado.EmployeeEmail" class="form-control-plaintext form-control-sm" type="email" readonly /></div>
-                        </div>
-                        <div class="row field align-items-center">
-                            <label asp-for="Empleado.CurrentEmployeePayrule" class="col-4 col-form-label col-form-label-sm fw-bold">Payrule:</label>
-                            <div class="col-8"><input asp-for="Empleado.CurrentEmployeePayrule" class="form-control-plaintext form-control-sm" readonly /></div>
-                        </div>
-                    </div>
-                </div>
-                <!-- Manager -->
-                <div class="card">
-                    <div class="card-header bg-dark text-white">
-                        <h6 class="mb-0 fw-bold" style="font-size:0.82rem;"><i class="bi bi-person-badge me-1"></i>Manager</h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="row field align-items-center">
-                            <label asp-for="ManagerID" class="col-4 col-form-label col-form-label-sm fw-bold">ID:</label>
-                            <div class="col-8"><input asp-for="ManagerID" class="form-control-plaintext form-control-sm" readonly /></div>
-                        </div>
-                        <div class="row field align-items-center">
-                            <label asp-for="Manager.ManagerName" class="col-4 col-form-label col-form-label-sm fw-bold">Nombre:</label>
-                            <div class="col-8"><input asp-for="Manager.ManagerName" class="form-control-plaintext form-control-sm" readonly /></div>
-                        </div>
-                        <div class="row field align-items-center">
-                            <label asp-for="Manager.ManagerEmail" class="col-4 col-form-label col-form-label-sm fw-bold">Email:</label>
-                            <div class="col-8"><input asp-for="Manager.ManagerEmail" class="form-control-plaintext form-control-sm" type="email" readonly /></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            </div>
-
-            <!-- Col 2: Estado y Fechas -->
-            <div class="col-lg-4">
+        <!-- Fila 1: Empleado + Manager -->
+        <div class="row g-2 mb-2 top-row">
+            <div class="col-md-6">
                 <div class="card h-100">
                     <div class="card-header bg-dark text-white">
-                        <h6 class="mb-0 fw-bold" style="font-size:0.82rem;"><i class="bi bi-calendar-event me-1"></i>Estado y Fechas</h6>
+                        <h6 class="mb-0 fw-bold" style="font-size:0.82rem;"><i class="bi bi-person me-1"></i>1. Datos del Empleado</h6>
                     </div>
                     <div class="card-body">
                         <div class="row field align-items-center">
-                            <label asp-for="IdSubtipo" class="col-5 col-form-label col-form-label-sm fw-bold">Subtipo:</label>
-                            <div class="col-7">
-                                <select asp-for="IdSubtipo" asp-items="ViewBag.Subtipos" class="form-select form-select-sm" required>
-                                    <option value="">-- Subtipo --</option>
-                                </select>
-                            </div>
+                            <label asp-for="IdEmpleado" class="col-sm-4 col-form-label col-form-label-sm fw-bold">Id Empleado:</label>
+                            <div class="col-sm-8"><input asp-for="IdEmpleado" class="form-control-plaintext form-control-sm" readonly /></div>
                         </div>
                         <div class="row field align-items-center">
-                            <label class="col-5 col-form-label col-form-label-sm fw-bold">Estado:</label>
-                            <div class="col-7">
-                                <select asp-for="IdCurrentRequestStatus" asp-items="ViewBag.Estados" class="form-select form-select-sm">
-                                    <option value="">-- Estado --</option>
-                                </select>
-                            </div>
-                        </div>
-                        <hr />
-                        <div class="row field align-items-center">
-                            <label asp-for="DateCreated" class="col-5 col-form-label col-form-label-sm fw-bold">Fecha Creacion:</label>
-                            <div class="col-7"><input asp-for="DateCreated" type="date" value="@(Model.DateCreated?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" required /></div>
+                            <label asp-for="Empleado.NombreEmpleado" class="col-sm-4 col-form-label col-form-label-sm fw-bold">Nombre:</label>
+                            <div class="col-sm-8"><input asp-for="Empleado.NombreEmpleado" class="form-control-plaintext form-control-sm" readonly /></div>
                         </div>
                         <div class="row field align-items-center">
-                            <label asp-for="DateFirstSubmitted" class="col-5 col-form-label col-form-label-sm fw-bold">Primer Envio:</label>
-                            <div class="col-7"><input asp-for="DateFirstSubmitted" type="date" value="@Model.DateFirstSubmitted?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required /></div>
+                            <label asp-for="Empleado.EmployeeEmail" class="col-sm-4 col-form-label col-form-label-sm fw-bold">Email:</label>
+                            <div class="col-sm-8"><input asp-for="Empleado.EmployeeEmail" class="form-control-plaintext form-control-sm" type="email" readonly /></div>
                         </div>
                         <div class="row field align-items-center">
-                            <label asp-for="CurrentRequestStatusDate" class="col-5 col-form-label col-form-label-sm fw-bold">Fecha Estado:</label>
-                            <div class="col-7"><input asp-for="CurrentRequestStatusDate" type="date" value="@Model.CurrentRequestStatusDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required /></div>
+                            <label asp-for="Empleado.CurrentEmployeePayrule" class="col-sm-4 col-form-label col-form-label-sm fw-bold">Payrule:</label>
+                            <div class="col-sm-8"><input asp-for="Empleado.CurrentEmployeePayrule" class="form-control-plaintext form-control-sm" readonly /></div>
                         </div>
                     </div>
                 </div>
             </div>
-
-            <!-- Col 3: Tiempos, Pago y Comentarios -->
-            <div class="col-lg-5">
+            <div class="col-md-6">
                 <div class="card h-100">
                     <div class="card-header bg-dark text-white">
-                        <h6 class="mb-0 fw-bold" style="font-size:0.82rem;"><i class="bi bi-credit-card me-1"></i>Tiempos, Pago y Comentarios</h6>
+                        <h6 class="mb-0 fw-bold" style="font-size:0.82rem;"><i class="bi bi-person-badge me-1"></i>2. Datos del Manager</h6>
                     </div>
                     <div class="card-body">
-                        <div class="row h-100">
-                            <div class="col-6 border-end pe-2 d-flex flex-column justify-content-space-evenly">
-                                <div class="row field align-items-center">
-                                    <label asp-for="detalles.FechaInicio" class="col-5 col-form-label col-form-label-sm fw-bold">F. Inicio:</label>
-                                    <div class="col-7">
-                                        <input asp-for="detalles.FechaInicio" type="date" value="@(Model.detalles?.FechaInicio != DateTime.MinValue ? Model.detalles?.FechaInicio?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm" required />
-                                    </div>
-                                </div>
-                                <div class="row field align-items-center">
-                                    <label asp-for="detalles.FechaFin" class="col-5 col-form-label col-form-label-sm fw-bold">F. Fin:</label>
-                                    <div class="col-7">
-                                        <input asp-for="detalles.FechaFin" type="date" value="@(Model.detalles?.FechaFin != DateTime.MinValue ? Model.detalles?.FechaFin?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm" required />
-                                    </div>
-                                </div>
-                                <div class="row field align-items-center">
-                                    <label class="col-5 col-form-label col-form-label-sm fw-bold">Cod. Pago:</label>
-                                    <div class="col-7">
-                                        <select asp-for="detalles.IdCodigoDePago" asp-items="ViewBag.CodigosPago" class="form-select form-select-sm">
-                                            <option value="">-- Codigo --</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="row field align-items-center">
-                                    <label asp-for="detalles.AmountInHours" class="col-5 col-form-label col-form-label-sm fw-bold">Horas:</label>
-                                    <div class="col-7">
-                                        <input asp-for="detalles.AmountInHours" type="number" step="any" class="form-control form-control-sm" required />
-                                    </div>
+                        <div class="row field align-items-center">
+                            <label asp-for="ManagerID" class="col-sm-4 col-form-label col-form-label-sm fw-bold">Manager ID:</label>
+                            <div class="col-sm-8"><input asp-for="ManagerID" class="form-control-plaintext form-control-sm" readonly /></div>
+                        </div>
+                        <div class="row field align-items-center">
+                            <label asp-for="Manager.ManagerName" class="col-sm-4 col-form-label col-form-label-sm fw-bold">Nombre:</label>
+                            <div class="col-sm-8"><input asp-for="Manager.ManagerName" class="form-control-plaintext form-control-sm" readonly /></div>
+                        </div>
+                        <div class="row field align-items-center">
+                            <label asp-for="Manager.ManagerEmail" class="col-sm-4 col-form-label col-form-label-sm fw-bold">Email:</label>
+                            <div class="col-sm-8"><input asp-for="Manager.ManagerEmail" class="form-control-plaintext form-control-sm" type="email" readonly /></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Fila 2: Informacion de la Solicitud (ancho completo) -->
+        <div class="bottom-card">
+            <div class="card">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold" style="font-size:0.82rem;"><i class="bi bi-clipboard-data me-1"></i>3. Informacion de la Solicitud y Detalles</h6>
+                    @if (Model.Validada)
+                    { <span class="badge bg-success">Validada</span> }
+                    else
+                    { <span class="badge bg-warning text-dark">Pendiente</span> }
+                </div>
+                <div class="card-body">
+                    <div class="row h-100">
+                        <!-- Izquierda: Estado y Fechas -->
+                        <div class="col-md-6 border-end pe-4">
+                            <h6 class="sub-title">Datos de Estado y Fechas</h6>
+                            <div class="row field align-items-center">
+                                <label asp-for="IdSubtipo" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Subtipo Peticion:</label>
+                                <div class="col-sm-7">
+                                    <select asp-for="IdSubtipo" asp-items="ViewBag.Subtipos" class="form-select form-select-sm" required>
+                                        <option value="">-- Subtipo --</option>
+                                    </select>
                                 </div>
                             </div>
-                            <div class="col-6 ps-2 comments-col">
-                                <label asp-for="detalles.CommentsNotes" class="col-form-label col-form-label-sm fw-bold">Comentarios / Notas:</label>
-                                <textarea asp-for="detalles.CommentsNotes" class="form-control form-control-sm @(commentsErrors.Any(e => e.Severidad == "ERROR") ? "border-danger" : commentsErrors.Any() ? "border-warning" : "")" rows="5" placeholder="Comentario" required></textarea>
+                            <div class="row field align-items-center">
+                                <label class="col-sm-5 col-form-label col-form-label-sm fw-bold">Current Request Status:</label>
+                                <div class="col-sm-7">
+                                    <select asp-for="IdCurrentRequestStatus" asp-items="ViewBag.Estados" class="form-select form-select-sm">
+                                        <option value="">-- Estado --</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <hr />
+                            <div class="row field align-items-center">
+                                <label asp-for="DateCreated" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Creacion:</label>
+                                <div class="col-sm-7"><input asp-for="DateCreated" type="date" value="@(Model.DateCreated?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" required /></div>
+                            </div>
+                            <div class="row field align-items-center">
+                                <label asp-for="DateFirstSubmitted" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Primer Envio:</label>
+                                <div class="col-sm-7"><input asp-for="DateFirstSubmitted" type="date" value="@Model.DateFirstSubmitted?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required /></div>
+                            </div>
+                            <div class="row field align-items-center">
+                                <label asp-for="CurrentRequestStatusDate" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Estado:</label>
+                                <div class="col-sm-7"><input asp-for="CurrentRequestStatusDate" type="date" value="@Model.CurrentRequestStatusDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required /></div>
+                            </div>
+                        </div>
+
+                        <!-- Derecha: Tiempos, Pago y Comentarios -->
+                        <div class="col-md-6 ps-4">
+                            <h6 class="sub-title">Tiempos y Codigos de Pago</h6>
+                            <div class="row field align-items-center">
+                                <label asp-for="detalles.FechaInicio" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Inicio:</label>
+                                <div class="col-sm-7">
+                                    <input asp-for="detalles.FechaInicio" type="date" value="@(Model.detalles?.FechaInicio != DateTime.MinValue ? Model.detalles?.FechaInicio?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm" required />
+                                </div>
+                            </div>
+                            <div class="row field align-items-center">
+                                <label asp-for="detalles.FechaFin" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Fin:</label>
+                                <div class="col-sm-7">
+                                    <input asp-for="detalles.FechaFin" type="date" value="@(Model.detalles?.FechaFin != DateTime.MinValue ? Model.detalles?.FechaFin?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm" required />
+                                </div>
+                            </div>
+                            <div class="row field align-items-center">
+                                <label class="col-sm-5 col-form-label col-form-label-sm fw-bold">Codigo de Pago:</label>
+                                <div class="col-sm-7">
+                                    <select asp-for="detalles.IdCodigoDePago" asp-items="ViewBag.CodigosPago" class="form-select form-select-sm">
+                                        <option value="">-- Codigo --</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="row field align-items-center">
+                                <label asp-for="detalles.AmountInHours" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Total Horas:</label>
+                                <div class="col-sm-7">
+                                    <input asp-for="detalles.AmountInHours" type="number" step="any" class="form-control form-control-sm" required />
+                                </div>
+                            </div>
+                            <hr />
+                            <div>
+                                <label asp-for="detalles.CommentsNotes" class="col-form-label col-form-label-sm fw-bold py-0 mb-1">Comentarios / Notas:</label>
+                                <textarea asp-for="detalles.CommentsNotes" rows="2" class="form-control form-control-sm @(commentsErrors.Any(e => e.Severidad == "ERROR") ? "border-danger" : commentsErrors.Any() ? "border-warning" : "")" placeholder="Comentario" required></textarea>
                                 @foreach (var w in commentsErrors)
                                 {
-                                    <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.75rem;">
+                                    <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
                                         <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
                                     </small>
                                 }
