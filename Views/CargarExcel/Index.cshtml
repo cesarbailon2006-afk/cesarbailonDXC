@@ -1,117 +1,244 @@
-﻿@{
+@{
     ViewData["Title"] = "Subir Excel";
 }
 
 @section Styles {
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            corePlugins: {
-                preflight: false
-            },
-            important: '#cargar-excel-view'
-        }
-    </script>
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@@400;600;700;800&family=Inter:wght@@400;500;600&display=swap" rel="stylesheet" />
     <style>
-        .font-manrope { font-family: 'Manrope', sans-serif; }
-        .font-inter { font-family: 'Inter', sans-serif; }
-        .drop-zone-active {
-            border-color: rgba(0, 75, 202, 0.6) !important;
-            background-color: rgba(219, 225, 255, 0.3) !important;
+        .upload-card {
+            background: #fff;
+            border-radius: 18px;
+            box-shadow: 0 8px 32px rgba(82, 0, 179, 0.08);
+            overflow: hidden;
+            max-width: 520px;
+            margin: 0 auto;
         }
+
+        .upload-header {
+            background: linear-gradient(135deg, #2d0066, #5200b3);
+            padding: 2rem 2.2rem;
+            color: #fff;
+        }
+
+        .upload-header h1 {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin: 0 0 0.3rem 0;
+            letter-spacing: -0.3px;
+        }
+
+        .upload-header p {
+            font-size: 0.8rem;
+            opacity: 0.7;
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .upload-body {
+            padding: 2.2rem;
+        }
+
+        .drop-zone {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px dashed #d4c8e6;
+            background: #faf8fd;
+            border-radius: 14px;
+            padding: 3rem 2rem;
+            transition: all 0.25s ease;
+            cursor: pointer;
+        }
+
+        .drop-zone:hover {
+            border-color: #7b2ff2;
+            background: #f3edfc;
+        }
+
+        .drop-zone-active {
+            border-color: #7b2ff2 !important;
+            background: #ede5fa !important;
+        }
+
         .drop-zone-loaded {
             border-color: #22c55e !important;
             border-style: solid !important;
-            background-color: #f0fdf4 !important;
+            background: #f0fdf4 !important;
+        }
+
+        .drop-icon {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, #5200b3, #7b2ff2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1rem;
+            box-shadow: 0 6px 18px rgba(82, 0, 179, 0.2);
+        }
+
+        .drop-icon-success {
+            background: linear-gradient(135deg, #16a34a, #22c55e);
+            box-shadow: 0 6px 18px rgba(22, 163, 74, 0.2);
+        }
+
+        .drop-text {
+            font-weight: 500;
+            color: #444;
+            font-size: 0.95rem;
+        }
+
+        .drop-subtext {
+            font-size: 0.85rem;
+            color: #999;
+            margin-top: 0.3rem;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.9rem;
+            margin-top: 0.4rem;
+            word-break: break-all;
+            text-align: center;
+        }
+
+        .change-link {
+            font-size: 0.82rem;
+            color: #7b2ff2;
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 0;
+            margin-top: 0.5rem;
+            text-decoration: underline;
+        }
+
+        .change-link:hover {
+            color: #5200b3;
+        }
+
+        .btn-upload {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #5200b3, #7b2ff2);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            box-shadow: 0 4px 16px rgba(82, 0, 179, 0.25);
+            margin-top: 1.8rem;
+        }
+
+        .btn-upload:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(82, 0, 179, 0.35);
+            background: linear-gradient(135deg, #3a0080, #6b1ff0);
+        }
+
+        .error-box {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 12px;
+            padding: 1rem 1.2rem;
+            color: #991b1b;
+            font-size: 0.9rem;
+            margin-top: 1.2rem;
+        }
+
+        .toast-custom {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 9999;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
+            padding: 16px 24px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateX(120%);
+            transition: transform 0.4s ease;
         }
     </style>
 }
 
-<div id="cargar-excel-view">
-<main class="flex-grow flex items-center justify-center px-6 py-12 font-inter">
-    <div class="w-full max-w-xl bg-white rounded-xl shadow-[0_20px_40px_rgba(25,28,30,0.06)] overflow-hidden">
-
-        <!-- Header Section with Tonal Shift -->
-        <div class="bg-[#e0e3e5] px-8 py-6">
-            <h1 class="text-lg font-manrope font-bold text-[#191c1e] tracking-tight">
-                Subir Excel para Validar
-            </h1>
-            <p class="text-xs font-inter text-[#737687] mt-1 uppercase tracking-wider font-semibold">
-                Formatos soportados: .xlsx, .xls
-            </p>
+<div class="d-flex justify-content-center align-items-center" style="min-height: calc(100vh - 200px);">
+    <div class="upload-card">
+        <div class="upload-header">
+            <h1><i class="bi bi-file-earmark-spreadsheet me-2"></i>Subir Excel para Validar</h1>
+            <p>Formatos soportados: .xlsx, .xls</p>
         </div>
 
-        <!-- Content Area -->
-        <div class="p-8 space-y-8">
-            <form asp-controller="CargarExcel" asp-action="ProcesarArchivo" method="post" enctype="multipart/form-data" class="space-y-8">
+        <div class="upload-body">
+            <form asp-controller="CargarExcel" asp-action="ProcesarArchivo" method="post" enctype="multipart/form-data">
 
-                <!-- Drag and Drop Zone -->
-                <div id="dropZone"
-                     class="group relative flex flex-col items-center justify-center border-2 border-dashed border-[#c2c6d9]/30 bg-[#f2f4f6] rounded-lg p-12 transition-all hover:border-[#004bca]/40 cursor-pointer">
+                <div id="dropZone" class="drop-zone">
                     <!-- Estado: sin archivo -->
                     <div id="stateEmpty">
-                        <div class="flex flex-col items-center">
-                            <div class="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm mb-4">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#004bca" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <div class="d-flex flex-column align-items-center">
+                            <div class="drop-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                                </svg>
                             </div>
-                            <div class="text-center">
-                                <p class="font-inter text-[#424656] font-medium">Arrastra y suelta tu archivo aquí</p>
-                                <p class="font-inter text-sm text-[#737687] mt-1">o haz clic para explorar tus carpetas</p>
-                            </div>
+                            <span class="drop-text">Arrastra y suelta tu archivo aqui</span>
+                            <span class="drop-subtext">o haz clic para explorar tus carpetas</span>
                         </div>
                     </div>
                     <!-- Estado: archivo cargado -->
-                    <div id="stateLoaded" class="hidden">
-                        <div class="flex flex-col items-center">
-                            <div class="w-14 h-14 bg-white rounded-full flex items-center justify-center shadow-sm mb-3">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    <div id="stateLoaded" class="d-none">
+                        <div class="d-flex flex-column align-items-center">
+                            <div class="drop-icon drop-icon-success">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                                </svg>
                             </div>
-                            <p class="font-inter text-[#166534] font-semibold text-sm">Archivo cargado correctamente</p>
-                            <p id="fileName" class="font-inter text-[#424656] font-medium text-sm mt-1 break-all text-center px-4"></p>
-                            <button type="button" id="btnChangeFile" class="font-inter text-xs text-[#004bca] mt-2 underline hover:text-[#0061ff] cursor-pointer bg-transparent border-0 p-0">Cambiar archivo</button>
+                            <span class="drop-text" style="color: #166534;">Archivo cargado correctamente</span>
+                            <span id="fileName" class="file-name"></span>
+                            <button type="button" id="btnChangeFile" class="change-link">Cambiar archivo</button>
                         </div>
                     </div>
-                    <input type="file"
-                           name="archivoExcel"
-                           id="excelFileInput"
-                           accept=".xlsx,.xls"
-                           class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                    <input type="file" name="archivoExcel" id="excelFileInput" accept=".xlsx,.xls"
+                           style="position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer;" />
                 </div>
 
-                <!-- Primary Action Button -->
-                <div class="flex flex-col gap-4">
-                    <button type="submit"
-                            class="w-full bg-gradient-to-r from-[#004bca] to-[#0061ff] text-white font-inter font-semibold py-4 px-8 rounded-lg shadow-md hover:opacity-90 transition-all flex items-center justify-center gap-3">
-                        Procesar y Validar
-                    </button>
-                </div>
+                <button type="submit" class="btn-upload">
+                    <i class="bi bi-check2-circle"></i>
+                    Procesar y Validar
+                </button>
             </form>
 
             @if (ViewBag.Error != null)
             {
-                <div class="rounded-lg bg-red-50 border border-red-200 p-4 text-red-800 text-sm">
-                    @ViewBag.Error
+                <div class="error-box">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> @ViewBag.Error
                 </div>
             }
         </div>
     </div>
-</main>
 </div>
 
 @if (ViewBag.Mensaje != null)
 {
-    <div id="toastSuccess"
-         style="position:fixed; top:24px; right:24px; z-index:9999;
-                background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px;
-                padding:16px 24px; box-shadow:0 8px 24px rgba(0,0,0,0.12);
-                display:flex; align-items:center; gap:10px;
-                transform:translateX(120%); transition:transform 0.4s ease;">
+    <div id="toastSuccess" class="toast-custom">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
              fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
         </svg>
-        <span style="color:#166534; font-size:14px; font-weight:600;">Importación realizada con éxito.</span>
+        <span style="color:#166534; font-size:14px; font-weight:600;">Importacion realizada con exito.</span>
     </div>
 }
 
@@ -127,58 +254,40 @@
 
         function showLoaded(name) {
             fileNameSpan.textContent = name;
-            stateEmpty.classList.add('hidden');
-            stateLoaded.classList.remove('hidden');
+            stateEmpty.classList.add('d-none');
+            stateLoaded.classList.remove('d-none');
             dropZone.classList.add('drop-zone-loaded');
         }
 
         function showEmpty() {
-            stateLoaded.classList.add('hidden');
-            stateEmpty.classList.remove('hidden');
+            stateLoaded.classList.add('d-none');
+            stateEmpty.classList.remove('d-none');
             dropZone.classList.remove('drop-zone-loaded');
         }
 
         fileInput.addEventListener('change', function () {
-            if (fileInput.files.length > 0) {
-                showLoaded(fileInput.files[0].name);
-            } else {
-                showEmpty();
-            }
+            if (fileInput.files.length > 0) showLoaded(fileInput.files[0].name);
+            else showEmpty();
         });
 
         btnChange.addEventListener('click', function (e) {
-            e.preventDefault();
-            e.stopPropagation();
+            e.preventDefault(); e.stopPropagation();
             fileInput.value = '';
             showEmpty();
             fileInput.click();
         });
 
         ['dragenter', 'dragover'].forEach(function (evt) {
-            dropZone.addEventListener(evt, function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                dropZone.classList.add('drop-zone-active');
-            });
+            dropZone.addEventListener(evt, function (e) { e.preventDefault(); e.stopPropagation(); dropZone.classList.add('drop-zone-active'); });
         });
-
         ['dragleave', 'drop'].forEach(function (evt) {
-            dropZone.addEventListener(evt, function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                dropZone.classList.remove('drop-zone-active');
-            });
+            dropZone.addEventListener(evt, function (e) { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('drop-zone-active'); });
         });
-
         dropZone.addEventListener('drop', function (e) {
-            if (e.dataTransfer.files.length > 0) {
-                fileInput.files = e.dataTransfer.files;
-                fileInput.dispatchEvent(new Event('change'));
-            }
+            if (e.dataTransfer.files.length > 0) { fileInput.files = e.dataTransfer.files; fileInput.dispatchEvent(new Event('change')); }
         });
     })();
 
-    // Toast notification
     var toast = document.getElementById('toastSuccess');
     if (toast) {
         setTimeout(function () { toast.style.transform = 'translateX(0)'; }, 100);
@@ -186,6 +295,3 @@
     }
 </script>
 }
-
-
-
