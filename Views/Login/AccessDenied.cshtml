@@ -1,0 +1,60 @@
+@{
+    ViewData["Title"] = "Acceso Denegado";
+    Layout = "_Layout";
+    var isExternal = ViewBag.Reason == "external";
+}
+
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-header bg-danger text-white text-center">
+                <h4 class="mb-0">Acceso Denegado</h4>
+            </div>
+            <div class="card-body text-center">
+                @if (isExternal)
+                {
+                    <p class="mb-3">
+                        Esta aplicacion es exclusivamente para cuentas corporativas de DXC.
+                    </p>
+                    <p class="text-muted">
+                        La cuenta utilizada no pertenece a la organizacion.
+                        Inicie sesion con su cuenta corporativa de DXC para acceder.
+                    </p>
+                    <div class="d-flex justify-content-center gap-2 mt-3">
+                        <a href="@Url.Action("LoginConSelector", "Login")" class="btn btn-primary">
+                            Iniciar sesion con otra cuenta
+                        </a>
+                        <a href="@Url.Action("Index", "Login")" class="btn btn-outline-secondary">
+                            Volver al inicio
+                        </a>
+                    </div>
+                }
+                else
+                {
+                    <p class="mb-3">
+                        Su cuenta de Microsoft ha sido verificada correctamente,
+                        pero no tiene permisos para acceder a esta aplicacion.
+                    </p>
+                    <p class="text-muted">
+                        Su correo electronico no esta asociado a ningun manager en el sistema.
+                        Contacte al administrador para solicitar acceso.
+                    </p>
+                    <div class="d-flex justify-content-center gap-2 mt-3">
+                        <form asp-controller="Login" asp-action="CambiarCuenta" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-primary">
+                                Iniciar sesion con otra cuenta
+                            </button>
+                        </form>
+                        <form asp-controller="Login" asp-action="Logout" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline-secondary">
+                                Cerrar sesion
+                            </button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

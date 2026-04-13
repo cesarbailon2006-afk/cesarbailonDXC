@@ -13,7 +13,13 @@ namespace ProyectoExcel.Models.DAO
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
+            using var tx = (SqlTransaction)await conexion.BeginTransactionAsync();
+            try { await InsertarListaAsync(codigos, conexion, tx); await tx.CommitAsync(); }
+            catch { await tx.RollbackAsync(); throw; }
+        }
 
+        public async Task InsertarListaAsync(List<CodigoDePago> codigos, SqlConnection conexion, SqlTransaction transaccion)
+        {
             foreach (var cp in codigos)
             {
                 var sql = @"
@@ -21,7 +27,7 @@ namespace ProyectoExcel.Models.DAO
                         INSERT INTO CodigosDePago (Codigo) VALUES (@codigo);
                     SELECT IdCodigoDePago FROM CodigosDePago WHERE Codigo = @codigo;";
 
-                using var cmd = new SqlCommand(sql, conexion);
+                using var cmd = new SqlCommand(sql, conexion, transaccion);
                 cmd.Parameters.AddWithValue("@codigo", cp.Codigo);
 
                 cp.IdCodigoDePago = (int)await cmd.ExecuteScalarAsync();
