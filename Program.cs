@@ -35,6 +35,22 @@ builder.Services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.Authe
     // Guardar los handlers existentes de Microsoft Identity Web para encadenarlos
     var handlerOriginalRedirect = options.Events.OnRedirectToIdentityProvider;
     var handlerOriginalTokenValidated = options.Events.OnTokenValidated;
+    var handlerOriginalRemoteFailure = options.Events.OnRemoteFailure;
+
+    // Capturar errores de Azure AD (ej. cuentas personales/externas rechazadas por el tenant)
+    options.Events.OnRemoteFailure = async context =>
+    {
+        if (context.Failure?.Message?.Contains("AADSTS50020") == true
+            || context.Failure?.Message?.Contains("AADSTS50178") == true)
+        {
+            context.Response.Redirect("/Login/AccessDenied?reason=external");
+            context.HandleResponse();
+            return;
+        }
+
+        if (handlerOriginalRemoteFailure != null)
+            await handlerOriginalRemoteFailure(context);
+    };
 
     options.Events.OnRedirectToIdentityProvider = async context =>
     {

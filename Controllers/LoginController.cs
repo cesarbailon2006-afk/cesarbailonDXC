@@ -31,8 +31,9 @@ namespace ProyectoExcel.Controllers
 
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult AccessDenied()
+        public IActionResult AccessDenied(string? reason)
         {
+            ViewBag.Reason = reason;
             return View();
         }
 
