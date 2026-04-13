@@ -149,21 +149,35 @@
                                 var item = entry.Solicitud;
                                 <tr>
                                     <td style="white-space: normal; min-width: 280px;">
-                                        @foreach (var err in entry.Errores)
-                                        {
-                                            if (err.Severidad == "ERROR")
+                                        <div class="d-flex flex-wrap gap-1">
+                                            @foreach (var err in entry.Errores)
                                             {
-                                                <span class="badge bg-danger mb-1 d-block text-start">
-                                                    <i class="bi bi-x-circle-fill"></i> @err.Codigo: @err.Descripcion
-                                                </span>
+                                                if (err.Severidad == "ERROR")
+                                                {
+                                                    <a tabindex="0"
+                                                           role="button"
+                                                           class="btn btn-sm btn-danger text-white"
+                                                           data-bs-toggle="popover"
+                                                           data-bs-trigger="focus"
+                                                           data-bs-title="Detalle del Error"
+                                                           data-bs-content="@err.Descripcion">
+                                                        <i class="bi bi-x-circle-fill"></i> @err.Codigo
+                                                    </a>
+                                                }
+                                                else
+                                                {
+                                                    <a tabindex="0"
+                                                           role="button"
+                                                           class="btn btn-sm btn-warning text-dark"
+                                                           data-bs-toggle="popover"
+                                                           data-bs-trigger="focus"
+                                                           data-bs-title="Advertencia"
+                                                           data-bs-content="@err.Descripcion">
+                                                        <i class="bi bi-exclamation-triangle-fill"></i> @err.Codigo
+                                                    </a>
+                                                }
                                             }
-                                            else
-                                            {
-                                                <span class="badge bg-warning text-dark mb-1 d-block text-start">
-                                                    <i class="bi bi-exclamation-triangle-fill"></i> @err.Codigo: @err.Descripcion
-                                                </span>
-                                            }
-                                        }
+                                        </div>
                                     </td>
                                     <td>
                                         <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm fw-bold">Editar</a>
@@ -189,3 +203,12 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const popoverTriggerList = document.querySelectorAll('[data-bs-toggle="popover"]')
+            const popoverList = [...popoverTriggerList].map(popoverTriggerEl => new bootstrap.Popover(popoverTriggerEl))
+        });
+    </script>
+}
