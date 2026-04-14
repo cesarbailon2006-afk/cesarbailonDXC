@@ -34,21 +34,6 @@
 <div class="edit-page">
     @Html.ValidationSummary(true, "", new { @class = "text-danger fw-bold alert alert-danger py-1 mb-2" })
 
-    @if (Model.IdSolicitudHermana.HasValue)
-    {
-        <div class="alert alert-info py-2 mb-2 d-flex align-items-center justify-content-between" role="alert" style="font-size:0.85rem;">
-            <div>
-                <i class="bi bi-link-45deg me-1"></i>
-                <strong>Solicitud dividida (DIA / NOCHE).</strong>
-                Esta peticion forma parte de una division por turno. Su contraparte es la solicitud
-                <strong>#@Model.IdSolicitudHermana.Value</strong>.
-            </div>
-            <a asp-action="Edit" asp-route-id="@Model.IdSolicitudHermana.Value" class="btn btn-sm btn-outline-primary">
-                <i class="bi bi-box-arrow-up-right me-1"></i>Ver hermana
-            </a>
-        </div>
-    }
-
     <form asp-action="Edit" method="post">
         <input type="hidden" asp-for="IdSolicitud" />
 
