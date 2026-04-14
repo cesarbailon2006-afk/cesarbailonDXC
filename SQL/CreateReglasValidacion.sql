@@ -169,7 +169,13 @@ VALUES
 ('FMT-019', 'IdEmpleado', 'Solicitudes', 'WARNING', 'Id. del empleado fuera del rango esperado (max 9,999,999)', 'FORMATO_RANGO_MAX', 'IdEmpleado', '9999999', NULL, 1, 119),
 
 -- FMT-020: AmountInHours no es multiplo de 0.5
-('FMT-020', 'AmountInHours', 'DetalleSolicitud', 'WARNING', 'Las horas normalmente son multiplos de 0.5', 'FORMATO_MULTIPLO', 'detalles.AmountInHours', '0.5', NULL, 1, 120);
+('FMT-020', 'AmountInHours', 'DetalleSolicitud', 'WARNING', 'Las horas normalmente son multiplos de 0.5', 'FORMATO_MULTIPLO', 'detalles.AmountInHours', '0.5', NULL, 1, 120),
+
+-- FMT-021: CurrentRequestStatus = RETRACT
+('FMT-021', 'CurrentRequestStatus', 'Solicitudes', 'ERROR', 'La solicitud ha sido retractada (RETRACT) y no puede ser validada.', 'FORMATO_VALOR_IGUAL', 'CurrentRequestStatus', 'RETRACT', NULL, 1, 121),
+
+-- FMT-022: CurrentRequestStatus = SUBMITTED
+('FMT-022', 'CurrentRequestStatus', 'Solicitudes', 'WARNING', 'La solicitud esta en estado SUBMITTED. Debe ser aprobada (APPROVED) para ser procesada.', 'FORMATO_VALOR_IGUAL', 'CurrentRequestStatus', 'SUBMITTED', NULL, 1, 122);
 GO
 
 -- Verificar las reglas insertadas

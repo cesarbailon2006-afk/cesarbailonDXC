@@ -160,6 +160,7 @@ public class Validador_solicitud
                 "FORMATO_CONTIENE_ESPACIO" => EvalContieneEspacio(regla, s),
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
                 "SUBTIPO_VALIDO" => EvalSubtipoValido(regla, s, subtiposValidos),
+                "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
                 _ => false
             };
         }
@@ -246,6 +247,14 @@ public class Validador_solicitud
             StringComparer.OrdinalIgnoreCase);
 
         return !valoresValidos.Contains(valor.Trim());
+    }
+
+    private bool EvalValorIgual(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
+            return false;
+        return string.Equals(valor.Trim(), regla.Parametro1.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     private bool EvalSoloDigitos(ReglaValidacion regla, Solicitud s)
@@ -357,7 +366,7 @@ public class Validador_solicitud
             "DateCreated" => s.DateCreated,
             "DateFirstSubmitted" => s.DateFirstSubmitted,
             "DaysSinceFirstSubmission" => s.DaysSinceFirstSubmission,
-            "CurrentRequestStatus" => s.IdCurrentRequestStatus,
+            "CurrentRequestStatus" => s.CurrentRequestStatusObj?.Nombre,
             "CurrentRequestStatusDate" => s.CurrentRequestStatusDate,
             "CurrentRequestStatusDesc" => s.CurrentRequestStatusDesc,
             "Validada" => s.Validada,

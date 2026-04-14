@@ -368,6 +368,11 @@ namespace ProyectoExcel.Controllers
         [HttpPost]
         public async Task<IActionResult> Validar(int id)
         {
+            var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
+            if (solicitud?.CurrentRequestStatusObj?.Nombre?.Equals("SUBMITTED", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                await _solicitudDAO.ActualizarEstadoAsync(id, "APPROVED");
+            }
             await _solicitudDAO.ValidarSolicitudAsync(id);
             return RedirectToAction(nameof(Index));
         }

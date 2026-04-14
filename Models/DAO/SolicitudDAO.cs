@@ -283,6 +283,21 @@ namespace ProyectoExcel.Models.DAO
             await cmd.ExecuteNonQueryAsync();
         }
 
+        public async Task ActualizarEstadoAsync(int idSolicitud, string nombreEstado)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+            var sql = @"UPDATE Solicitudes
+                        SET IdCurrentRequestStatus = (
+                            SELECT IdCurrentRequestStatus FROM CurrentRequestStatus WHERE Nombre = @nombre
+                        )
+                        WHERE IdSolicitud = @id";
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@id", idSolicitud);
+            cmd.Parameters.AddWithValue("@nombre", nombreEstado);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
         public async Task DesvalidarSolicitudAsync(int idSolicitud)
         {
             using var conexion = _db.GetConnection();

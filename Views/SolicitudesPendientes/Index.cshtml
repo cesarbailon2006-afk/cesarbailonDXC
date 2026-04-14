@@ -110,6 +110,12 @@
                                                                     </div>
                                                                     <div class="col-md-4">
                                                                         <p class="mb-1"><strong>Estado Actual:</strong> @(item.CurrentRequestStatusObj?.Nombre ?? "-")</p>
+                                                                        @foreach (var w in entry.Errores.Where(e => e.Campo == "CurrentRequestStatus"))
+                                                                        {
+                                                                            <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
+                                                                                <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                            </small>
+                                                                        }
                                                                         <p class="mb-1"><strong>Fecha Estado:</strong> @(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</p>
                                                                     </div>
                                                                 </div>
