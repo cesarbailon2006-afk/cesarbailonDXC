@@ -134,7 +134,7 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
 
 builder.Services.AddHttpClient<Validador_solicitud>(client =>
 {
-    client.BaseAddress = new Uri("http://127.0.0.1:8000"); // URL del servidor Uvicorn (Python)
+    client.BaseAddress = new Uri("https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/"); // URL del servidor Uvicorn (Python)
 });
 
 var app = builder.Build();
