@@ -112,6 +112,24 @@ namespace ProyectoExcel.Controllers
         {
             if (id != solicitud.IdSolicitud) return NotFound();
 
+            // Parsear HoraInicio desde los campos del formulario en formato 12h (AM/PM)
+            if (solicitud.detalles != null)
+            {
+                var horaStr = Request.Form["HoraInicioHora"].ToString();
+                var minStr = Request.Form["HoraInicioMin"].ToString();
+                var ampmStr = Request.Form["HoraInicioAmPm"].ToString();
+
+                if (int.TryParse(horaStr, out int hora12) &&
+                    int.TryParse(minStr, out int minuto) &&
+                    !string.IsNullOrEmpty(ampmStr))
+                {
+                    int hora24 = hora12 == 12 ? 0 : hora12;
+                    if (ampmStr.Equals("PM", StringComparison.OrdinalIgnoreCase)) hora24 += 12;
+                    solicitud.detalles.HoraInicio = new TimeSpan(hora24, minuto, 0);
+                }
+                // Si no se puede parsear, dejamos HoraInicio como vino del binding (TimeSpan.Zero por defecto)
+            }
+
             try
             {
                 await _solicitudDAO.ActualizarAsync(solicitud);
