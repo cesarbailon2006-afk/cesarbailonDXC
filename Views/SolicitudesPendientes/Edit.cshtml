@@ -50,23 +50,30 @@
 
 @section Styles {
 <style>
-    .edit-page { height: calc(100vh - 120px); display: flex; flex-direction: column; }
-    .edit-page form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    /* Altura minima del viewport pero permitiendo crecer si los errores inline requieren mas espacio (scroll de pagina) */
+    .edit-page { min-height: calc(100vh - 120px); display: flex; flex-direction: column; padding-bottom: 1rem; }
+    .edit-page form { display: flex; flex-direction: column; flex: 1; }
     .edit-page .top-row { flex: 0 0 auto; }
-    .edit-page .bottom-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-    .edit-page .bottom-card .card { flex: 1; display: flex; flex-direction: column; }
-    .edit-page .bottom-card .card .card-body { flex: 1; }
-    .edit-page .card-body { padding: 0.4rem 1.2rem; }
+    .edit-page .bottom-card { flex: 1 0 auto; display: flex; flex-direction: column; }
+    .edit-page .bottom-card .card { flex: 1 0 auto; display: flex; flex-direction: column; }
+    .edit-page .bottom-card .card .card-body { flex: 1 0 auto; }
+    .edit-page .card-body { padding: 0.5rem 1.2rem; }
     .edit-page .card-header { padding: 0.35rem 1.2rem; }
-    .edit-page .top-row .card-body { padding: 0.25rem 1rem; }
-    .edit-page .top-row .row.field { margin-bottom: 0; }
-    .edit-page .row.field { margin-bottom: 0.35rem; }
+    .edit-page .top-row .card-body { padding: 0.3rem 1rem; }
+    .edit-page .top-row .row.field { margin-bottom: 0.1rem; }
+    /* Mas espacio vertical entre filas para acomodar los mensajes inline */
+    .edit-page .row.field { margin-bottom: 0.55rem; }
     .edit-page label { font-size: 0.86rem; }
     .edit-page .form-control-sm, .edit-page .form-select-sm { padding: 0.35rem 0.7rem; font-size: 0.86rem; }
     .edit-page .form-control-plaintext { padding-top: 0.15rem; padding-bottom: 0.15rem; font-size: 0.86rem; }
-    .edit-page hr { margin: 0.4rem 0; }
+    .edit-page hr { margin: 0.5rem 0; }
     .edit-page textarea { resize: none; }
     .edit-page .sub-title { font-size: 0.82rem; color: #5200b3; font-weight: 700; border-bottom: 1px solid #eee; padding-bottom: 0.25rem; margin-bottom: 0.5rem; }
+    /* Mensajes de error inline: legibles pero compactos, con un pequeño margen para separarse del input */
+    .edit-page .field-error-msg { font-size: 0.76rem; line-height: 1.15; margin-top: 0.2rem; display: block; word-wrap: break-word; }
+    .edit-page .field-error-msg i { margin-right: 0.2rem; }
+    /* Para los campos que comparten fila (horas + hora inicio), los errores se muestran debajo de ambos */
+    .edit-page .field-errors-block { margin-top: 0.25rem; }
 </style>
 }
 
