@@ -103,7 +103,7 @@ public class Validador_solicitud
                     if (!string.IsNullOrEmpty(regla.AplicaATurno) && regla.AplicaATurno != turno)
                         continue;
 
-                    bool falla = EvaluarReglaCategoria(regla, s);
+                    bool falla = EvaluarReglaCategoria(regla, s, subtipo);
                     if (falla)
                     {
                         errores.Add(new ValidationError
@@ -400,7 +400,18 @@ public class Validador_solicitud
         return null;
     }
 
-    private bool EvaluarReglaCategoria(ReglaCategoria regla, Solicitud s)
+    // =========================================================================
+    // EVALUACION DE REGLAS POR CATEGORIA
+    // Cada metodo retorna true si la regla FALLA (se debe agregar error)
+    // =========================================================================
+
+    /// <summary>
+    /// Evalua una regla de categoria sobre una solicitud.
+    /// Retorna true si la regla FALLA (hay error).
+    /// El parametro 'subtipo' es la clasificacion canonica desde BD
+    /// (EsFestivo / EsFinDeSemana) usada cuando aplica.
+    /// </summary>
+    private bool EvaluarReglaCategoria(ReglaCategoria regla, Solicitud s, SubtipoValido? subtipo)
     {
         try
         {
@@ -414,8 +425,8 @@ public class Validador_solicitud
                 "AMOUNT_MAX_HORAS" => EvalCatAmountMaxHoras(regla, s),
                 "HORA_EN_RANGO" => EvalCatHoraEnRango(regla, s),
                 "HORA_EN_RANGO_NOCTURNO" => EvalCatHoraEnRangoNocturno(regla, s),
-                "FIN_SEMANA_REQUIERE_FESTIVO" => EvalCatFinSemanaRequiereFestivo(s),
-                "FESTIVO_EN_DIA_LABORAL" => EvalCatFestivoEnDiaLaboral(s),
+                "FIN_SEMANA_REQUIERE_FESTIVO" => EvalCatFinSemanaRequiereFestivo(s, subtipo),
+                "FESTIVO_EN_DIA_LABORAL" => EvalCatFestivoEnDiaLaboral(s, subtipo),
                 _ => false
             };
         }
@@ -425,6 +436,37 @@ public class Validador_solicitud
         }
     }
 
+    /// <summary>
+    /// Determina si un subtipo cuenta como "festivo" usando primero el flag
+    /// canonico de BD (EsFestivo) y, si no esta marcado, un fallback textual
+    /// con los tokens que aparecen realmente en los codigos GTOR:
+    /// "FEST" (cubre FEST, FESTIVO, FESTIVA), "HOLIDAY".
+    /// </summary>
+    private static bool SubtipoEsFestivo(SubtipoValido? subtipo, string? codigoSubtipo)
+    {
+        if (subtipo?.EsFestivo == true) return true;
+        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
+        var codigo = codigoSubtipo.ToUpperInvariant();
+        return codigo.Contains("FEST") || codigo.Contains("HOLIDAY");
+    }
+
+    /// <summary>
+    /// Determina si un subtipo cubre fin de semana usando primero el flag
+    /// canonico de BD (EsFinDeSemana) y luego tokens textuales comunes.
+    /// </summary>
+    private static bool SubtipoEsFinDeSemana(SubtipoValido? subtipo, string? codigoSubtipo)
+    {
+        if (subtipo?.EsFinDeSemana == true) return true;
+        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
+        var codigo = codigoSubtipo.ToUpperInvariant();
+        return codigo.Contains("WEEKEND")
+            || codigo.Contains("SATURDAY") || codigo.Contains("SABADO")
+            || codigo.Contains("SUNDAY")   || codigo.Contains("DOMINGO");
+    }
+
+    /// <summary>
+    /// ON_CALL: La fecha de inicio debe ser igual a la fecha de fin.
+    /// </summary>
     private bool EvalCatFechaInicioIgualFin(Solicitud s)
     {
         if (s.detalles?.FechaInicio == null || s.detalles?.FechaFin == null)
@@ -502,32 +544,38 @@ public class Validador_solicitud
         return !enRango;
     }
 
-    private bool EvalCatFinSemanaRequiereFestivo(Solicitud s)
+    /// <summary>
+    /// INTERVENCION: Si la fecha cae en fin de semana, el subtipo debe estar
+    /// marcado como festivo o de fin de semana. Usa EsFestivo/EsFinDeSemana
+    /// como fuente de verdad y cae al fallback textual si no estan marcados.
+    /// </summary>
+    private bool EvalCatFinSemanaRequiereFestivo(Solicitud s, SubtipoValido? subtipo)
     {
         if (s.detalles?.FechaInicio == null)
             return false;
 
         var dia = s.detalles.FechaInicio.Value.DayOfWeek;
-        bool esFinDeSemana = dia == DayOfWeek.Saturday || dia == DayOfWeek.Sunday;
-
-        if (!esFinDeSemana)
+        bool fechaEsFinDeSemana = dia == DayOfWeek.Saturday || dia == DayOfWeek.Sunday;
+        if (!fechaEsFinDeSemana)
             return false;
 
-        var codigoSubtipo = s.SubtipoObj.Codigo ;
-        var subtipo = codigoSubtipo.ToUpperInvariant();
-        return !subtipo.Contains("WEEKEND") && !subtipo.Contains("FESTIVO") && !subtipo.Contains("HOLIDAY");
+        var codigoSubtipo = s.SubtipoObj?.Codigo;
+        // Aceptable si el subtipo es festivo O si ya esta marcado como de fin de semana
+        if (SubtipoEsFestivo(subtipo, codigoSubtipo)) return false;
+        if (SubtipoEsFinDeSemana(subtipo, codigoSubtipo)) return false;
+        return true;
     }
 
-    private bool EvalCatFestivoEnDiaLaboral(Solicitud s)
+    /// <summary>
+    /// SERV_TIME: Si el subtipo indica festivo, la fecha no deberia caer en dia laboral.
+    /// </summary>
+    private bool EvalCatFestivoEnDiaLaboral(Solicitud s, SubtipoValido? subtipo)
     {
         if (s.detalles?.FechaInicio == null)
             return false;
 
-        var codigoSubtipo = s.SubtipoObj.Codigo ;
-        var subtipo = codigoSubtipo.ToUpperInvariant();
-        bool subtipoEsFestivo = subtipo.Contains("FESTIVO") || subtipo.Contains("HOLIDAY");
-
-        if (!subtipoEsFestivo)
+        var codigoSubtipo = s.SubtipoObj?.Codigo;
+        if (!SubtipoEsFestivo(subtipo, codigoSubtipo))
             return false;
 
         var dia = s.detalles.FechaInicio.Value.DayOfWeek;

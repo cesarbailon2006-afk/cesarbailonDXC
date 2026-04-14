@@ -252,7 +252,7 @@ namespace ProyectoExcel.Models.DAO
             s.IdCurrentRequestStatus, cre.Nombre as CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
             e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
             m.ManagerName, m.ManagerEmail,
-            d.IdDetalle, d.FechaInicio, d.FechaFin, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
+            d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
         FROM Solicitudes s
         LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
         LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
@@ -320,7 +320,7 @@ namespace ProyectoExcel.Models.DAO
             s.IdCurrentRequestStatus, cre.Nombre as CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
             e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
             m.ManagerName, m.ManagerEmail,
-            d.IdDetalle, d.FechaInicio, d.FechaFin, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
+            d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
         FROM Solicitudes s
         LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
         LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
@@ -404,11 +404,12 @@ namespace ProyectoExcel.Models.DAO
 
             if (solicitud.detalles != null)
             {
-                var sqlDet = @"UPDATE DetalleSolicitud SET FechaInicio = @fIni, FechaFin = @fFin, IdCodigoDePago = @idCod, AmountInHours = @horas, CommentsNotes = @comentarios WHERE IdSolicitud = @idSol";
+                var sqlDet = @"UPDATE DetalleSolicitud SET FechaInicio = @fIni, FechaFin = @fFin, HoraInicio = @hIni, IdCodigoDePago = @idCod, AmountInHours = @horas, CommentsNotes = @comentarios WHERE IdSolicitud = @idSol";
                 using var cmd4 = new SqlCommand(sqlDet, conexion);
                 cmd4.Parameters.AddWithValue("@idSol", solicitud.IdSolicitud);
                 cmd4.Parameters.AddWithValue("@fIni", solicitud.detalles.FechaInicio ?? (object)DBNull.Value);
                 cmd4.Parameters.AddWithValue("@fFin", solicitud.detalles.FechaFin ?? (object)DBNull.Value);
+                cmd4.Parameters.AddWithValue("@hIni", solicitud.detalles.HoraInicio);
 
                 if (solicitud.detalles.IdCodigoDePago.HasValue)
                     cmd4.Parameters.AddWithValue("@idCod", solicitud.detalles.IdCodigoDePago.Value);
@@ -536,6 +537,7 @@ namespace ProyectoExcel.Models.DAO
             var ordIdDetalle = reader.GetOrdinal("IdDetalle");
             var ordFechaInicio = reader.GetOrdinal("FechaInicio");
             var ordFechaFin = reader.GetOrdinal("FechaFin");
+            var ordHoraInicio = reader.GetOrdinal("HoraInicio");
             var ordIdCodigoDePago = reader.GetOrdinal("IdCodigoDePago");
             var ordCodigoDePago = reader.GetOrdinal("CodigoDePago");
             var ordAmountInHours = reader.GetOrdinal("AmountInHours");
@@ -591,6 +593,7 @@ namespace ProyectoExcel.Models.DAO
                     IdSolicitud = reader.GetInt32(ordIdSolicitud),
                     FechaInicio = reader.IsDBNull(ordFechaInicio) ? null : reader.GetDateTime(ordFechaInicio),
                     FechaFin = reader.IsDBNull(ordFechaFin) ? null : reader.GetDateTime(ordFechaFin),
+                    HoraInicio = reader.IsDBNull(ordHoraInicio) ? TimeSpan.Zero : reader.GetTimeSpan(ordHoraInicio),
 
                     IdCodigoDePago = reader.IsDBNull(ordIdCodigoDePago) ? null : reader.GetInt32(ordIdCodigoDePago),
                     CodigoDePagoObj = reader.IsDBNull(ordIdCodigoDePago) ? null : new CodigoDePago
