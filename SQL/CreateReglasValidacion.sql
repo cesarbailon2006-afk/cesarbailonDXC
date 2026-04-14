@@ -44,6 +44,8 @@ GO
 -- FORMATO_CONTIENE_ESPACIO -> Campo string no contiene espacio
 -- FORMATO_MULTIPLO         -> Campo decimal no es multiplo de Parametro1
 -- SUBTIPO_VALIDO           -> Campo no coincide con catalogo de subtypes
+-- FORMATO_VALOR_IGUAL      -> Campo string es igual a Parametro1
+-- FORMATO_DECIMAL_POSITIVO -> Campo decimal <= 0
 -- =====================================================
 
 -- Limpiar datos existentes para re-insertar (idempotente)
@@ -172,10 +174,13 @@ VALUES
 ('FMT-020', 'AmountInHours', 'DetalleSolicitud', 'WARNING', 'Las horas normalmente son multiplos de 0.5', 'FORMATO_MULTIPLO', 'detalles.AmountInHours', '0.5', NULL, 1, 120),
 
 -- FMT-021: CurrentRequestStatus = RETRACT
-('FMT-021', 'CurrentRequestStatus', 'Solicitudes', 'ERROR', 'La solicitud ha sido retractada (RETRACT) y no puede ser validada.', 'FORMATO_VALOR_IGUAL', 'CurrentRequestStatus', 'RETRACT', NULL, 1, 121),
+('FMT-021', 'CurrentRequestStatus', 'Solicitudes', 'ERROR', 'La solicitud esta en estado RETRACT. Debe ser aprobada (APPROVED) para ser procesada.', 'FORMATO_VALOR_IGUAL', 'CurrentRequestStatus', 'RETRACT', NULL, 1, 121),
 
 -- FMT-022: CurrentRequestStatus = SUBMITTED
-('FMT-022', 'CurrentRequestStatus', 'Solicitudes', 'WARNING', 'La solicitud esta en estado SUBMITTED. Debe ser aprobada (APPROVED) para ser procesada.', 'FORMATO_VALOR_IGUAL', 'CurrentRequestStatus', 'SUBMITTED', NULL, 1, 122);
+('FMT-022', 'CurrentRequestStatus', 'Solicitudes', 'WARNING', 'La solicitud esta en estado SUBMITTED. Debe ser aprobada (APPROVED) para ser procesada.', 'FORMATO_VALOR_IGUAL', 'CurrentRequestStatus', 'SUBMITTED', NULL, 1, 122),
+
+-- FMT-023: AmountInHours es 0 (intervencion con hora de inicio debe tener horas)
+('FMT-023', 'AmountInHours', 'DetalleSolicitud', 'ERROR', 'El total de horas no puede ser 0. Si existe una hora de inicio, la intervencion debe tener duracion.', 'FORMATO_DECIMAL_POSITIVO', 'detalles.AmountInHours', NULL, NULL, 1, 123);
 GO
 
 -- Verificar las reglas insertadas

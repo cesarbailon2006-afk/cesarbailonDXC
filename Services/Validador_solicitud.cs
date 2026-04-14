@@ -149,6 +149,7 @@ public class Validador_solicitud
                 "FORMATO_ENTERO_POSITIVO" => EvalEnteroPositivo(regla, s),
                 "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
                 "FORMATO_DECIMAL_NEGATIVO" => EvalDecimalNegativo(regla, s),
+                "FORMATO_DECIMAL_POSITIVO" => EvalDecimalPositivo(regla, s),
                 "FORMATO_ESTADO_VALIDO" => EvalEstadoValido(regla, s),
                 "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
                 "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s), 
@@ -230,6 +231,14 @@ public class Validador_solicitud
         var valor = ObtenerValor(regla.CampoRuta, s);
         if (valor is decimal decVal)
             return decVal < 0;
+        return false;
+    }
+
+    private bool EvalDecimalPositivo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is decimal decVal)
+            return decVal <= 0;
         return false;
     }
 
