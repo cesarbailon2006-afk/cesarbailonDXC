@@ -34,6 +34,21 @@
 <div class="edit-page">
     @Html.ValidationSummary(true, "", new { @class = "text-danger fw-bold alert alert-danger py-1 mb-2" })
 
+    @if (Model.IdSolicitudHermana.HasValue)
+    {
+        <div class="alert alert-info py-2 mb-2 d-flex align-items-center justify-content-between" role="alert" style="font-size:0.85rem;">
+            <div>
+                <i class="bi bi-link-45deg me-1"></i>
+                <strong>Solicitud dividida (DIA / NOCHE).</strong>
+                Esta peticion forma parte de una division por turno. Su contraparte es la solicitud
+                <strong>#@Model.IdSolicitudHermana.Value</strong>.
+            </div>
+            <a asp-action="Edit" asp-route-id="@Model.IdSolicitudHermana.Value" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-box-arrow-up-right me-1"></i>Ver hermana
+            </a>
+        </div>
+    }
+
     <form asp-action="Edit" method="post">
         <input type="hidden" asp-for="IdSolicitud" />
 
@@ -174,10 +189,57 @@
                                     </select>
                                 </div>
                             </div>
+                            @{
+                                var horaActual = Model.detalles?.HoraInicio ?? TimeSpan.Zero;
+                                var horaActual24 = horaActual.Hours;
+                                var hora12 = horaActual24 == 0 ? 12 : (horaActual24 > 12 ? horaActual24 - 12 : horaActual24);
+                                var ampmActual = horaActual24 >= 12 ? "PM" : "AM";
+                                var minActual = horaActual.Minutes;
+                            }
                             <div class="row field align-items-center">
-                                <label asp-for="detalles.AmountInHours" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Total Horas:</label>
+                                <label asp-for="detalles.AmountInHours" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Total Horas / Hora Inicio:</label>
                                 <div class="col-sm-7">
-                                    <input asp-for="detalles.AmountInHours" type="number" step="any" class="form-control form-control-sm" required />
+                                    <div class="row g-1">
+                                        <div class="col-4">
+                                            <input asp-for="detalles.AmountInHours" type="number" step="any" min="0" class="form-control form-control-sm" placeholder="Horas" required />
+                                        </div>
+                                        <div class="col-8">
+                                            <div class="input-group input-group-sm" title="Hora Inicio (formato 12h)">
+                                                <span class="input-group-text" style="padding:0.15rem 0.4rem;"><i class="bi bi-clock"></i></span>
+                                                <select name="HoraInicioHora" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
+                                                    @for (int h = 1; h <= 12; h++)
+                                                    {
+                                                        if (h == hora12)
+                                                        { <option value="@h" selected>@h.ToString("D2")</option> }
+                                                        else
+                                                        { <option value="@h">@h.ToString("D2")</option> }
+                                                    }
+                                                </select>
+                                                <span class="input-group-text" style="padding:0.15rem 0.3rem;">:</span>
+                                                <select name="HoraInicioMin" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
+                                                    @for (int m = 0; m < 60; m++)
+                                                    {
+                                                        if (m == minActual)
+                                                        { <option value="@m" selected>@m.ToString("D2")</option> }
+                                                        else
+                                                        { <option value="@m">@m.ToString("D2")</option> }
+                                                    }
+                                                </select>
+                                                <select name="HoraInicioAmPm" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
+                                                    @if (ampmActual == "AM")
+                                                    {
+                                                        <option value="AM" selected>AM</option>
+                                                        <option value="PM">PM</option>
+                                                    }
+                                                    else
+                                                    {
+                                                        <option value="AM">AM</option>
+                                                        <option value="PM" selected>PM</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <hr />
