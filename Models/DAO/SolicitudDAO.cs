@@ -252,7 +252,7 @@ namespace ProyectoExcel.Models.DAO
             s.IdCurrentRequestStatus, cre.Nombre as CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
             e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
             m.ManagerName, m.ManagerEmail,
-            d.IdDetalle, d.FechaInicio, d.FechaFin, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
+            d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
         FROM Solicitudes s
         LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
         LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
@@ -305,7 +305,7 @@ namespace ProyectoExcel.Models.DAO
             s.IdCurrentRequestStatus, cre.Nombre as CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
             e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
             m.ManagerName, m.ManagerEmail,
-            d.IdDetalle, d.FechaInicio, d.FechaFin, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
+            d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
         FROM Solicitudes s
         LEFT JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
         LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
@@ -389,11 +389,12 @@ namespace ProyectoExcel.Models.DAO
 
             if (solicitud.detalles != null)
             {
-                var sqlDet = @"UPDATE DetalleSolicitud SET FechaInicio = @fIni, FechaFin = @fFin, IdCodigoDePago = @idCod, AmountInHours = @horas, CommentsNotes = @comentarios WHERE IdSolicitud = @idSol";
+                var sqlDet = @"UPDATE DetalleSolicitud SET FechaInicio = @fIni, FechaFin = @fFin, HoraInicio = @hIni, IdCodigoDePago = @idCod, AmountInHours = @horas, CommentsNotes = @comentarios WHERE IdSolicitud = @idSol";
                 using var cmd4 = new SqlCommand(sqlDet, conexion);
                 cmd4.Parameters.AddWithValue("@idSol", solicitud.IdSolicitud);
                 cmd4.Parameters.AddWithValue("@fIni", solicitud.detalles.FechaInicio ?? (object)DBNull.Value);
                 cmd4.Parameters.AddWithValue("@fFin", solicitud.detalles.FechaFin ?? (object)DBNull.Value);
+                cmd4.Parameters.AddWithValue("@hIni", solicitud.detalles.HoraInicio);
 
                 if (solicitud.detalles.IdCodigoDePago.HasValue)
                     cmd4.Parameters.AddWithValue("@idCod", solicitud.detalles.IdCodigoDePago.Value);
@@ -405,6 +406,124 @@ namespace ProyectoExcel.Models.DAO
                 cmd4.Parameters.AddWithValue("@horas", solicitud.detalles.AmountInHours);
                 cmd4.Parameters.AddWithValue("@comentarios", string.IsNullOrEmpty(solicitud.detalles.CommentsNotes) ? (object)DBNull.Value : solicitud.detalles.CommentsNotes);
                 await cmd4.ExecuteNonQueryAsync();
+            }
+        }
+
+        // =====================================================================
+        // INSERCION DE COPIA (split DIA/NOCHE)
+        // =====================================================================
+
+        /// <summary>
+        /// Obtiene el siguiente IdSolicitud disponible (MAX + 1) para crear una copia.
+        /// </summary>
+        public async Task<int> ObtenerSiguienteIdSolicitudAsync()
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+            var sql = "SELECT ISNULL(MAX(IdSolicitud), 0) + 1 FROM Solicitudes";
+            using var cmd = new SqlCommand(sql, conexion);
+            var result = await cmd.ExecuteScalarAsync();
+            return Convert.ToInt32(result);
+        }
+
+        /// <summary>
+        /// Inserta una solicitud completa (cabecera + detalle) usada al dividir
+        /// una intervencion DIA/NOCHE. Espera que solicitud.IdSolicitud sea un ID
+        /// nuevo no presente en la tabla.
+        /// </summary>
+        public async Task InsertarCopiaAsync(Solicitud solicitud)
+        {
+            if (solicitud == null) return;
+
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+            using var transaccion = (SqlTransaction)await conexion.BeginTransactionAsync();
+
+            try
+            {
+                int idSubtipo = solicitud.IdSubtipo > 0
+                    ? solicitud.IdSubtipo
+                    : (solicitud.SubtipoObj?.IdSubtipo ?? 0);
+
+                var sqlSol = @"INSERT INTO Solicitudes
+                    (IdSolicitud, IdEmpleado, ManagerID, RequestType, IdSubtipo, DateCreated,
+                     DateFirstSubmitted, DaysSinceFirstSubmission, IdCurrentRequestStatus,
+                     CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada)
+                    VALUES
+                    (@idSol, @idEmp, @idMan, @reqType, @idSub, @dCre,
+                     @dSub, @days, @idStatus,
+                     @statusDate, @statusDesc, @validada)";
+
+                using (var cmd = new SqlCommand(sqlSol, conexion, transaccion))
+                {
+                    cmd.Parameters.AddWithValue("@idSol", solicitud.IdSolicitud);
+                    cmd.Parameters.AddWithValue("@idEmp", solicitud.IdEmpleado);
+                    cmd.Parameters.AddWithValue("@idMan", solicitud.ManagerID);
+                    cmd.Parameters.AddWithValue("@reqType", (object?)solicitud.RequestType ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@idSub", idSubtipo > 0 ? idSubtipo : (object)DBNull.Value);
+                    cmd.Parameters.AddWithValue("@dCre", (object?)solicitud.DateCreated ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@dSub", (object?)solicitud.DateFirstSubmitted ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@days", solicitud.DaysSinceFirstSubmission);
+
+                    if (solicitud.IdCurrentRequestStatus.HasValue)
+                        cmd.Parameters.AddWithValue("@idStatus", solicitud.IdCurrentRequestStatus.Value);
+                    else if (solicitud.CurrentRequestStatusObj != null && solicitud.CurrentRequestStatusObj.IdCurrentRequestStatus > 0)
+                        cmd.Parameters.AddWithValue("@idStatus", solicitud.CurrentRequestStatusObj.IdCurrentRequestStatus);
+                    else
+                        cmd.Parameters.AddWithValue("@idStatus", DBNull.Value);
+
+                    cmd.Parameters.AddWithValue("@statusDate", (object?)solicitud.CurrentRequestStatusDate ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@statusDesc", (object?)solicitud.CurrentRequestStatusDesc ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@validada", solicitud.Validada);
+
+                    await cmd.ExecuteNonQueryAsync();
+                }
+
+                if (solicitud.detalles != null)
+                {
+                    var d = solicitud.detalles;
+                    var sqlDet = @"INSERT INTO DetalleSolicitud
+                        (IdSolicitud, FechaInicio, FechaFin, HoraInicio, IdCodigoDePago,
+                         AmountInHours, SymbolicSourceType, SymbolicAmountType,
+                         UnavailableAmountHours, OverrideShift, CreateOpenShift,
+                         AutomaticApproval, CommentsNotes)
+                        VALUES
+                        (@idSol, @fIni, @fFin, @hIni, @idCod,
+                         @horas, @symSrc, @symAmt,
+                         @unav, @over, @create,
+                         @auto, @comentarios)";
+
+                    using var cmdDet = new SqlCommand(sqlDet, conexion, transaccion);
+                    cmdDet.Parameters.AddWithValue("@idSol", solicitud.IdSolicitud);
+                    cmdDet.Parameters.AddWithValue("@fIni", (object?)d.FechaInicio ?? DBNull.Value);
+                    cmdDet.Parameters.AddWithValue("@fFin", (object?)d.FechaFin ?? DBNull.Value);
+                    cmdDet.Parameters.AddWithValue("@hIni", d.HoraInicio);
+
+                    int idCodigo = 0;
+                    if (d.IdCodigoDePago.HasValue && d.IdCodigoDePago.Value > 0)
+                        idCodigo = d.IdCodigoDePago.Value;
+                    else if (d.CodigoDePagoObj != null && d.CodigoDePagoObj.IdCodigoDePago > 0)
+                        idCodigo = d.CodigoDePagoObj.IdCodigoDePago;
+                    cmdDet.Parameters.AddWithValue("@idCod", idCodigo > 0 ? idCodigo : (object)DBNull.Value);
+
+                    cmdDet.Parameters.AddWithValue("@horas", d.AmountInHours);
+                    cmdDet.Parameters.AddWithValue("@symSrc", (object?)d.SymbolicSourceType ?? DBNull.Value);
+                    cmdDet.Parameters.AddWithValue("@symAmt", (object?)d.SymbolicAmountType ?? DBNull.Value);
+                    cmdDet.Parameters.AddWithValue("@unav", d.UnavailableAmountHours);
+                    cmdDet.Parameters.AddWithValue("@over", d.OverrideShift);
+                    cmdDet.Parameters.AddWithValue("@create", d.CreateOpenShift);
+                    cmdDet.Parameters.AddWithValue("@auto", d.AutomaticApproval);
+                    cmdDet.Parameters.AddWithValue("@comentarios", (object?)d.CommentsNotes ?? DBNull.Value);
+
+                    await cmdDet.ExecuteNonQueryAsync();
+                }
+
+                await transaccion.CommitAsync();
+            }
+            catch
+            {
+                await transaccion.RollbackAsync();
+                throw;
             }
         }
 
@@ -521,6 +640,7 @@ namespace ProyectoExcel.Models.DAO
             var ordIdDetalle = reader.GetOrdinal("IdDetalle");
             var ordFechaInicio = reader.GetOrdinal("FechaInicio");
             var ordFechaFin = reader.GetOrdinal("FechaFin");
+            var ordHoraInicio = reader.GetOrdinal("HoraInicio");
             var ordIdCodigoDePago = reader.GetOrdinal("IdCodigoDePago");
             var ordCodigoDePago = reader.GetOrdinal("CodigoDePago");
             var ordAmountInHours = reader.GetOrdinal("AmountInHours");
@@ -576,6 +696,7 @@ namespace ProyectoExcel.Models.DAO
                     IdSolicitud = reader.GetInt32(ordIdSolicitud),
                     FechaInicio = reader.IsDBNull(ordFechaInicio) ? null : reader.GetDateTime(ordFechaInicio),
                     FechaFin = reader.IsDBNull(ordFechaFin) ? null : reader.GetDateTime(ordFechaFin),
+                    HoraInicio = reader.IsDBNull(ordHoraInicio) ? TimeSpan.Zero : reader.GetTimeSpan(ordHoraInicio),
 
                     IdCodigoDePago = reader.IsDBNull(ordIdCodigoDePago) ? null : reader.GetInt32(ordIdCodigoDePago),
                     CodigoDePagoObj = reader.IsDBNull(ordIdCodigoDePago) ? null : new CodigoDePago
