@@ -5,8 +5,47 @@
     var warnings = (ViewBag.Warnings as List<ProyectoExcel.Models.ValidationError>) ?? new List<ProyectoExcel.Models.ValidationError>();
     var erroresVal = (ViewBag.Errores as List<ProyectoExcel.Models.ValidationError>) ?? new List<ProyectoExcel.Models.ValidationError>();
     var todosErrores = warnings.Concat(erroresVal).ToList();
-    var statusWarnings = todosErrores.Where(e => e.Campo == "CurrentRequestStatus").ToList();
-    var commentsErrors = todosErrores.Where(e => e.Campo == "CommentsNotes").ToList();
+
+    // Mapea el Campo del ValidationError al identificador logico del control en el form
+    string MapFieldKey(string campo) => campo switch
+    {
+        "FechaInicio" or "detalles.FechaInicio" or "FECHA_INICIO_IGUAL_FIN" or "FECHA_DIA_SEMANA" => "FechaInicio",
+        "FechaFin" or "detalles.FechaFin" => "FechaFin",
+        "DateCreated" => "DateCreated",
+        "DateFirstSubmitted" => "DateFirstSubmitted",
+        "CurrentRequestStatusDate" => "CurrentRequestStatusDate",
+        "RequestSubtype" or "IdSubtipo" or "FESTIVO_EN_DIA_LABORAL" or "FIN_SEMANA_REQUIERE_FESTIVO" => "IdSubtipo",
+        "CurrentRequestStatus" or "IdCurrentRequestStatus" => "IdCurrentRequestStatus",
+        "HoraInicio" or "detalles.HoraInicio" or "HORA_INICIO_OBLIGATORIA" or "HORA_INICIO_NO_REQUERIDA" or "HORA_EN_RANGO" or "HORA_EN_RANGO_NOCTURNO" => "HoraInicio",
+        "AmountInHours" or "detalles.AmountInHours" or "AMOUNT_DEBE_SER_CERO" or "AMOUNT_MAX_HORAS" or "EXTENSION_SERVICIO" => "AmountInHours",
+        "CodigoDePago" or "detalles.CodigoDePago" or "IdCodigoDePago" => "IdCodigoDePago",
+        "CommentsNotes" or "detalles.CommentsNotes" => "CommentsNotes",
+        "IdEmpleado" or "NombreEmpleado" or "EmployeeEmail" or "CurrentEmployeePayrule" or "Empleado.NombreEmpleado" or "Empleado.EmployeeEmail" or "Empleado.CurrentEmployeePayrule" => "Empleado",
+        "ManagerID" or "ManagerName" or "ManagerEmail" or "Manager.ManagerName" or "Manager.ManagerEmail" => "Manager",
+        _ => "General"
+    };
+
+    var erroresPorCampo = todosErrores
+        .GroupBy(e => MapFieldKey(e.Campo ?? ""))
+        .ToDictionary(g => g.Key, g => g.ToList());
+
+    List<ProyectoExcel.Models.ValidationError> ErrsOf(string key) =>
+        erroresPorCampo.TryGetValue(key, out var list) ? list : new List<ProyectoExcel.Models.ValidationError>();
+
+    string BorderClass(string key)
+    {
+        var l = ErrsOf(key);
+        if (l.Any(e => e.Severidad == "ERROR")) return "border-danger";
+        if (l.Any()) return "border-warning";
+        return "";
+    }
+
+    var commentsErrors = ErrsOf("CommentsNotes");
+    var erroresGenerales = ErrsOf("General");
+    var erroresEmpleado = ErrsOf("Empleado");
+    var erroresManager = ErrsOf("Manager");
+    var totalErrores = todosErrores.Count(e => e.Severidad == "ERROR");
+    var totalWarnings = todosErrores.Count(e => e.Severidad != "ERROR");
 }
 
 @section Styles {
@@ -34,6 +73,32 @@
 <div class="edit-page">
     @Html.ValidationSummary(true, "", new { @class = "text-danger fw-bold alert alert-danger py-1 mb-2" })
 
+    @if (totalErrores > 0 || totalWarnings > 0)
+    {
+        <div class="alert @(totalErrores > 0 ? "alert-danger" : "alert-warning") py-1 px-2 mb-2" style="font-size:0.82rem;">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi @(totalErrores > 0 ? "bi-x-octagon-fill" : "bi-exclamation-triangle-fill")"></i>
+                <strong>
+                    @if (totalErrores > 0) { <text>@totalErrores error@(totalErrores == 1 ? "" : "es")</text> }
+                    @if (totalErrores > 0 && totalWarnings > 0) { <text> y </text> }
+                    @if (totalWarnings > 0) { <text>@totalWarnings advertencia@(totalWarnings == 1 ? "" : "s")</text> }
+                    en la solicitud. Revisa los campos marcados.
+                </strong>
+            </div>
+            @if (erroresGenerales.Any())
+            {
+                <ul class="mb-0 mt-1 ps-4">
+                    @foreach (var w in erroresGenerales)
+                    {
+                        <li class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning-emphasis")">
+                            <strong>@w.Codigo:</strong> @w.Descripcion
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+
     <form asp-action="Edit" method="post">
         <input type="hidden" asp-for="IdSolicitud" />
 
@@ -59,8 +124,14 @@
         <div class="row g-2 mb-2 top-row">
             <div class="col-md-6">
                 <div class="card h-100">
-                    <div class="card-header bg-dark text-white">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                         <h6 class="mb-0 fw-bold" style="font-size:0.82rem;"><i class="bi bi-person me-1"></i>1. Datos del Empleado</h6>
+                        @if (erroresEmpleado.Any())
+                        {
+                            <span class="badge @(erroresEmpleado.Any(e => e.Severidad == "ERROR") ? "bg-danger" : "bg-warning text-dark")" title="@string.Join(" | ", erroresEmpleado.Select(e => e.Codigo + ": " + e.Descripcion))">
+                                <i class="bi @(erroresEmpleado.Any(e => e.Severidad == "ERROR") ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @erroresEmpleado.Count
+                            </span>
+                        }
                     </div>
                     <div class="card-body">
                         <div class="row field align-items-center">
@@ -84,8 +155,14 @@
             </div>
             <div class="col-md-6">
                 <div class="card h-100">
-                    <div class="card-header bg-dark text-white">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                         <h6 class="mb-0 fw-bold" style="font-size:0.82rem;"><i class="bi bi-person-badge me-1"></i>2. Datos del Manager</h6>
+                        @if (erroresManager.Any())
+                        {
+                            <span class="badge @(erroresManager.Any(e => e.Severidad == "ERROR") ? "bg-danger" : "bg-warning text-dark")" title="@string.Join(" | ", erroresManager.Select(e => e.Codigo + ": " + e.Descripcion))">
+                                <i class="bi @(erroresManager.Any(e => e.Severidad == "ERROR") ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @erroresManager.Count
+                            </span>
+                        }
                     </div>
                     <div class="card-body">
                         <div class="row field align-items-center">
@@ -123,31 +200,67 @@
                             <div class="row field align-items-center">
                                 <label asp-for="IdSubtipo" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Subtipo Peticion:</label>
                                 <div class="col-sm-7">
-                                    <select asp-for="IdSubtipo" asp-items="ViewBag.Subtipos" class="form-select form-select-sm" required>
+                                    <select asp-for="IdSubtipo" asp-items="ViewBag.Subtipos" class="form-select form-select-sm @BorderClass("IdSubtipo")" required>
                                         <option value="">-- Subtipo --</option>
                                     </select>
+                                    @foreach (var w in ErrsOf("IdSubtipo"))
+                                    {
+                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                        </small>
+                                    }
                                 </div>
                             </div>
                             <div class="row field align-items-center">
                                 <label class="col-sm-5 col-form-label col-form-label-sm fw-bold">Current Request Status:</label>
                                 <div class="col-sm-7">
-                                    <select asp-for="IdCurrentRequestStatus" asp-items="ViewBag.Estados" class="form-select form-select-sm">
+                                    <select asp-for="IdCurrentRequestStatus" asp-items="ViewBag.Estados" class="form-select form-select-sm @BorderClass("IdCurrentRequestStatus")">
                                         <option value="">-- Estado --</option>
                                     </select>
+                                    @foreach (var w in ErrsOf("IdCurrentRequestStatus"))
+                                    {
+                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                        </small>
+                                    }
                                 </div>
                             </div>
                             <hr />
                             <div class="row field align-items-center">
                                 <label asp-for="DateCreated" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Creacion:</label>
-                                <div class="col-sm-7"><input asp-for="DateCreated" type="date" value="@(Model.DateCreated?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" required /></div>
+                                <div class="col-sm-7">
+                                    <input asp-for="DateCreated" type="date" value="@(Model.DateCreated?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm @BorderClass("DateCreated")" required />
+                                    @foreach (var w in ErrsOf("DateCreated"))
+                                    {
+                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                        </small>
+                                    }
+                                </div>
                             </div>
                             <div class="row field align-items-center">
                                 <label asp-for="DateFirstSubmitted" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Primer Envio:</label>
-                                <div class="col-sm-7"><input asp-for="DateFirstSubmitted" type="date" value="@Model.DateFirstSubmitted?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required /></div>
+                                <div class="col-sm-7">
+                                    <input asp-for="DateFirstSubmitted" type="date" value="@Model.DateFirstSubmitted?.ToString("yyyy-MM-dd")" class="form-control form-control-sm @BorderClass("DateFirstSubmitted")" required />
+                                    @foreach (var w in ErrsOf("DateFirstSubmitted"))
+                                    {
+                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                        </small>
+                                    }
+                                </div>
                             </div>
                             <div class="row field align-items-center">
                                 <label asp-for="CurrentRequestStatusDate" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Estado:</label>
-                                <div class="col-sm-7"><input asp-for="CurrentRequestStatusDate" type="date" value="@Model.CurrentRequestStatusDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required /></div>
+                                <div class="col-sm-7">
+                                    <input asp-for="CurrentRequestStatusDate" type="date" value="@Model.CurrentRequestStatusDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm @BorderClass("CurrentRequestStatusDate")" required />
+                                    @foreach (var w in ErrsOf("CurrentRequestStatusDate"))
+                                    {
+                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                        </small>
+                                    }
+                                </div>
                             </div>
                         </div>
 
@@ -157,21 +270,39 @@
                             <div class="row field align-items-center">
                                 <label asp-for="detalles.FechaInicio" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Inicio:</label>
                                 <div class="col-sm-7">
-                                    <input asp-for="detalles.FechaInicio" type="date" value="@(Model.detalles?.FechaInicio != DateTime.MinValue ? Model.detalles?.FechaInicio?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm" required />
+                                    <input asp-for="detalles.FechaInicio" type="date" value="@(Model.detalles?.FechaInicio != DateTime.MinValue ? Model.detalles?.FechaInicio?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm @BorderClass("FechaInicio")" required />
+                                    @foreach (var w in ErrsOf("FechaInicio"))
+                                    {
+                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                        </small>
+                                    }
                                 </div>
                             </div>
                             <div class="row field align-items-center">
                                 <label asp-for="detalles.FechaFin" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Fin:</label>
                                 <div class="col-sm-7">
-                                    <input asp-for="detalles.FechaFin" type="date" value="@(Model.detalles?.FechaFin != DateTime.MinValue ? Model.detalles?.FechaFin?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm" required />
+                                    <input asp-for="detalles.FechaFin" type="date" value="@(Model.detalles?.FechaFin != DateTime.MinValue ? Model.detalles?.FechaFin?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm @BorderClass("FechaFin")" required />
+                                    @foreach (var w in ErrsOf("FechaFin"))
+                                    {
+                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                        </small>
+                                    }
                                 </div>
                             </div>
                             <div class="row field align-items-center">
                                 <label class="col-sm-5 col-form-label col-form-label-sm fw-bold">Codigo de Pago:</label>
                                 <div class="col-sm-7">
-                                    <select asp-for="detalles.IdCodigoDePago" asp-items="ViewBag.CodigosPago" class="form-select form-select-sm">
+                                    <select asp-for="detalles.IdCodigoDePago" asp-items="ViewBag.CodigosPago" class="form-select form-select-sm @BorderClass("IdCodigoDePago")">
                                         <option value="">-- Codigo --</option>
                                     </select>
+                                    @foreach (var w in ErrsOf("IdCodigoDePago"))
+                                    {
+                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                        </small>
+                                    }
                                 </div>
                             </div>
                             @{
@@ -186,10 +317,10 @@
                                 <div class="col-sm-7">
                                     <div class="row g-1">
                                         <div class="col-4">
-                                            <input asp-for="detalles.AmountInHours" type="number" step="any" min="0" class="form-control form-control-sm" placeholder="Horas" required />
+                                            <input asp-for="detalles.AmountInHours" type="number" step="any" min="0" class="form-control form-control-sm @BorderClass("AmountInHours")" placeholder="Horas" required />
                                         </div>
                                         <div class="col-8">
-                                            <div class="input-group input-group-sm" title="Hora Inicio (formato 12h)">
+                                            <div class="input-group input-group-sm @BorderClass("HoraInicio")" title="Hora Inicio (formato 12h)" style="@(ErrsOf("HoraInicio").Any(e => e.Severidad == "ERROR") ? "border:1px solid #dc3545; border-radius:.25rem;" : ErrsOf("HoraInicio").Any() ? "border:1px solid #ffc107; border-radius:.25rem;" : "")">
                                                 <span class="input-group-text" style="padding:0.15rem 0.4rem;"><i class="bi bi-clock"></i></span>
                                                 <select name="HoraInicioHora" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
                                                     @for (int h = 1; h <= 12; h++)
@@ -225,6 +356,18 @@
                                             </div>
                                         </div>
                                     </div>
+                                    @foreach (var w in ErrsOf("AmountInHours"))
+                                    {
+                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> <strong>Horas:</strong> @w.Codigo: @w.Descripcion
+                                        </small>
+                                    }
+                                    @foreach (var w in ErrsOf("HoraInicio"))
+                                    {
+                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> <strong>Hora Inicio:</strong> @w.Codigo: @w.Descripcion
+                                        </small>
+                                    }
                                 </div>
                             </div>
                             <hr />
