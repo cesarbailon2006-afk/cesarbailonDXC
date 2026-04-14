@@ -250,6 +250,7 @@ namespace ProyectoExcel.Models.DAO
             s.IdSubtipo, sv.Codigo as CodigoSubtipo,
             s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission,
             s.IdCurrentRequestStatus, cre.Nombre as CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
+            s.IdSolicitudHermana,
             e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
             m.ManagerName, m.ManagerEmail,
             d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
@@ -303,6 +304,7 @@ namespace ProyectoExcel.Models.DAO
             s.IdSubtipo, sv.Codigo as CodigoSubtipo,
             s.DateCreated, s.DateFirstSubmitted, s.DaysSinceFirstSubmission,
             s.IdCurrentRequestStatus, cre.Nombre as CurrentRequestStatus, s.CurrentRequestStatusDate, s.CurrentRequestStatusDesc, s.Validada,
+            s.IdSolicitudHermana,
             e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
             m.ManagerName, m.ManagerEmail,
             d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.IdCodigoDePago, cp.Codigo as CodigoDePago, d.AmountInHours, d.CommentsNotes
@@ -340,7 +342,8 @@ namespace ProyectoExcel.Models.DAO
                        DateCreated = @dCre,
                        DateFirstSubmitted = @dSub,
                        IdCurrentRequestStatus = @idStatus,
-                       CurrentRequestStatusDate = @statusDate
+                       CurrentRequestStatusDate = @statusDate,
+                       IdSolicitudHermana = @idHermana
                    WHERE IdSolicitud = @id";
 
             using var cmd1 = new SqlCommand(sqlSol, conexion);
@@ -364,6 +367,7 @@ namespace ProyectoExcel.Models.DAO
                 cmd1.Parameters.AddWithValue("@idStatus", DBNull.Value);
 
             cmd1.Parameters.AddWithValue("@statusDate", solicitud.CurrentRequestStatusDate ?? (object)DBNull.Value);
+            cmd1.Parameters.AddWithValue("@idHermana", solicitud.IdSolicitudHermana ?? (object)DBNull.Value);
             await cmd1.ExecuteNonQueryAsync();
 
             if (solicitud.Empleado != null)
@@ -427,6 +431,22 @@ namespace ProyectoExcel.Models.DAO
         }
 
         /// <summary>
+        /// Enlaza dos solicitudes como hermanas (split DIA/NOCHE) actualizando el
+        /// campo IdSolicitudHermana de cada una para apuntar a la otra.
+        /// </summary>
+        public async Task EnlazarHermanasAsync(int idSolicitudA, int idSolicitudB)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+            var sql = @"UPDATE Solicitudes SET IdSolicitudHermana = @idB WHERE IdSolicitud = @idA;
+                        UPDATE Solicitudes SET IdSolicitudHermana = @idA WHERE IdSolicitud = @idB;";
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@idA", idSolicitudA);
+            cmd.Parameters.AddWithValue("@idB", idSolicitudB);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        /// <summary>
         /// Inserta una solicitud completa (cabecera + detalle) usada al dividir
         /// una intervencion DIA/NOCHE. Espera que solicitud.IdSolicitud sea un ID
         /// nuevo no presente en la tabla.
@@ -448,11 +468,11 @@ namespace ProyectoExcel.Models.DAO
                 var sqlSol = @"INSERT INTO Solicitudes
                     (IdSolicitud, IdEmpleado, ManagerID, RequestType, IdSubtipo, DateCreated,
                      DateFirstSubmitted, DaysSinceFirstSubmission, IdCurrentRequestStatus,
-                     CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada)
+                     CurrentRequestStatusDate, CurrentRequestStatusDesc, Validada, IdSolicitudHermana)
                     VALUES
                     (@idSol, @idEmp, @idMan, @reqType, @idSub, @dCre,
                      @dSub, @days, @idStatus,
-                     @statusDate, @statusDesc, @validada)";
+                     @statusDate, @statusDesc, @validada, @idHermana)";
 
                 using (var cmd = new SqlCommand(sqlSol, conexion, transaccion))
                 {
@@ -475,6 +495,7 @@ namespace ProyectoExcel.Models.DAO
                     cmd.Parameters.AddWithValue("@statusDate", (object?)solicitud.CurrentRequestStatusDate ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@statusDesc", (object?)solicitud.CurrentRequestStatusDesc ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@validada", solicitud.Validada);
+                    cmd.Parameters.AddWithValue("@idHermana", solicitud.IdSolicitudHermana ?? (object)DBNull.Value);
 
                     await cmd.ExecuteNonQueryAsync();
                 }
@@ -631,6 +652,7 @@ namespace ProyectoExcel.Models.DAO
             var ordDaysSinceFirstSubmission = reader.GetOrdinal("DaysSinceFirstSubmission");
             var ordCurrentRequestStatusDate = reader.GetOrdinal("CurrentRequestStatusDate");
             var ordValidada = reader.GetOrdinal("Validada");
+            var ordIdSolicitudHermana = reader.GetOrdinal("IdSolicitudHermana");
             var ordNombreEmpleado = reader.GetOrdinal("NombreEmpleado");
             var ordEmployeeEmail = reader.GetOrdinal("EmployeeEmail");
             var ordCurrentEmployeePayrule = reader.GetOrdinal("CurrentEmployeePayrule");
@@ -673,6 +695,7 @@ namespace ProyectoExcel.Models.DAO
                 DaysSinceFirstSubmission = reader.IsDBNull(ordDaysSinceFirstSubmission) ? 0 : reader.GetInt32(ordDaysSinceFirstSubmission),
                 CurrentRequestStatusDate = reader.IsDBNull(ordCurrentRequestStatusDate) ? null : reader.GetDateTime(ordCurrentRequestStatusDate),
                 Validada = reader.IsDBNull(ordValidada) ? false : reader.GetBoolean(ordValidada),
+                IdSolicitudHermana = reader.IsDBNull(ordIdSolicitudHermana) ? null : reader.GetInt32(ordIdSolicitudHermana),
 
                 Empleado = new Empleado
                 {

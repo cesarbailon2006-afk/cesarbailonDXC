@@ -185,6 +185,9 @@ namespace ProyectoExcel.Controllers
             var solCompleta = await _solicitudDAO.ObtenerPorIdAsync(solicitud.IdSolicitud);
             if (solCompleta == null) return;
 
+            // Si ya tiene una hermana enlazada, ya fue dividida previamente: no re-dividir
+            if (solCompleta.IdSolicitudHermana.HasValue) return;
+
             var subtipoActual = solCompleta.SubtipoObj == null
                 ? null
                 : await _subtipoDAO.ObtenerSubtipoAsync(solCompleta.SubtipoObj.Codigo ?? string.Empty);
@@ -267,7 +270,13 @@ namespace ProyectoExcel.Controllers
             };
             copia.detalles.IdSolicitud = copia.IdSolicitud;
 
+            // Pre-enlazar la copia hacia la original (para que aparezca enlazada desde el inicio)
+            copia.IdSolicitudHermana = solCompleta.IdSolicitud;
+
             await _solicitudDAO.InsertarCopiaAsync(copia);
+
+            // Enlazar bidireccional: original <-> copia, asi en la UI ambas saben de la otra
+            await _solicitudDAO.EnlazarHermanasAsync(solCompleta.IdSolicitud, copia.IdSolicitud);
         }
 
         /// <summary>

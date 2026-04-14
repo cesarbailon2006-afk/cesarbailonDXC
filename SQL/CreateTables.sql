@@ -41,11 +41,20 @@ BEGIN
         CurrentRequestStatusDesc NVARCHAR(500)   NULL,
         Validada                 BIT             NOT NULL DEFAULT 0,
         IdCurrentRequestStatus   INT             NULL,
+        IdSolicitudHermana       INT             NULL,
 
         CONSTRAINT FK_Solicitudes_Empleados FOREIGN KEY (IdEmpleado) REFERENCES Empleados(IdEmpleado),
         CONSTRAINT FK_Solicitudes_Managers  FOREIGN KEY (ManagerID)  REFERENCES Managers(ManagerID),
         CONSTRAINT FK_Solicitudes_Status    FOREIGN KEY (IdCurrentRequestStatus) REFERENCES CurrentRequestStatus(IdCurrentRequestStatus)
     );
+END
+ELSE
+BEGIN
+    -- Anadir columna IdSolicitudHermana si la tabla ya existe sin ella
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'IdSolicitudHermana' AND Object_ID = Object_ID(N'Solicitudes'))
+    BEGIN
+        ALTER TABLE Solicitudes ADD IdSolicitudHermana INT NULL;
+    END
 END
 GO
 

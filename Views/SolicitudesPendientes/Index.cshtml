@@ -41,13 +41,19 @@
                             var item = entry.Solicitud;
                             <tr>
                                 <td>
-                                    <div class="d-flex gap-1">
+                                    <div class="d-flex gap-1 align-items-center flex-wrap">
                                         <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
                                             <i class="bi bi-check2 me-1"></i>Validar
                                         </button>
                                         <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm">
                                             <i class="bi bi-pencil me-1"></i>Editar
                                         </a>
+                                        @if (item.IdSolicitudHermana.HasValue)
+                                        {
+                                            <span class="badge bg-info text-dark" title="Esta solicitud forma parte de una division DIA/NOCHE. Hermana: #@item.IdSolicitudHermana.Value">
+                                                <i class="bi bi-link-45deg"></i> Div. #@item.IdSolicitudHermana.Value
+                                            </span>
+                                        }
                                     </div>
 
                                     @if (!item.Validada)
@@ -214,9 +220,17 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm">
-                                        <i class="bi bi-pencil me-1"></i>Editar
-                                    </a>
+                                    <div class="d-flex gap-1 align-items-center flex-wrap">
+                                        <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm">
+                                            <i class="bi bi-pencil me-1"></i>Editar
+                                        </a>
+                                        @if (item.IdSolicitudHermana.HasValue)
+                                        {
+                                            <span class="badge bg-info text-dark" title="Esta solicitud forma parte de una division DIA/NOCHE. Hermana: #@item.IdSolicitudHermana.Value">
+                                                <i class="bi bi-link-45deg"></i> Div. #@item.IdSolicitudHermana.Value
+                                            </span>
+                                        }
+                                    </div>
                                 </td>
                                 <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
                                 <td>@(item.Manager?.ManagerName ?? "-")</td>
