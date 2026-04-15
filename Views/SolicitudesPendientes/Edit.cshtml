@@ -207,7 +207,7 @@
                             <div class="row field align-items-center">
                                 <label asp-for="IdSubtipo" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Subtipo Peticion:</label>
                                 <div class="col-sm-7">
-                                    <select asp-for="IdSubtipo" asp-items="ViewBag.Subtipos" class="form-select form-select-sm @BorderClass("IdSubtipo")" required>
+                                    <select asp-for="IdSubtipo" asp-items="ViewBag.Subtipos" id="selectIdSubtipo" class="form-select form-select-sm @BorderClass("IdSubtipo")" required>
                                         <option value="">-- Subtipo --</option>
                                     </select>
                                     @foreach (var w in ErrsOf("IdSubtipo"))
@@ -301,7 +301,7 @@
                             <div class="row field align-items-center">
                                 <label class="col-sm-5 col-form-label col-form-label-sm fw-bold">Codigo de Pago:</label>
                                 <div class="col-sm-7">
-                                    <select asp-for="detalles.IdCodigoDePago" asp-items="ViewBag.CodigosPago" class="form-select form-select-sm @BorderClass("IdCodigoDePago")">
+                                    <select asp-for="detalles.IdCodigoDePago" asp-items="ViewBag.CodigosPago" id="selectIdCodigoPago" class="form-select form-select-sm @BorderClass("IdCodigoDePago")">
                                         <option value="">-- Codigo --</option>
                                     </select>
                                     @foreach (var w in ErrsOf("IdCodigoDePago"))
@@ -324,12 +324,12 @@
                                 <div class="col-sm-7">
                                     <div class="row g-1">
                                         <div class="col-4">
-                                            <input asp-for="detalles.AmountInHours" type="number" step="any" min="0" class="form-control form-control-sm @BorderClass("AmountInHours")" placeholder="Horas" required />
+                                            <input asp-for="detalles.AmountInHours" id="inputAmountInHours" type="number" step="any" min="0" class="form-control form-control-sm @BorderClass("AmountInHours")" placeholder="Horas" required />
                                         </div>
                                         <div class="col-8">
-                                            <div class="input-group input-group-sm @BorderClass("HoraInicio")" title="Hora Inicio (formato 12h)" style="@(ErrsOf("HoraInicio").Any(e => e.Severidad == "ERROR") ? "border:1px solid #dc3545; border-radius:.25rem;" : ErrsOf("HoraInicio").Any() ? "border:1px solid #ffc107; border-radius:.25rem;" : "")">
+                                            <div id="grupoHoraInicio" class="input-group input-group-sm @BorderClass("HoraInicio")" title="Hora Inicio (formato 12h)" style="@(ErrsOf("HoraInicio").Any(e => e.Severidad == "ERROR") ? "border:1px solid #dc3545; border-radius:.25rem;" : ErrsOf("HoraInicio").Any() ? "border:1px solid #ffc107; border-radius:.25rem;" : "")">
                                                 <span class="input-group-text" style="padding:0.15rem 0.4rem;"><i class="bi bi-clock"></i></span>
-                                                <select name="HoraInicioHora" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
+                                                <select name="HoraInicioHora" id="selectHoraInicioHora" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
                                                     @for (int h = 1; h <= 12; h++)
                                                     {
                                                         if (h == hora12)
@@ -339,7 +339,7 @@
                                                     }
                                                 </select>
                                                 <span class="input-group-text" style="padding:0.15rem 0.3rem;">:</span>
-                                                <select name="HoraInicioMin" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
+                                                <select name="HoraInicioMin" id="selectHoraInicioMin" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
                                                     @for (int m = 0; m < 60; m++)
                                                     {
                                                         if (m == minActual)
@@ -348,7 +348,7 @@
                                                         { <option value="@m">@m.ToString("D2")</option> }
                                                     }
                                                 </select>
-                                                <select name="HoraInicioAmPm" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
+                                                <select name="HoraInicioAmPm" id="selectHoraInicioAmPm" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
                                                     @if (ampmActual == "AM")
                                                     {
                                                         <option value="AM" selected>AM</option>
@@ -395,3 +395,92 @@
         </div>
     </form>
 </div>
+
+@section Scripts {
+    @{
+        // Serializamos a JSON los ids de subtipos / codigos de pago que no requieren
+        // AmountInHours ni HoraInicio. Se consume desde el script inline mas abajo.
+        var subtiposSinHoras = (ViewBag.SubtiposSinHoras as int[]) ?? Array.Empty<int>();
+        var codigosPagoSinHoras = (ViewBag.CodigosPagoSinHoras as int[]) ?? Array.Empty<int>();
+    }
+    <script>
+        (function () {
+            // Conjuntos con los ids que bloquean los campos Total Horas / Hora Inicio.
+            // Derivados en el servidor a partir de ReglasCategoria (AMOUNT_DEBE_SER_CERO
+            // / HORA_INICIO_NO_REQUERIDA) y de una heuristica por nombre para codigos de pago.
+            var subtiposSinHoras = new Set(@Html.Raw(Json.Serialize(subtiposSinHoras)));
+            var codigosPagoSinHoras = new Set(@Html.Raw(Json.Serialize(codigosPagoSinHoras)));
+
+            var selSubtipo = document.getElementById('selectIdSubtipo');
+            var selCodigoPago = document.getElementById('selectIdCodigoPago');
+            var inpAmount = document.getElementById('inputAmountInHours');
+            var selHora = document.getElementById('selectHoraInicioHora');
+            var selMin = document.getElementById('selectHoraInicioMin');
+            var selAmPm = document.getElementById('selectHoraInicioAmPm');
+            var grpHora = document.getElementById('grupoHoraInicio');
+            var form = inpAmount ? inpAmount.closest('form') : null;
+
+            if (!selSubtipo || !selCodigoPago || !inpAmount || !selHora || !selMin || !selAmPm) return;
+
+            var MENSAJE_BLOQUEO = 'Este subtipo / codigo de pago no requiere horas.';
+
+            function leerId(select) {
+                var v = parseInt(select.value, 10);
+                return isNaN(v) ? 0 : v;
+            }
+
+            function debeBloquear() {
+                return subtiposSinHoras.has(leerId(selSubtipo))
+                    || codigosPagoSinHoras.has(leerId(selCodigoPago));
+            }
+
+            function aplicarEstado() {
+                var bloquear = debeBloquear();
+
+                if (bloquear) {
+                    // Normalizamos los valores para que el backend reciba 0 / 12:00 AM
+                    inpAmount.value = 0;
+                    selHora.value = '12';
+                    selMin.value = '0';
+                    selAmPm.value = 'AM';
+                }
+
+                [inpAmount, selHora, selMin, selAmPm].forEach(function (el) {
+                    el.disabled = bloquear;
+                    el.classList.toggle('bg-light', bloquear);
+                    el.classList.toggle('text-muted', bloquear);
+                    el.title = bloquear ? MENSAJE_BLOQUEO : '';
+                });
+
+                // Quitamos 'required' de AmountInHours cuando esta bloqueado para evitar
+                // que el navegador rechace el submit con el campo deshabilitado.
+                if (bloquear) {
+                    inpAmount.removeAttribute('required');
+                } else {
+                    inpAmount.setAttribute('required', 'required');
+                }
+
+                if (grpHora) {
+                    grpHora.style.opacity = bloquear ? '0.55' : '';
+                    grpHora.title = bloquear ? MENSAJE_BLOQUEO : 'Hora Inicio (formato 12h)';
+                }
+            }
+
+            selSubtipo.addEventListener('change', aplicarEstado);
+            selCodigoPago.addEventListener('change', aplicarEstado);
+
+            // Los campos disabled no se envian en el POST; los rehabilitamos justo
+            // antes del submit para que se manden los valores normalizados (0 / 12:00 AM).
+            if (form) {
+                form.addEventListener('submit', function () {
+                    inpAmount.disabled = false;
+                    selHora.disabled = false;
+                    selMin.disabled = false;
+                    selAmPm.disabled = false;
+                });
+            }
+
+            aplicarEstado();
+        })();
+    </script>
+}

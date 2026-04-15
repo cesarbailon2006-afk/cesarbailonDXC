@@ -21,6 +21,7 @@ namespace ProyectoExcel.Controllers
         private readonly CurrentRequestStatusDAO _estatusDAO;
         private readonly CodigoDePagoDAO _codigoDePagoDAO;
         private readonly SubtipoValidoDAO _subtipoDAO;
+        private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
 
         public SolicitudesPendientesController(
             SolicitudDAO solicitudDAO,
@@ -28,7 +29,8 @@ namespace ProyectoExcel.Controllers
             ExportarExcelService excelService,
             CurrentRequestStatusDAO estatusDAO,
             CodigoDePagoDAO codigoDePagoDAO,
-            SubtipoValidoDAO subtipoDAO) 
+            SubtipoValidoDAO subtipoDAO,
+            ReglaCategoriaDAO reglaCategoriaDAO)
         {
             _solicitudDAO = solicitudDAO;
             _validator = validator;
@@ -36,6 +38,64 @@ namespace ProyectoExcel.Controllers
             _estatusDAO = estatusDAO;
             _codigoDePagoDAO = codigoDePagoDAO;
             _subtipoDAO = subtipoDAO;
+            _reglaCategoriaDAO = reglaCategoriaDAO;
+        }
+
+        /// <summary>
+        /// Construye dos arreglos con los ids de subtipos y codigos de pago que
+        /// NO requieren los campos AmountInHours / HoraInicio, para que la vista
+        /// pueda deshabilitarlos dinamicamente al seleccionarlos.
+        ///
+        /// Subtipos: se consideran "bloqueados" los que pertenecen a una categoria
+        /// con reglas AMOUNT_DEBE_SER_CERO o HORA_INICIO_NO_REQUERIDA en ReglasCategoria.
+        /// Codigos de pago: heuristica por nombre (DISPON / ON CALL), consistente con
+        /// ParsearCategoriaFallback del validador.
+        /// </summary>
+        private async Task CargarBloqueosHorasAsync(
+            IEnumerable<SubtipoValido> subtipos,
+            IEnumerable<CodigoDePago> codigosPago)
+        {
+            // 1) Subtipos bloqueados: aquellos cuya categoria tiene alguna de las dos reglas
+            var tiposBloqueo = new[] { "AMOUNT_DEBE_SER_CERO", "HORA_INICIO_NO_REQUERIDA" };
+            var categoriasBloqueo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var categoria in subtipos
+                         .Select(s => s.Categoria)
+                         .Where(c => !string.IsNullOrWhiteSpace(c))
+                         .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var reglas = await _reglaCategoriaDAO.ObtenerReglasPorCategoriaAsync(categoria!);
+                if (reglas.Any(r => tiposBloqueo.Contains(r.TipoValidacion, StringComparer.OrdinalIgnoreCase)))
+                {
+                    categoriasBloqueo.Add(categoria!);
+                }
+            }
+
+            var subtiposBloqueoIds = subtipos
+                .Where(s => !string.IsNullOrWhiteSpace(s.Categoria) && categoriasBloqueo.Contains(s.Categoria!))
+                .Select(s => s.IdSubtipo)
+                .ToArray();
+
+            // 2) Codigos de pago bloqueados: heuristica por nombre
+            var codigosBloqueoIds = codigosPago
+                .Where(c => !string.IsNullOrWhiteSpace(c.Codigo) && EsCodigoDePagoSinHoras(c.Codigo))
+                .Select(c => c.IdCodigoDePago)
+                .ToArray();
+
+            ViewBag.SubtiposSinHoras = subtiposBloqueoIds;
+            ViewBag.CodigosPagoSinHoras = codigosBloqueoIds;
+        }
+
+        /// <summary>
+        /// Codigos de pago asociados a disponibilidad/guardias, donde AmountInHours
+        /// y HoraInicio no aplican. Detectado por tokens del codigo en mayusculas.
+        /// </summary>
+        private static bool EsCodigoDePagoSinHoras(string codigo)
+        {
+            var upper = codigo.ToUpperInvariant();
+            return upper.Contains("DISPON")
+                || upper.Contains("ON CALL")
+                || upper.Contains("ONCALL");
         }
 
         public async Task<IActionResult> Index()
@@ -99,6 +159,8 @@ namespace ProyectoExcel.Controllers
             var idCodigoActual = solicitud.detalles?.IdCodigoDePago;
             ViewBag.CodigosPago = new SelectList(codigosDesdeBD, "IdCodigoDePago", "Codigo", idCodigoActual);
 
+            await CargarBloqueosHorasAsync(subtiposDesdeBD, codigosDesdeBD);
+
             var errores = await _validator.ValidarAsync(solicitud);
             ViewBag.Warnings = errores.Where(e => e.Severidad == "WARNING").ToList();
             ViewBag.Errores = errores.Where(e => e.Severidad == "ERROR").ToList();
@@ -148,6 +210,8 @@ namespace ProyectoExcel.Controllers
 
                 var idCodigoActual = solicitud.detalles?.IdCodigoDePago;
                 ViewBag.CodigosPago = new SelectList(codigosDesdeBD, "IdCodigoDePago", "Codigo", idCodigoActual);
+
+                await CargarBloqueosHorasAsync(subtiposDesdeBD, codigosDesdeBD);
 
                 return View(solicitud);
             }
