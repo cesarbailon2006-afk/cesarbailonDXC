@@ -221,10 +221,10 @@
                             <div class="row field align-items-center">
                                 <label class="col-sm-5 col-form-label col-form-label-sm fw-bold">Current Request Status:</label>
                                 <div class="col-sm-7">
-                                    <select asp-for="IdCurrentRequestStatus" asp-items="ViewBag.Estados" class="form-select form-select-sm @(statusWarnings.Any(e => e.Severidad == "ERROR") ? "border-danger" : statusWarnings.Any() ? "border-warning" : "")">
+                                    <select asp-for="IdCurrentRequestStatus" asp-items="ViewBag.Estados" class="form-select form-select-sm @BorderClass("IdCurrentRequestStatus")">
                                         <option value="">-- Estado --</option>
                                     </select>
-                                    @foreach (var w in statusWarnings)
+                                    @foreach (var w in ErrsOf("IdCurrentRequestStatus"))
                                     {
                                         <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
                                             <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
