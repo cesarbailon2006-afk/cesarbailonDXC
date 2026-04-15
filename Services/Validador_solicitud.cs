@@ -237,9 +237,21 @@ public class Validador_solicitud
     private bool EvalDecimalPositivo(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is decimal decVal)
-            return decVal <= 0;
-        return false;
+        if (valor is not decimal decVal)
+            return false;
+
+        // Caso especial para detalles.AmountInHours: si el subtipo no requiere
+        // HoraInicio (p. ej. ON_CALL / AUSENCIA), AmountInHours = 0 es el valor
+        // valido y la regla no debe disparar. Usamos HoraInicio == TimeSpan.Zero
+        // como senal de "no se ha indicado hora", consistente con la regla de
+        // categoria HORA_INICIO_NO_REQUERIDA.
+        if (string.Equals(regla.CampoRuta, "detalles.AmountInHours", StringComparison.OrdinalIgnoreCase)
+            && (s.detalles?.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero)
+        {
+            return false;
+        }
+
+        return decVal <= 0;
     }
 
     private bool EvalEstadoValido(ReglaValidacion regla, Solicitud s)

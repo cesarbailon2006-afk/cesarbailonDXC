@@ -45,7 +45,9 @@ GO
 -- FORMATO_MULTIPLO         -> Campo decimal no es multiplo de Parametro1
 -- SUBTIPO_VALIDO           -> Campo no coincide con catalogo de subtypes
 -- FORMATO_VALOR_IGUAL      -> Campo string es igual a Parametro1
--- FORMATO_DECIMAL_POSITIVO -> Campo decimal <= 0
+-- FORMATO_DECIMAL_POSITIVO -> Campo decimal <= 0 (excepto detalles.AmountInHours
+--                             cuando HoraInicio = 00:00, caso en que el subtipo
+--                             no requiere horas - ON_CALL / AUSENCIA)
 -- =====================================================
 
 -- Limpiar datos existentes para re-insertar (idempotente)
