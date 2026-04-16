@@ -195,7 +195,7 @@
                             <div class="row field align-items-center">
                                 <label asp-for="DateCreated" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Creacion:</label>
                                 <div class="col-sm-7">
-                                    <input asp-for="DateCreated" type="date" value="@(Model.DateCreated?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm @BorderClass("DateCreated")" required />
+                                    <input asp-for="DateCreated" type="date" value="@(Model.DateCreated?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm @BorderClass("DateCreated")" min="2000-01-01" max="@DateTime.Now.ToString("yyyy-MM-dd")"required />
                                     @foreach (var w in ErrsOf("DateCreated"))
                                     {
                                         <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
@@ -207,7 +207,7 @@
                             <div class="row field align-items-center">
                                 <label asp-for="DateFirstSubmitted" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Primer Envio:</label>
                                 <div class="col-sm-7">
-                                    <input asp-for="DateFirstSubmitted" type="date" value="@Model.DateFirstSubmitted?.ToString("yyyy-MM-dd")" class="form-control form-control-sm @BorderClass("DateFirstSubmitted")" required />
+                                    <input asp-for="DateFirstSubmitted" type="date" value="@Model.DateFirstSubmitted?.ToString("yyyy-MM-dd")" class="form-control form-control-sm @BorderClass("DateFirstSubmitted")" min="2000-01-01" max="@DateTime.Now.ToString("yyyy-MM-dd")" required />
                                     @foreach (var w in ErrsOf("DateFirstSubmitted"))
                                     {
                                         <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
@@ -219,7 +219,7 @@
                             <div class="row field align-items-center">
                                 <label asp-for="CurrentRequestStatusDate" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Estado:</label>
                                 <div class="col-sm-7">
-                                    <input asp-for="CurrentRequestStatusDate" type="date" value="@Model.CurrentRequestStatusDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm @BorderClass("CurrentRequestStatusDate")" required />
+                                    <input asp-for="CurrentRequestStatusDate" type="date" value="@Model.CurrentRequestStatusDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm @BorderClass("CurrentRequestStatusDate")" min="2000-01-01" max="@DateTime.Now.ToString("yyyy-MM-dd")" required />
                                     @foreach (var w in ErrsOf("CurrentRequestStatusDate"))
                                     {
                                         <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
@@ -236,7 +236,7 @@
                             <div class="row field align-items-center">
                                 <label asp-for="detalles.FechaInicio" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Inicio:</label>
                                 <div class="col-sm-7">
-                                    <input asp-for="detalles.FechaInicio" type="date" value="@(Model.detalles?.FechaInicio != DateTime.MinValue ? Model.detalles?.FechaInicio?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm @BorderClass("FechaInicio")" required />
+                                    <input asp-for="detalles.FechaInicio" type="date" value="@(Model.detalles?.FechaInicio != DateTime.MinValue ? Model.detalles?.FechaInicio?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm @BorderClass("FechaInicio")" min="2000-01-01" max="@DateTime.Now.ToString("yyyy-MM-dd")" required />
                                     @foreach (var w in ErrsOf("FechaInicio"))
                                     {
                                         <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
@@ -248,7 +248,7 @@
                             <div class="row field align-items-center">
                                 <label asp-for="detalles.FechaFin" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Fin:</label>
                                 <div class="col-sm-7">
-                                    <input asp-for="detalles.FechaFin" type="date" value="@(Model.detalles?.FechaFin != DateTime.MinValue ? Model.detalles?.FechaFin?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm @BorderClass("FechaFin")" required />
+                                    <input asp-for="detalles.FechaFin" type="date" value="@(Model.detalles?.FechaFin != DateTime.MinValue ? Model.detalles?.FechaFin?.ToString("yyyy-MM-dd") : "")" class="form-control form-control-sm @BorderClass("FechaFin")" min="2000-01-01" max="@DateTime.Now.ToString("yyyy-MM-dd")" required />
                                     @foreach (var w in ErrsOf("FechaFin"))
                                     {
                                         <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
