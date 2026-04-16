@@ -18,7 +18,7 @@
                     <small class="text-muted">@(Model.SolicitudesValidas?.Count ?? 0) registros listos para validar</small>
                 </div>
             </div>
-            <a asp-action="DescargarValidas" class="btn btn-success btn-sm">
+            <a asp-action="DescargarValidas" class="btn btn-success btn-sm btn-export">
                 <i class="bi bi-file-earmark-excel me-1"></i> Exportar Validas
             </a>
         </div>
@@ -178,7 +178,7 @@
                     <small class="text-muted">@(Model.SolicitudesConErrores?.Count ?? 0) registros con incidencias</small>
                 </div>
             </div>
-            <a asp-action="DescargarConErrores" class="btn btn-danger btn-sm">
+            <a asp-action="DescargarConErrores" class="btn btn-danger btn-sm btn-export">
                 <i class="bi bi-file-earmark-excel me-1"></i> Exportar Erroneas
             </a>
         </div>
@@ -276,8 +276,73 @@
 @section Scripts {
     <script>
         document.addEventListener("DOMContentLoaded", function () {
-            const popoverTriggerList = document.querySelectorAll('[data-bs-toggle="popover"]')
-            const popoverList = [...popoverTriggerList].map(popoverTriggerEl => new bootstrap.Popover(popoverTriggerEl))
+            
+            // 1. Iniciamos los popovers de Bootstrap
+            const popoverTriggerList = document.querySelectorAll('[data-bs-toggle="popover"]');
+            const popoverList = [...popoverTriggerList].map(popoverTriggerEl => new bootstrap.Popover(popoverTriggerEl));
+
+            // 2. Lógica precisa de descarga
+            const exportButtons = document.querySelectorAll('.btn-export');
+
+            exportButtons.forEach(btn => {
+                btn.addEventListener('click', async function (e) {
+                    e.preventDefault(); // Evitamos que el enlace navegue por defecto
+                    
+                    const url = this.getAttribute('href');
+                    
+                    // Opcional: Puedes cambiar el texto del botón aquí para indicar que está descargando
+                    const originalText = this.innerHTML;
+                    this.innerHTML = '<i class="spinner-border spinner-border-sm me-1"></i> Descargando...';
+                    this.style.pointerEvents = 'none'; // Deshabilitar el botón temporalmente
+
+                    try {
+                        // Hacemos la petición al servidor y ESPERAMOS a que termine
+                        const response = await fetch(url);
+                        
+                        if (!response.ok) {
+                            throw new Error("Error en la respuesta del servidor");
+                        }
+
+                        // Intentamos obtener el nombre original del archivo desde el servidor
+                        let filename = "Solicitudes.xlsx";
+                        const disposition = response.headers.get('Content-Disposition');
+                        if (disposition && disposition.includes('attachment')) {
+                            const matches = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/.exec(disposition);
+                            if (matches != null && matches[1]) {
+                                filename = matches[1].replace(/['"]/g, '');
+                            }
+                        }
+
+                        // Convertimos la respuesta en un archivo binario (Blob)
+                        const blob = await response.blob();
+                        
+                        // Creamos un enlace temporal invisible para forzar el guardado del archivo
+                        const downloadUrl = window.URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.style.display = 'none';
+                        a.href = downloadUrl;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        
+                        // Disparamos la descarga en el navegador
+                        a.click();
+                        
+                        // Limpiamos el enlace temporal
+                        window.URL.revokeObjectURL(downloadUrl);
+                        a.remove();
+                        
+                        // RECARGAMOS LA PÁGINA (Solo llega a esta línea cuando el archivo ya está en el cliente)
+                        window.location.reload();
+
+                    } catch (error) {
+                        console.error("Error al descargar:", error);
+                        alert("Hubo un error al generar el archivo Excel.");
+                        // Restaurar el botón si falla
+                        this.innerHTML = originalText;
+                        this.style.pointerEvents = 'auto';
+                    }
+                });
+            });
         });
     </script>
 }
