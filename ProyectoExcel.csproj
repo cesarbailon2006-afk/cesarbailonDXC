@@ -9,12 +9,16 @@
   <ItemGroup>
     <Compile Remove="Services\Empresas\**" />
     <Compile Remove="Services\RequestSubtype\**" />
+    <Compile Remove="Funcionamiento de reglas\**" />
     <Content Remove="Services\Empresas\**" />
     <Content Remove="Services\RequestSubtype\**" />
+    <Content Remove="Funcionamiento de reglas\**" />
     <EmbeddedResource Remove="Services\Empresas\**" />
     <EmbeddedResource Remove="Services\RequestSubtype\**" />
+    <EmbeddedResource Remove="Funcionamiento de reglas\**" />
     <None Remove="Services\Empresas\**" />
     <None Remove="Services\RequestSubtype\**" />
+    <None Remove="Funcionamiento de reglas\**" />
   </ItemGroup>
 
   <ItemGroup>
