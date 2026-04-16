@@ -1,0 +1,104 @@
+@model List<ProyectoExcel.Models.ReglaValidacion>
+
+@{
+    ViewData["Title"] = "Reglas de Validacion";
+    var mensaje = TempData["Mensaje"] as string;
+    var tipoMensaje = (TempData["TipoMensaje"] as string) ?? "success";
+}
+
+<div class="container-fluid mt-2">
+
+    <div class="section-header mb-3">
+        <div class="icon" style="background: linear-gradient(135deg, #5200b3, #8b5cf6);">
+            <i class="bi bi-sliders text-white" style="font-size: 1.1rem;"></i>
+        </div>
+        <div>
+            <h4>Reglas de Validacion</h4>
+            <small class="text-muted">@Model.Count reglas registradas &mdash; activa o desactiva para que surtan efecto en el validador.</small>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(mensaje))
+    {
+        <div class="alert alert-@tipoMensaje alert-dismissible fade show" role="alert">
+            <i class="bi bi-info-circle me-1"></i>@mensaje
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="table-container">
+        <table class="table table-hover mb-0 text-nowrap align-middle">
+            <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                <tr>
+                    <th style="width: 90px;">Estado</th>
+                    <th>Codigo</th>
+                    <th>Campo</th>
+                    <th>Tipo de validacion</th>
+                    <th>Descripcion</th>
+                    <th>Severidad</th>
+                    <th>Parametros</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Any())
+                {
+                    foreach (var regla in Model)
+                    {
+                        var severidadClass = regla.Severidad?.ToUpperInvariant() switch
+                        {
+                            "ERROR" => "badge bg-danger",
+                            "WARNING" => "badge bg-warning text-dark",
+                            "INFO" => "badge bg-info text-dark",
+                            _ => "badge bg-secondary"
+                        };
+
+                        var parametros = string.Join(" | ", new[] { regla.Parametro1, regla.Parametro2 }
+                            .Where(p => !string.IsNullOrWhiteSpace(p)));
+
+                        <tr class="@(regla.Activa ? "" : "table-secondary text-muted")">
+                            <td>
+                                <form asp-action="Toggle" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@regla.IdRegla" />
+                                    <input type="hidden" name="activa" value="@((!regla.Activa).ToString().ToLower())" />
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input toggle-regla" type="checkbox"
+                                               role="switch"
+                                               data-id="@regla.IdRegla"
+                                               @(regla.Activa ? "checked" : "")
+                                               title="@(regla.Activa ? "Desactivar regla" : "Activar regla")" />
+                                    </div>
+                                </form>
+                            </td>
+                            <td><strong>@regla.Codigo</strong></td>
+                            <td>@regla.Campo</td>
+                            <td><code>@regla.TipoValidacion</code></td>
+                            <td class="text-wrap" style="white-space: normal; max-width: 420px;">@regla.Descripcion</td>
+                            <td><span class="@severidadClass">@regla.Severidad</span></td>
+                            <td>@(string.IsNullOrWhiteSpace(parametros) ? "-" : parametros)</td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">
+                            <i class="bi bi-inbox me-1"></i>No hay reglas registradas en la base de datos.
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Al cambiar el switch, enviar el formulario correspondiente.
+        document.querySelectorAll('.toggle-regla').forEach(function (sw) {
+            sw.addEventListener('change', function () {
+                this.closest('form').submit();
+            });
+        });
+    </script>
+}
