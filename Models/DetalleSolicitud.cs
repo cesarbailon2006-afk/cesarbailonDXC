@@ -15,7 +15,7 @@ namespace ProyectoExcel.Models
         
         
 
-        public decimal AmountInHours { get; set; }
+        public decimal? AmountInHours { get; set; }
         public string? SymbolicSourceType { get; set; }
         public string? SymbolicAmountType { get; set; }
         public decimal UnavailableAmountHours { get; set; }

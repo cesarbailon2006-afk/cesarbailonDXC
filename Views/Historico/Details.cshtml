@@ -124,6 +124,7 @@
                                     <input asp-for="detalles.FechaInicio" type="date" value="@(Model.detalles?.FechaInicio != DateTime.MinValue ? Model.detalles?.FechaInicio?.ToString("yyyy-MM-dd") : "")" class="form-control-plaintext form-control-sm" readonly />
                                 </div>
                             </div>
+                            
                             <div class="row mb-1 align-items-center">
                                 <label asp-for="detalles.FechaFin" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Fecha Fin:</label>
                                 <div class="col-sm-7">
@@ -139,6 +140,12 @@
                             <div class="row mb-1 align-items-center">
                                 <label asp-for="detalles.AmountInHours" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Total Horas:</label>
                                 <div class="col-sm-7"><input asp-for="detalles.AmountInHours" type="number" step="any" class="form-control-plaintext form-control-sm" readonly /></div>
+                            </div>
+                            <div class="row mb-1 align-items-center">
+                                <label asp-for="detalles.HoraInicio" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Hora Inicio:</label>
+                                <div class="col-sm-7">
+                                    <input asp-for="detalles.HoraInicio" type="time" value="@(Model.detalles?.HoraInicio?.ToString(@"hh\:mm") ?? "")" class="form-control-plaintext form-control-sm" readonly />
+                                </div>
                             </div>
 
                             <hr class="my-1" />
