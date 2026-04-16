@@ -8,9 +8,9 @@ namespace ProyectoExcel.Models
         public int IdSolicitud { get; set; }
         public DateTime? FechaInicio { get; set; }
         public DateTime? FechaFin { get; set; }
-        public TimeSpan HoraInicio { get; set; }
+        public TimeSpan? HoraInicio { get; set; }
 
-       
+
         public int? IdCodigoDePago { get; set; }
         
         
