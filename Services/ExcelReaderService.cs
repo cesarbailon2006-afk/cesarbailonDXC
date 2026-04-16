@@ -206,12 +206,20 @@ namespace ProyectoExcel.Services
             return text == "yes" || text == "true" || text == "1" || text == "sí" || text == "si";
         }
 
-        private TimeSpan ParseTime(object cell)
-        {
-            if (cell == null || cell == DBNull.Value) return TimeSpan.Zero;
-            if (cell is DateTime date) return date.TimeOfDay;
-            if (DateTime.TryParse(cell.ToString(), out DateTime tempDate)) return tempDate.TimeOfDay;
-            return TimeSpan.Zero;
-        }
+        private TimeSpan? ParseTime(object cell)
+{
+    // Verificamos también que no sea un string vacío o con espacios
+    if (cell == null || cell == DBNull.Value || string.IsNullOrWhiteSpace(cell.ToString())) 
+        return null;
+        
+    if (cell is DateTime date) 
+        return date.TimeOfDay;
+        
+    if (DateTime.TryParse(cell.ToString(), out DateTime tempDate)) 
+        return tempDate.TimeOfDay;
+        
+    // Si no se pudo parsear pero había texto, devolvemos null en vez de TimeSpan.Zero
+    return null; 
+}
     }
 }

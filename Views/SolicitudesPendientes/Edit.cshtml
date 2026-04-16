@@ -42,8 +42,6 @@
 
     var commentsErrors = ErrsOf("CommentsNotes");
     var erroresGenerales = ErrsOf("General");
-    var erroresEmpleado = ErrsOf("Empleado");
-    var erroresManager = ErrsOf("Manager");
     var totalErrores = todosErrores.Count(e => e.Severidad == "ERROR");
     var totalWarnings = todosErrores.Count(e => e.Severidad != "ERROR");
 }
@@ -78,33 +76,6 @@
 }
 
 <div class="edit-page">
-    @Html.ValidationSummary(true, "", new { @class = "text-danger fw-bold alert alert-danger py-1 mb-2" })
-
-    @if (totalErrores > 0 || totalWarnings > 0)
-    {
-        <div class="alert @(totalErrores > 0 ? "alert-danger" : "alert-warning") py-1 px-2 mb-2" style="font-size:0.82rem;">
-            <div class="d-flex align-items-center gap-2">
-                <i class="bi @(totalErrores > 0 ? "bi-x-octagon-fill" : "bi-exclamation-triangle-fill")"></i>
-                <strong>
-                    @if (totalErrores > 0) { <text>@totalErrores error@(totalErrores == 1 ? "" : "es")</text> }
-                    @if (totalErrores > 0 && totalWarnings > 0) { <text> y </text> }
-                    @if (totalWarnings > 0) { <text>@totalWarnings advertencia@(totalWarnings == 1 ? "" : "s")</text> }
-                    en la solicitud. Revisa los campos marcados.
-                </strong>
-            </div>
-            @if (erroresGenerales.Any())
-            {
-                <ul class="mb-0 mt-1 ps-4">
-                    @foreach (var w in erroresGenerales)
-                    {
-                        <li class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning-emphasis")">
-                            <strong>@w.Codigo:</strong> @w.Descripcion
-                        </li>
-                    }
-                </ul>
-            }
-        </div>
-    }
 
     <form asp-action="Edit" method="post">
         <input type="hidden" asp-for="IdSolicitud" />
@@ -133,12 +104,6 @@
                 <div class="card h-100">
                     <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                         <h6 class="mb-0 fw-bold" style="font-size:0.82rem;"><i class="bi bi-person me-1"></i>1. Datos del Empleado</h6>
-                        @if (erroresEmpleado.Any())
-                        {
-                            <span class="badge @(erroresEmpleado.Any(e => e.Severidad == "ERROR") ? "bg-danger" : "bg-warning text-dark")" title="@string.Join(" | ", erroresEmpleado.Select(e => e.Codigo + ": " + e.Descripcion))">
-                                <i class="bi @(erroresEmpleado.Any(e => e.Severidad == "ERROR") ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @erroresEmpleado.Count
-                            </span>
-                        }
                     </div>
                     <div class="card-body">
                         <div class="row field align-items-center">
@@ -164,12 +129,6 @@
                 <div class="card h-100">
                     <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                         <h6 class="mb-0 fw-bold" style="font-size:0.82rem;"><i class="bi bi-person-badge me-1"></i>2. Datos del Manager</h6>
-                        @if (erroresManager.Any())
-                        {
-                            <span class="badge @(erroresManager.Any(e => e.Severidad == "ERROR") ? "bg-danger" : "bg-warning text-dark")" title="@string.Join(" | ", erroresManager.Select(e => e.Codigo + ": " + e.Descripcion))">
-                                <i class="bi @(erroresManager.Any(e => e.Severidad == "ERROR") ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @erroresManager.Count
-                            </span>
-                        }
                     </div>
                     <div class="card-body">
                         <div class="row field align-items-center">

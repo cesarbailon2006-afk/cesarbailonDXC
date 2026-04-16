@@ -45,9 +45,7 @@
                                         <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
                                             <i class="bi bi-check2 me-1"></i>Validar
                                         </button>
-                                        <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm">
-                                            <i class="bi bi-pencil me-1"></i>Editar
-                                        </a>
+                                        
                                     </div>
 
                                     @if (!item.Validada)
@@ -85,9 +83,11 @@
                                                                     <i class="bi bi-credit-card me-1"></i>3. Detalles de Pago
                                                                 </h6>
                                                                 <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
+                                                                
                                                                 <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
                                                                 <p class="mb-1"><strong>Codigo de Pago:</strong> @(item.detalles?.CodigoDePagoObj?.Codigo ?? "-")</p>
-                                                                <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours.ToString("0.##") ?? "-")</p>
+                                                                <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours?.ToString("0.##") ?? "-")</p>
+                                                                <p class="mb-1"><strong>Hora Inicio:</strong> @(item.detalles?.HoraInicio?.ToString(@"hh\:mm") ?? "-")</p>
                                                             </div>
                                                             <div class="col-12 mt-3 p-3 rounded" style="background: #faf8fd;">
                                                                 <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
@@ -137,6 +137,9 @@
                                                             <button type="submit" class="btn btn-success px-4">
                                                                 <i class="bi bi-check-lg me-1"></i>Confirmar Validacion
                                                             </button>
+                                                            <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm">
+                                                                <i class="bi bi-pencil me-1"></i>Editar
+                                                            </a>
                                                         </form>
                                                     </div>
                                                 </div>
@@ -232,7 +235,7 @@
                                         {
                                             var fallos = entry.Errores.Where(e => e.Severidad == "ERROR").Select(e => $"- {e.Descripcion}");
     
-                                            // Extraemos los datos para que el string principal quede m�s limpio
+                                            // Extraemos los datos para que el string principal quede más limpio
                                             var fechaStr = item.detalles?.FechaInicio?.ToShortDateString() ?? "fecha no especificada";
                                             var subtipoStr = item.SubtipoObj?.Codigo ?? "desconocido";
     
@@ -240,7 +243,7 @@
                                             var asunto = Uri.EscapeDataString($"Error en tu solicitud {subtipoStr} del {fechaStr}");
     
                                             // Armamos el cuerpo incluyendo "del tipo {subtipo} con ID {id}"
-                                            var cuerpoCorreo = Uri.EscapeDataString($"Hola {item.Empleado.NombreEmpleado},\n\nTu solicitud del tipo {subtipoStr} con ID {item.IdSolicitud} del d�a {fechaStr} presenta los siguientes errores:\n\n{string.Join("\n", fallos)}\n\nPor favor rev�salo.");
+                                            var cuerpoCorreo = Uri.EscapeDataString($"Hola {item.Empleado.NombreEmpleado},\n\nTu solicitud del tipo {subtipoStr} con ID {item.IdSolicitud} del día {fechaStr} presenta los siguientes errores:\n\n{string.Join("\n", fallos)}\n\nPor favor revísalo.");
 
                                             <a href="mailto:@item.Empleado.EmployeeEmail?subject=@asunto&body=@cuerpoCorreo"
                                                    class="btn btn-outline-warning btn-sm" title="Abrir Outlook">

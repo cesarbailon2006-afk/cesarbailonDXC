@@ -14,7 +14,6 @@ public class Validador_solicitud
     private readonly SubtipoValidoDAO _subtipoDAO;
     private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
     private readonly EmpresaValidaDAO _empresaDAO;
-    private readonly ReglaComentarioDAO _reglaComentarioDAO;
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache; // NUEVO: Motor de Caché
 
@@ -29,7 +28,6 @@ public class Validador_solicitud
         SubtipoValidoDAO subtipoDAO,
         ReglaCategoriaDAO reglaCategoriaDAO,
         EmpresaValidaDAO empresaDAO,
-        ReglaComentarioDAO reglaComentarioDAO,
         HttpClient httpClient,
         IMemoryCache cache) // NUEVO: Inyectar la Caché
     {
@@ -37,7 +35,6 @@ public class Validador_solicitud
         _subtipoDAO = subtipoDAO;
         _reglaCategoriaDAO = reglaCategoriaDAO;
         _empresaDAO = empresaDAO;
-        _reglaComentarioDAO = reglaComentarioDAO;
         _httpClient = httpClient;
         _cache = cache; // Asignarlo
     }

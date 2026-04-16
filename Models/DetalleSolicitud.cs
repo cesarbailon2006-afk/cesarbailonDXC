@@ -8,14 +8,14 @@ namespace ProyectoExcel.Models
         public int IdSolicitud { get; set; }
         public DateTime? FechaInicio { get; set; }
         public DateTime? FechaFin { get; set; }
-        public TimeSpan HoraInicio { get; set; }
+        public TimeSpan? HoraInicio { get; set; }
 
-       
+
         public int? IdCodigoDePago { get; set; }
         
         
 
-        public decimal AmountInHours { get; set; }
+        public decimal? AmountInHours { get; set; }
         public string? SymbolicSourceType { get; set; }
         public string? SymbolicAmountType { get; set; }
         public decimal UnavailableAmountHours { get; set; }
