@@ -113,7 +113,11 @@ namespace ProyectoExcel.Controllers
 
             foreach (var resultado in resultados)
             {
-                var tieneErrores = resultado.Errores.Any(e => e.Severidad == "ERROR");
+                // Una solicitud va a "con errores" si el validador devolvio
+                // CUALQUIER error, independientemente de su severidad (ERROR,
+                // WARNING, INFO...). Solo las que tienen lista totalmente vacia
+                // pasan a "validas".
+                var tieneErrores = resultado.Errores.Any();
 
                 if (tieneErrores)
                 {
@@ -239,7 +243,9 @@ namespace ProyectoExcel.Controllers
                 foreach (var s in solicitudes)
                 {
                     var errores = await _validator.ValidarAsync(s);
-                    if (!errores.Any(e => e.Severidad == "ERROR"))
+                    // Solo se considera valida si NO tiene ningun error (de
+                    // cualquier severidad: ERROR, WARNING, INFO...).
+                    if (!errores.Any())
                     {
                         idsValidas.Add(s.IdSolicitud);
                     }
@@ -272,7 +278,10 @@ namespace ProyectoExcel.Controllers
                 foreach (var s in solicitudes)
                 {
                     var errores = await _validator.ValidarAsync(s);
-                    if (errores.Any(e => e.Severidad == "ERROR"))
+                    // Se incluye en "con errores" si hay CUALQUIER error,
+                    // incluidos warnings, para mantener consistencia con la
+                    // particion mostrada en Index.
+                    if (errores.Any())
                     {
                         idsConErrores.Add(s.IdSolicitud);
                     }
