@@ -25,7 +25,7 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@idSol", detalle.IdSolicitud);
             cmd.Parameters.AddWithValue("@fIni", detalle.FechaInicio ?? (object)DBNull.Value);
             cmd.Parameters.AddWithValue("@fFin", detalle.FechaFin ?? (object)DBNull.Value);
-            cmd.Parameters.AddWithValue("@hIni", detalle.HoraInicio);
+            cmd.Parameters.AddWithValue("@hIni", detalle.HoraInicio ?? (object)DBNull.Value);
 
             // --- CAMBIO CLAVE: Pasamos el ID numérico en lugar del texto ---
             if (detalle.IdCodigoDePago.HasValue && detalle.IdCodigoDePago > 0)

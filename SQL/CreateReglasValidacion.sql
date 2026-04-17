@@ -179,7 +179,7 @@ VALUES
 ('FMT-021', 'CurrentRequestStatus', 'Solicitudes', 'ERROR', 'La solicitud esta en estado RETRACT. Debe ser aprobada (APPROVED) para ser procesada.', 'FORMATO_VALOR_IGUAL', 'CurrentRequestStatus', 'RETRACT', NULL, 1, 121),
 
 -- FMT-022: CurrentRequestStatus = SUBMITTED
-('FMT-022', 'CurrentRequestStatus', 'Solicitudes', 'WARNING', 'La solicitud esta en estado SUBMITTED. Debe ser aprobada (APPROVED) para ser procesada.', 'FORMATO_VALOR_IGUAL', 'CurrentRequestStatus', 'SUBMITTED', NULL, 1, 122),
+('FMT-022', 'CurrentRequestStatus', 'Solicitudes', 'WARNING', 'La solicitud esta en estado SUBMITTED. Debe ser aprobada (APPROVED), al confirmar la validacion se aprobara.', 'FORMATO_VALOR_IGUAL', 'CurrentRequestStatus', 'SUBMITTED', NULL, 1, 122),
 
 -- FMT-023: AmountInHours es 0 (intervencion con hora de inicio debe tener horas)
 ('FMT-023', 'AmountInHours', 'DetalleSolicitud', 'ERROR', 'El total de horas no puede ser 0. Si existe una hora de inicio, la intervencion debe tener duracion.', 'FORMATO_DECIMAL_POSITIVO', 'detalles.AmountInHours', NULL, NULL, 1, 123);
