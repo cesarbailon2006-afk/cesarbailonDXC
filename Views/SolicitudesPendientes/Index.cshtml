@@ -43,7 +43,7 @@
                                 <td>
                                     <div class="d-flex gap-1 align-items-center flex-wrap">
                                         <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
-                                            <i class="bi bi-check2 me-1"></i>Validar
+                                            <i class="bi bi-check2 me-1"></i>Vista Previa
                                         </button>
                                         
                                     </div>
@@ -188,7 +188,7 @@
                 <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                     <tr>
                         <th>Errores / Warnings</th>
-                        <th>Editar</th>
+                        <th>Acciones</th>
                         <th>Nombre empleado</th>
                         <th>Current Manager Name</th>
                         <th>Request Subtype</th>
@@ -201,7 +201,7 @@
                         {
                             var item = entry.Solicitud;
                             <tr>
-                                <td style="white-space: normal; min-width: 280px;">
+                                <td style="white-space: normal;">
                                     <div class="d-flex flex-wrap gap-1">
                                         @foreach (var err in entry.Errores)
                                         {
@@ -210,7 +210,7 @@
                                                 <a tabindex="0" role="button" class="btn btn-sm btn-danger text-white"
                                                        data-bs-toggle="popover" data-bs-trigger="focus"
                                                        data-bs-title="Detalle del Error" data-bs-content="@err.Descripcion">
-                                                    <i class="bi bi-x-circle-fill"></i> @err.Codigo
+                                                    <i class="bi bi-x-circle-fill"></i> 
                                                 </a>
                                             }
                                             else
@@ -218,7 +218,7 @@
                                                 <a tabindex="0" role="button" class="btn btn-sm btn-warning text-dark"
                                                        data-bs-toggle="popover" data-bs-trigger="focus"
                                                        data-bs-title="Advertencia" data-bs-content="@err.Descripcion">
-                                                    <i class="bi bi-exclamation-triangle-fill"></i> @err.Codigo
+                                                    <i class="bi bi-exclamation-triangle-fill"></i>
                                                 </a>
                                             }
                                         }
@@ -228,7 +228,7 @@
                                 <td>
                                     <div class="d-flex gap-2">
                                         <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm">
-                                            <i class="bi bi-pencil me-1"></i>Editar
+                                            <i class="bi bi-pencil me-1"></i>
                                         </a>
         
                                         @if (!string.IsNullOrEmpty(item.Empleado?.EmployeeEmail))
@@ -247,7 +247,7 @@
 
                                             <a href="mailto:@item.Empleado.EmployeeEmail?subject=@asunto&body=@cuerpoCorreo"
                                                    class="btn btn-outline-warning btn-sm" title="Abrir Outlook">
-                                                <i class="bi bi-envelope me-1"></i>Avisar
+                                                <i class="bi bi-envelope me-1"></i>
                                             </a>
                                         }
                                     </div>

@@ -40,5 +40,52 @@ namespace ProyectoExcel.Models.DAO
                 await cmd.ExecuteNonQueryAsync();
             }
         }
+
+       
+        public async Task<List<Empleado>> ObtenerTodosAsync()
+        {
+            var lista = new List<Empleado>();
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = "SELECT IdEmpleado, NombreEmpleado, EmployeeEmail, CurrentEmployeePayrule FROM Empleados ORDER BY NombreEmpleado";
+            using var cmd = new SqlCommand(sql, conexion);
+            using var reader = await cmd.ExecuteReaderAsync();
+
+            while (await reader.ReadAsync())
+            {
+                lista.Add(new Empleado
+                {
+                    IdEmpleado = reader.GetInt32(0),
+                    NombreEmpleado = reader.IsDBNull(1) ? "" : reader.GetString(1),
+                    EmployeeEmail = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                    CurrentEmployeePayrule = reader.IsDBNull(3) ? "" : reader.GetString(3)
+                });
+            }
+            return lista;
+        }
+
+        public async Task<Empleado?> ObtenerPorIdAsync(int idEmpleado)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = "SELECT IdEmpleado, NombreEmpleado, EmployeeEmail, CurrentEmployeePayrule FROM Empleados WHERE IdEmpleado = @id";
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@id", idEmpleado);
+            using var reader = await cmd.ExecuteReaderAsync();
+
+            if (await reader.ReadAsync())
+            {
+                return new Empleado
+                {
+                    IdEmpleado = reader.GetInt32(0),
+                    NombreEmpleado = reader.IsDBNull(1) ? "" : reader.GetString(1),
+                    EmployeeEmail = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                    CurrentEmployeePayrule = reader.IsDBNull(3) ? "" : reader.GetString(3)
+                };
+            }
+            return null;
+        }
     }
 }
