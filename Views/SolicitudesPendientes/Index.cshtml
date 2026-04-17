@@ -24,17 +24,17 @@
         </div>
 
         <div class="table-container" style="max-height: 400px; overflow-y: auto;">
-            <table class="table table-hover mb-0 text-nowrap">
+            <table id="tablaValidas" class="table table-hover mb-0 text-nowrap">
                 <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                     <tr>
                         <th>Accion</th>
-                        <th>Nombre empleado</th>
-                        <th>Current Manager Name</th>
+                        <th data-sort-col="1" style="cursor:pointer; user-select:none;">Nombre empleado <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                        <th data-sort-col="2" style="cursor:pointer; user-select:none;">Current Manager Name <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
                         <th>Request Subtype</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @if (Model.SolicitudesValidas != null && Model.SolicitudesValidas.Any())
+                    @if (Model.SolicitudesValidas != null && Model.SolicitudesValidas.Count > 0)
                     {
                         foreach (var entry in Model.SolicitudesValidas)
                         {
@@ -184,13 +184,13 @@
         </div>
 
         <div class="table-container" style="max-height: 500px; overflow-y: auto;">
-            <table class="table table-hover mb-0 text-nowrap">
+            <table id="tablaErrores" class="table table-hover mb-0 text-nowrap">
                 <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                     <tr>
                         <th>Errores / Warnings</th>
                         <th>Editar</th>
-                        <th>Nombre empleado</th>
-                        <th>Current Manager Name</th>
+                        <th data-sort-col="2" style="cursor:pointer; user-select:none;">Nombre empleado <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                        <th data-sort-col="3" style="cursor:pointer; user-select:none;">Current Manager Name <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
                         <th>Request Subtype</th>
                     </tr>
                 </thead>
@@ -275,8 +275,38 @@
 
 @section Scripts {
     <script>
+        function initSortableTable(tableId) {
+            const table = document.getElementById(tableId);
+            if (!table) return;
+            const tbody = table.querySelector('tbody');
+            table.querySelectorAll('th[data-sort-col]').forEach(th => {
+                const colIdx = parseInt(th.getAttribute('data-sort-col'));
+                th.addEventListener('click', () => {
+                    const currentDir = th.getAttribute('data-dir') || 'none';
+                    const newDir = currentDir === 'asc' ? 'desc' : 'asc';
+                    table.querySelectorAll('th[data-sort-col]').forEach(h => {
+                        h.setAttribute('data-dir', 'none');
+                        h.querySelector('.sort-icon').className = 'sort-icon bi bi-arrow-down-up ms-1 opacity-50';
+                    });
+                    th.setAttribute('data-dir', newDir);
+                    th.querySelector('.sort-icon').className = newDir === 'asc'
+                        ? 'sort-icon bi bi-sort-alpha-down ms-1 text-warning'
+                        : 'sort-icon bi bi-sort-alpha-up-alt ms-1 text-warning';
+                    const rows = Array.from(tbody.querySelectorAll('tr'));
+                    rows.sort((a, b) => {
+                        const aVal = (a.cells[colIdx]?.innerText || '').trim().toLowerCase();
+                        const bVal = (b.cells[colIdx]?.innerText || '').trim().toLowerCase();
+                        return newDir === 'asc' ? aVal.localeCompare(bVal, 'es') : bVal.localeCompare(aVal, 'es');
+                    });
+                    rows.forEach(row => tbody.appendChild(row));
+                });
+            });
+        }
+
         document.addEventListener("DOMContentLoaded", function () {
-            
+            initSortableTable('tablaValidas');
+            initSortableTable('tablaErrores');
+
             // 1. Iniciamos los popovers de Bootstrap
             const popoverTriggerList = document.querySelectorAll('[data-bs-toggle="popover"]');
             const popoverList = [...popoverTriggerList].map(popoverTriggerEl => new bootstrap.Popover(popoverTriggerEl));
