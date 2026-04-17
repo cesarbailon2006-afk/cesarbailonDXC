@@ -144,7 +144,7 @@
                             <div class="row mb-1 align-items-center">
                                 <label asp-for="detalles.HoraInicio" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Hora Inicio:</label>
                                 <div class="col-sm-7">
-                                    <input type="text" value="@(Model.detalles?.HoraInicio.HasValue == true ? Model.detalles.HoraInicio.Value.ToString(@"hh\:mm tt") : "Sin intervención")" class="form-control-plaintext form-control-sm" readonly />
+                                    <input type="text" value="@(Model.detalles?.HoraInicio.HasValue == true ? DateTime.Today.Add(Model.detalles.HoraInicio.Value).ToString("hh:mm tt") : "Sin intervención")" class="form-control-plaintext form-control-sm" readonly />
                                 </div>
                             </div>
 
