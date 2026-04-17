@@ -235,14 +235,13 @@
                                         {
                                             var fallos = entry.Errores.Where(e => e.Severidad == "ERROR").Select(e => $"- {e.Descripcion}");
     
-                                            // Extraemos los datos para que el string principal quede más limpio
                                             var fechaStr = item.detalles?.FechaInicio?.ToShortDateString() ?? "fecha no especificada";
                                             var subtipoStr = item.SubtipoObj?.Codigo ?? "desconocido";
     
-                                            // Armamos el asunto
+                                            //  asunto
                                             var asunto = Uri.EscapeDataString($"Error en tu solicitud {subtipoStr} del {fechaStr}");
     
-                                            // Armamos el cuerpo incluyendo "del tipo {subtipo} con ID {id}"
+                                            //  cuerpo "del tipo {subtipo} con ID {id}"
                                             var cuerpoCorreo = Uri.EscapeDataString($"Hola {item.Empleado.NombreEmpleado},\n\nTu solicitud del tipo {subtipoStr} con ID {item.IdSolicitud} del día {fechaStr} presenta los siguientes errores:\n\n{string.Join("\n", fallos)}\n\nPor favor revísalo.");
 
                                             <a href="mailto:@item.Empleado.EmployeeEmail?subject=@asunto&body=@cuerpoCorreo"
