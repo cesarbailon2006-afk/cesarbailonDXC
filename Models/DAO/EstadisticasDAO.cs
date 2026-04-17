@@ -14,7 +14,6 @@ namespace ProyectoExcel.Models.DAO
             _db = db;
         }
 
-        // Obtiene el conteo de una categoría específica (ON_CALL o INTERVENCION) por mes
         public async Task<Dictionary<string, int>> ObtenerEvolucionMensualAsync(int idEmpleado, DateTime desde, DateTime hasta, string categoria)
         {
             var resultados = new Dictionary<string, int>();
@@ -31,7 +30,7 @@ namespace ProyectoExcel.Models.DAO
                 WHERE s.IdEmpleado = @idEmpleado 
                   AND d.FechaInicio >= @desde 
                   AND d.FechaInicio <= @hasta
-                  AND sv.Categoria = @categoria
+                  AND sv.Categoria LIKE '%' + @categoria + '%'
                   AND s.Validada = 1
                 GROUP BY FORMAT(d.FechaInicio, 'yyyy-MM')
                 ORDER BY FORMAT(d.FechaInicio, 'yyyy-MM')";
@@ -51,8 +50,8 @@ namespace ProyectoExcel.Models.DAO
             return resultados;
         }
 
-        // Obtiene todos los comentarios de las intervenciones en un rango de fechas
-        public async Task<List<string>> ObtenerComentariosIntervencionesAsync(int idEmpleado, DateTime desde, DateTime hasta)
+        // Extrae la lista de comentarios para mandarlos a la IA
+        public async Task<List<string>> ObtenerComentariosPorCategoriaAsync(int idEmpleado, DateTime desde, DateTime hasta, string categoria)
         {
             var comentarios = new List<string>();
             using var conexion = _db.GetConnection();
@@ -66,27 +65,19 @@ namespace ProyectoExcel.Models.DAO
                 WHERE s.IdEmpleado = @idEmpleado 
                   AND d.FechaInicio >= @desde 
                   AND d.FechaInicio <= @hasta
-                  AND sv.Categoria = 'INTERVENCION'
+                  AND sv.Categoria LIKE '%' + @categoria + '%'
                   AND s.Validada = 1";
 
             using var cmd = new SqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
+            cmd.Parameters.AddWithValue("@categoria", categoria);
 
             using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
-                var texto = reader.GetString(0);
-                if (!string.IsNullOrWhiteSpace(texto))
-                {
-                    comentarios.Add(texto);
-                }
-                else
-                {
-                    // Si el comentario está vacío, lo metemos como vacío para contar la intervención como "Sin detectar"
-                    comentarios.Add("");
-                }
+                comentarios.Add(reader.GetString(0));
             }
 
             return comentarios;

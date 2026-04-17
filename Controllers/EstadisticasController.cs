@@ -4,6 +4,7 @@ using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
@@ -13,7 +14,7 @@ namespace ProyectoExcel.Controllers
     {
         private readonly EmpleadoDAO _empleadoDAO;
         private readonly EstadisticasDAO _estadisticasDAO;
-        private readonly EmpresaValidaDAO _empresaDAO; // Lo usamos para escanear los comentarios
+        private readonly EmpresaValidaDAO _empresaDAO;
 
         public EstadisticasController(EmpleadoDAO empleadoDAO, EstadisticasDAO estadisticasDAO, EmpresaValidaDAO empresaDAO)
         {
@@ -43,27 +44,32 @@ namespace ProyectoExcel.Controllers
                 FechaHasta = hasta
             };
 
-            // 1. Gráficas separadas por mes
+            // 1. Gráficas de barras mensuales
             model.GuardiasPorMes = await _estadisticasDAO.ObtenerEvolucionMensualAsync(id, desde, hasta, "ON_CALL");
-            model.IntervencionesPorMes = await _estadisticasDAO.ObtenerEvolucionMensualAsync(id, desde, hasta, "INTERVENCION");
+            model.IntervencionesPorMes = await _estadisticasDAO.ObtenerEvolucionMensualAsync(id, desde, hasta, "INTERV");
 
-            // 2. Rosco de Empresas: Procesar en memoria los comentarios de las intervenciones
-            var comentariosIntervenciones = await _estadisticasDAO.ObtenerComentariosIntervencionesAsync(id, desde, hasta);
-            var conteoEmpresas = new Dictionary<string, int>();
+            // 2. Gráficas de Empresas (IA)
+            // Extraemos de base de datos
+            var comentariosInterv = await _estadisticasDAO.ObtenerComentariosPorCategoriaAsync(id, desde, hasta, "INTERV");
+            var comentariosGuardia = await _estadisticasDAO.ObtenerComentariosPorCategoriaAsync(id, desde, hasta, "ON_CALL");
 
-            foreach (var comentario in comentariosIntervenciones)
+            // Pasamos por la IA las intervenciones
+            if (comentariosInterv.Any())
             {
-                // Buscamos si el comentario contiene alguna empresa válida
-                var empresaDetectada = await _empresaDAO.ObtenerEmpresaEncontradaAsync(comentario);
-                var etiquetaEmpresa = string.IsNullOrEmpty(empresaDetectada) ? "Sin detectar" : empresaDetectada;
-
-                if (!conteoEmpresas.ContainsKey(etiquetaEmpresa))
-                    conteoEmpresas[etiquetaEmpresa] = 0;
-
-                conteoEmpresas[etiquetaEmpresa]++;
+                var empresas = await _empresaDAO.ObtenerEmpresasEnLoteAsync(comentariosInterv);
+                model.IntervencionesPorEmpresa = empresas
+                    .GroupBy(e => string.IsNullOrWhiteSpace(e) ? "Sin detectar" : e)
+                    .ToDictionary(g => g.Key, g => g.Count());
             }
 
-            model.IntervencionesPorEmpresa = conteoEmpresas;
+            // Pasamos por la IA las guardias
+            if (comentariosGuardia.Any())
+            {
+                var empresas = await _empresaDAO.ObtenerEmpresasEnLoteAsync(comentariosGuardia);
+                model.GuardiasPorEmpresa = empresas
+                    .GroupBy(e => string.IsNullOrWhiteSpace(e) ? "Sin detectar" : e)
+                    .ToDictionary(g => g.Key, g => g.Count());
+            }
 
             return View(model);
         }
