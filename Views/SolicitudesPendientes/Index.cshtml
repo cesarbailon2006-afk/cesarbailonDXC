@@ -42,9 +42,21 @@
                             <tr>
                                 <td>
                                     <div class="d-flex gap-1 align-items-center flex-wrap">
-                                        <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
-                                            <i class="bi bi-check2 me-1"></i>Vista Previa
-                                        </button>
+                                        
+                                        <span data-bs-toggle="tooltip"
+                                              data-bs-placement="top"
+                                              data-bs-custom-class="custom-tooltip"
+                                              data-bs-title="Ver Solicitud">
+
+                                            <button type="button"
+                                                    class="btn btn-outline-success btn-sm"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalValidar-@item.IdSolicitud">
+                                                <i class="bi bi-check2 me-1"></i>
+                                            </button>
+
+                                        </span>
+
                                         
                                     </div>
 
@@ -227,7 +239,10 @@
                                 
                                 <td>
                                     <div class="d-flex gap-2">
-                                        <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm">
+                                        <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm"
+                                               data-bs-toggle="tooltip" data-bs-placement="top"
+                                               data-bs-custom-class="custom-tooltip"
+                                               data-bs-title="Editar">
                                             <i class="bi bi-pencil me-1"></i>
                                         </a>
         
@@ -245,7 +260,10 @@
                                             var cuerpoCorreo = Uri.EscapeDataString($"Hola {item.Empleado.NombreEmpleado},\n\nTu solicitud del tipo {subtipoStr} con ID {item.IdSolicitud} del día {fechaStr} presenta los siguientes errores:\n\n{string.Join("\n", fallos)}\n\nPor favor revísalo.");
 
                                             <a href="mailto:@item.Empleado.EmployeeEmail?subject=@asunto&body=@cuerpoCorreo"
-                                                   class="btn btn-outline-warning btn-sm" title="Abrir Outlook">
+                                                   class="btn btn-outline-warning btn-sm" title="Abrir Outlook"
+                                                   data-bs-toggle="tooltip" data-bs-placement="top"
+                                                   data-bs-custom-class="custom-tooltip"
+                                                   data-bs-title="Enviar Correo">
                                                 <i class="bi bi-envelope me-1"></i>
                                             </a>
                                         }
