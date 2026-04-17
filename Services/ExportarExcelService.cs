@@ -182,21 +182,33 @@ namespace ProyectoExcel.Services
             return stream;
         }
 
-        //eliminAR
-        public async Task<MemoryStream> ExportarSolicitudesValidadasAsync()
+        
+        public async Task<MemoryStream> ExportarSolicitudesValidadasAsync(List<int> idsValidas)
         {
+            using var workbook = new XLWorkbook();
+            var worksheet = workbook.Worksheets.Add("Validadas");
+            AñadirCabeceras(worksheet);
+
+            // Si la lista está vacía (no hay solicitudes válidas), devolvemos el Excel solo con las cabeceras
+            if (idsValidas == null || !idsValidas.Any())
+            {
+                worksheet.Columns().AdjustToContents();
+                var emptyStream = new MemoryStream();
+                workbook.SaveAs(emptyStream);
+                emptyStream.Position = 0;
+                return emptyStream;
+            }
+
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            // Exporta solo las validadas (Validada = 1)
-            var sql = GetSqlBase() + " WHERE s.Validada = 1 ORDER BY s.IdSolicitud";
+            // Filtramos la consulta usando exactamente los IDs que pasaron la validación en el controlador
+            var idsString = string.Join(",", idsValidas);
+            var sql = GetSqlBase() + $" WHERE s.IdSolicitud IN ({idsString}) ORDER BY s.IdSolicitud";
+
             using var cmd = new SqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
-            using var workbook = new XLWorkbook();
-            var worksheet = workbook.Worksheets.Add("Validadas");
-
-            AñadirCabeceras(worksheet);
             await LlenarFilasAsync(worksheet, reader);
 
             var stream = new MemoryStream();
@@ -205,20 +217,32 @@ namespace ProyectoExcel.Services
             return stream;
         }
 
-        public async Task<MemoryStream> ExportarSolicitudesConErroresAsync()
+        public async Task<MemoryStream> ExportarSolicitudesConErroresAsync(List<int> idsConErrores)
         {
+            using var workbook = new XLWorkbook();
+            var worksheet = workbook.Worksheets.Add("Con_Errores");
+            AñadirCabeceras(worksheet);
+
+            // Si no hay errores, devolvemos el Excel solo con las cabeceras
+            if (idsConErrores == null || !idsConErrores.Any())
+            {
+                worksheet.Columns().AdjustToContents();
+                var emptyStream = new MemoryStream();
+                workbook.SaveAs(emptyStream);
+                emptyStream.Position = 0;
+                return emptyStream;
+            }
+
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            // Exporta solo los errores (Validada = 0)
-            var sql = GetSqlBase() + " WHERE s.Validada = 0 ORDER BY s.IdSolicitud";
+            // Filtramos exactamente por los IDs que el controlador detectó con errores
+            var idsString = string.Join(",", idsConErrores);
+            var sql = GetSqlBase() + $" WHERE s.IdSolicitud IN ({idsString}) ORDER BY s.IdSolicitud";
+
             using var cmd = new SqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
-            using var workbook = new XLWorkbook();
-            var worksheet = workbook.Worksheets.Add("Con_Errores");
-
-            AñadirCabeceras(worksheet);
             await LlenarFilasAsync(worksheet, reader);
 
             var stream = new MemoryStream();

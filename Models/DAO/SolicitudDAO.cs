@@ -409,7 +409,7 @@ namespace ProyectoExcel.Models.DAO
                 cmd4.Parameters.AddWithValue("@idSol", solicitud.IdSolicitud);
                 cmd4.Parameters.AddWithValue("@fIni", solicitud.detalles.FechaInicio ?? (object)DBNull.Value);
                 cmd4.Parameters.AddWithValue("@fFin", solicitud.detalles.FechaFin ?? (object)DBNull.Value);
-                cmd4.Parameters.AddWithValue("@hIni", solicitud.detalles.HoraInicio);
+                cmd4.Parameters.AddWithValue("@hIni", solicitud.detalles.HoraInicio ?? (object)DBNull.Value);
 
                 if (solicitud.detalles.IdCodigoDePago.HasValue)
                     cmd4.Parameters.AddWithValue("@idCod", solicitud.detalles.IdCodigoDePago.Value);
@@ -593,7 +593,7 @@ namespace ProyectoExcel.Models.DAO
                     IdSolicitud = reader.GetInt32(ordIdSolicitud),
                     FechaInicio = reader.IsDBNull(ordFechaInicio) ? null : reader.GetDateTime(ordFechaInicio),
                     FechaFin = reader.IsDBNull(ordFechaFin) ? null : reader.GetDateTime(ordFechaFin),
-                    HoraInicio = reader.IsDBNull(ordHoraInicio) ? TimeSpan.Zero : reader.GetTimeSpan(ordHoraInicio),
+                    HoraInicio = reader.IsDBNull(ordHoraInicio) ? null : reader.GetTimeSpan(ordHoraInicio),
 
                     IdCodigoDePago = reader.IsDBNull(ordIdCodigoDePago) ? null : reader.GetInt32(ordIdCodigoDePago),
                     CodigoDePagoObj = reader.IsDBNull(ordIdCodigoDePago) ? null : new CodigoDePago

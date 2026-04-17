@@ -136,14 +136,7 @@ namespace ProyectoExcel.Controllers
             return View(viewModel);
         }
 
-        public async Task<IActionResult> Details(int id)
-        {
-            var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
-            if (solicitud == null) return NotFound();
-
-            return View(solicitud);
-        }
-
+     
         public async Task<IActionResult> Edit(int id)
         {
             var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
@@ -252,7 +245,7 @@ namespace ProyectoExcel.Controllers
                     }
                 }
 
-                var stream = await _excelService.ExportarSolicitudesValidadasAsync();
+                var stream = await _excelService.ExportarSolicitudesValidadasAsync(idsValidas);
                 var fileName = $"Solicitudes_Validas_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
 
                 foreach (var id in idsValidas)
@@ -285,13 +278,15 @@ namespace ProyectoExcel.Controllers
                     }
                 }
 
-                var stream = await _excelService.ExportarSolicitudesConErroresAsync();
+                // Pasamos la lista de IDs al servicio
+                var stream = await _excelService.ExportarSolicitudesConErroresAsync(idsConErrores);
                 var fileName = $"Solicitudes_ConErrores_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
 
                 foreach (var id in idsConErrores)
                 {
                     await _solicitudDAO.EliminarSolicitudAsync(id);
                 }
+
                 return File(stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
             }
             catch (Exception ex)

@@ -96,9 +96,9 @@
                                 <div class="col-sm-7"><input type="text" value="@(Model.SubtipoObj.Codigo)" class="form-control-plaintext form-control-sm" readonly /></div>
                             </div>
 
-                            <div class="mb-2">
-                                <label class="form-label fw-bold col-form-label-sm">Current Request Status</label>
-                                <input type="text" value="@Model.CurrentRequestStatusObj?.Nombre" class="form-control-plaintext form-control-sm" readonly />
+                            <div class="row mb-1 align-items-center">
+                                <label class="col-sm-5 col-form-label col-form-label-sm fw-bold">Current Request Status:</label>
+                                <div class="col-sm-7"><input type="text" value="@Model.CurrentRequestStatusObj?.Nombre" class="form-control-plaintext form-control-sm" readonly /></div>
                             </div>
 
                             <div class="row mb-1 align-items-center">
@@ -132,9 +132,9 @@
                                 </div>
                             </div>
 
-                            <div class="mb-2">
-                                <label class="form-label fw-bold col-form-label-sm">Codigo de Pago</label>
-                                <input type="text" value="@Model.detalles?.CodigoDePagoObj?.Codigo" class="form-control-plaintext form-control-sm" readonly />
+                            <div class="row mb-1 align-items-center">
+                                <label class="col-sm-5 col-form-label col-form-label-sm fw-bold">Codigo de Pago:</label>
+                                <div class="col-sm-7"><input type="text" value="@Model.detalles?.CodigoDePagoObj?.Codigo" class="form-control-plaintext form-control-sm" readonly /></div>
                             </div>
 
                             <div class="row mb-1 align-items-center">
@@ -144,7 +144,7 @@
                             <div class="row mb-1 align-items-center">
                                 <label asp-for="detalles.HoraInicio" class="col-sm-5 col-form-label col-form-label-sm fw-bold">Hora Inicio:</label>
                                 <div class="col-sm-7">
-                                    <input asp-for="detalles.HoraInicio" type="time" value="@(Model.detalles?.HoraInicio?.ToString(@"hh\:mm") ?? "")" class="form-control-plaintext form-control-sm" readonly />
+                                    <input type="text" value="@(Model.detalles?.HoraInicio.HasValue == true ? Model.detalles.HoraInicio.Value.ToString(@"hh\:mm tt") : "Sin intervención")" class="form-control-plaintext form-control-sm" readonly />
                                 </div>
                             </div>
 
@@ -152,7 +152,7 @@
 
                             <div class="mb-1">
                                 <label asp-for="detalles.CommentsNotes" class="form-label fw-bold col-form-label-sm">Comentarios / Notas:</label>
-                                <input asp-for="detalles.CommentsNotes" class="form-control-plaintext form-control-sm" readonly />
+                                <textarea asp-for="detalles.CommentsNotes" class="form-control-plaintext form-control-sm" rows="3" style="resize: none; overflow: hidden;" readonly></textarea>
                             </div>
                         </div>
                     </div>
