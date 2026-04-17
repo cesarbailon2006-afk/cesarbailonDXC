@@ -120,16 +120,68 @@ public class ReglaValidacionDAO
     /// </summary>
     public async Task<bool> ActualizarActivaAsync(int idRegla, bool activa)
     {
+        return await EjecutarActualizacionAsync(
+            "UPDATE ReglasValidacion SET Activa = @Valor WHERE IdRegla = @IdRegla",
+            new[] { ("@Valor", (object)activa) },
+            idRegla);
+    }
+
+    /// <summary>
+    /// Cambia la severidad de una regla (ERROR / WARNING / INFO).
+    /// </summary>
+    public async Task<bool> ActualizarSeveridadAsync(int idRegla, string severidad)
+    {
+        return await EjecutarActualizacionAsync(
+            "UPDATE ReglasValidacion SET Severidad = @Valor WHERE IdRegla = @IdRegla",
+            new[] { ("@Valor", (object)severidad) },
+            idRegla);
+    }
+
+    /// <summary>
+    /// Cambia los parametros Parametro1 y Parametro2 de una regla.
+    /// null o string vacio se guardan como NULL en la BD.
+    /// </summary>
+    public async Task<bool> ActualizarParametrosAsync(int idRegla, string? parametro1, string? parametro2)
+    {
         const string query = @"
             UPDATE ReglasValidacion
-            SET Activa = @Activa
+            SET Parametro1 = @P1, Parametro2 = @P2
             WHERE IdRegla = @IdRegla";
 
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
 
         using var cmd = new SqlCommand(query, connection);
-        cmd.Parameters.AddWithValue("@Activa", activa);
+        cmd.Parameters.AddWithValue("@P1",
+            string.IsNullOrWhiteSpace(parametro1) ? DBNull.Value : parametro1);
+        cmd.Parameters.AddWithValue("@P2",
+            string.IsNullOrWhiteSpace(parametro2) ? DBNull.Value : parametro2);
+        cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+
+        var filas = await cmd.ExecuteNonQueryAsync();
+
+        if (filas > 0)
+        {
+            _cache.Remove(CacheKey);
+            _cache.Remove(CacheKeyValidador);
+        }
+
+        return filas > 0;
+    }
+
+    /// <summary>
+    /// Helper interno para los UPDATEs de una sola columna sobre una regla.
+    /// Invalida ambas caches si se modifico algun registro.
+    /// </summary>
+    private async Task<bool> EjecutarActualizacionAsync(
+        string sql, (string Nombre, object Valor)[] parametros, int idRegla)
+    {
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+
+        using var cmd = new SqlCommand(sql, connection);
+        foreach (var (nombre, valor) in parametros)
+            cmd.Parameters.AddWithValue(nombre, valor);
         cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
         var filas = await cmd.ExecuteNonQueryAsync();
