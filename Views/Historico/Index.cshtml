@@ -115,7 +115,7 @@
                         <th>Request Subtype</th>
                         <th>Fecha Inicio</th>
                         <th>Fecha Fin</th>
-                        <th>Comments / Notes</th>
+                       
                     </tr>
                 </thead>
                 <tbody>
@@ -126,11 +126,11 @@
                                 <div class="d-flex gap-1">
                                     <form asp-action="Desvalidar" asp-route-id="@item.IdSolicitud" method="post" class="m-0">
                                         <button type="submit" class="btn btn-outline-danger btn-sm">
-                                            <i class="bi bi-arrow-counterclockwise me-1"></i>Desvalidar
+                                            <i class="bi bi-arrow-counterclockwise me-1"></i>
                                         </button>
                                     </form>
                                     <a asp-action="Details" asp-route-id="@item.IdSolicitud" class="btn btn-outline-info btn-sm">
-                                        <i class="bi bi-eye me-1"></i>Ver Detalles
+                                        <i class="bi bi-eye me-1"></i>
                                     </a>
                                 </div>
                             </td>
@@ -139,7 +139,6 @@
                             <td>@item.RequestSubtype</td>
                             <td>@(item.FechaInicio == default ? "\u2014" : item.FechaInicio.ToString("dd/MM/yyyy"))</td>
                             <td>@(item.FechaFin == default ? "\u2014" : item.FechaFin.ToString("dd/MM/yyyy"))</td>
-                            <td>@item.CommentsNotes</td>
                         </tr>
                     }
                 </tbody>
