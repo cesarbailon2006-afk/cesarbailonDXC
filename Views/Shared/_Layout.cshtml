@@ -50,6 +50,8 @@
                             <li class="nav-item">
                                 <a class="nav-link" asp-area="" asp-controller="Reglas" asp-action="Index">
                                     <i class="bi bi-sliders me-1"></i>Reglas
+                                <a class="nav-link" asp-area="" asp-controller="Estadisticas" asp-action="Index">
+                                    <i class="bi bi-graph-up me-1"></i>Estadísticas
                                 </a>
                             </li>
                         </ul>
@@ -83,6 +85,16 @@
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    tooltipTriggerList.map(function (tooltipTriggerEl) {
+    return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+    });
+</script>
+
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

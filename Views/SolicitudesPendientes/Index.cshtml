@@ -23,18 +23,18 @@
             </a>
         </div>
 
-        <div class="table-container" style="max-height: 400px; overflow-y: auto;">
-            <table class="table table-hover mb-0 text-nowrap">
+        <div class="table-container" style="max-height: 400px; overflow-y: auto; overflow-x: auto;">
+            <table id="tablaValidas" class="table table-hover mb-0 text-nowrap">
                 <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                     <tr>
                         <th>Accion</th>
-                        <th>Nombre empleado</th>
-                        <th>Current Manager Name</th>
+                        <th data-sort-col="1" style="cursor:pointer; user-select:none;">Nombre empleado <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                        <th data-sort-col="2" style="cursor:pointer; user-select:none;">Nombre Manager <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
                         <th>Request Subtype</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @if (Model.SolicitudesValidas != null && Model.SolicitudesValidas.Any())
+                    @if (Model.SolicitudesValidas != null && Model.SolicitudesValidas.Count > 0)
                     {
                         foreach (var entry in Model.SolicitudesValidas)
                         {
@@ -42,12 +42,40 @@
                             <tr>
                                 <td>
                                     <div class="d-flex gap-1 align-items-center flex-wrap">
-                                        <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud">
-                                            <i class="bi bi-check2 me-1"></i>Validar
-                                        </button>
+                                        
+                                        <span data-bs-toggle="tooltip"
+                                              data-bs-placement="top"
+                                              data-bs-custom-class="custom-tooltip"
+                                              data-bs-title="Ver Solicitud">
+
+                                            <button type="button"
+                                                    class="btn btn-outline-success btn-sm"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalValidar-@item.IdSolicitud">
+                                                <i class="bi bi-check2 me-1"></i>
+                                            </button>
+
+                                        </span>
+
                                         
                                     </div>
 
+                                    @*
+                                        VISTA PREVIA CON MODAL - DESACTIVADA temporalmente.
+
+                                        El boton "Validar" de la columna Accion ahora hace un POST directo
+                                        a la accion Validar, sin mostrar el modal de confirmacion con el
+                                        resumen de la solicitud.
+
+                                        Para reactivar la vista previa en el futuro:
+                                          1. Descomentar el bloque @if de abajo (quitar el delimitador de
+                                             apertura que viene justo despues de este comentario y el
+                                             delimitador de cierre situado tras la llave de cierre }).
+                                          2. Restaurar el boton de la columna Accion para que use
+                                             data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud"
+                                             en lugar del <form method="post">.
+                                    *@
+                                    @*
                                     @if (!item.Validada)
                                     {
                                         <div class="modal fade" id="modalValidar-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarLabel-@item.IdSolicitud" aria-hidden="true">
@@ -146,6 +174,7 @@
                                             </div>
                                         </div>
                                     }
+                                    *@
                                 </td>
                                 <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
                                 <td>@(item.Manager?.ManagerName ?? "-")</td>
@@ -183,14 +212,14 @@
             </a>
         </div>
 
-        <div class="table-container" style="max-height: 500px; overflow-y: auto;">
-            <table class="table table-hover mb-0 text-nowrap">
+        <div class="table-container" style="max-height: 500px; overflow-y: auto; overflow-x: auto;">
+            <table id="tablaErrores" class="table table-hover mb-0 text-nowrap">
                 <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                     <tr>
                         <th>Errores / Warnings</th>
                         <th>Editar</th>
-                        <th>Nombre empleado</th>
-                        <th>Current Manager Name</th>
+                       <th data-sort-col="2" style="cursor:pointer; user-select:none;">Nombre empleado <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                       <th data-sort-col="3" style="cursor:pointer; user-select:none;">Nombre Manager <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
                         <th>Request Subtype</th>
                     </tr>
                 </thead>
@@ -201,7 +230,7 @@
                         {
                             var item = entry.Solicitud;
                             <tr>
-                                <td style="white-space: normal; min-width: 280px;">
+                                <td style="white-space: normal;">
                                     <div class="d-flex flex-wrap gap-1">
                                         @foreach (var err in entry.Errores)
                                         {
@@ -210,7 +239,7 @@
                                                 <a tabindex="0" role="button" class="btn btn-sm btn-danger text-white"
                                                        data-bs-toggle="popover" data-bs-trigger="focus"
                                                        data-bs-title="Detalle del Error" data-bs-content="@err.Descripcion">
-                                                    <i class="bi bi-x-circle-fill"></i> @err.Codigo
+                                                    <i class="bi bi-x-circle-fill"></i> 
                                                 </a>
                                             }
                                             else
@@ -218,7 +247,7 @@
                                                 <a tabindex="0" role="button" class="btn btn-sm btn-warning text-dark"
                                                        data-bs-toggle="popover" data-bs-trigger="focus"
                                                        data-bs-title="Advertencia" data-bs-content="@err.Descripcion">
-                                                    <i class="bi bi-exclamation-triangle-fill"></i> @err.Codigo
+                                                    <i class="bi bi-exclamation-triangle-fill"></i>
                                                 </a>
                                             }
                                         }
@@ -227,27 +256,32 @@
                                 
                                 <td>
                                     <div class="d-flex gap-2">
-                                        <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm">
-                                            <i class="bi bi-pencil me-1"></i>Editar
+                                        <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm"
+                                               data-bs-toggle="tooltip" data-bs-placement="top"
+                                               data-bs-custom-class="custom-tooltip"
+                                               data-bs-title="Editar">
+                                            <i class="bi bi-pencil me-1"></i>
                                         </a>
         
                                         @if (!string.IsNullOrEmpty(item.Empleado?.EmployeeEmail))
                                         {
                                             var fallos = entry.Errores.Where(e => e.Severidad == "ERROR").Select(e => $"- {e.Descripcion}");
     
-                                            // Extraemos los datos para que el string principal quede más limpio
                                             var fechaStr = item.detalles?.FechaInicio?.ToShortDateString() ?? "fecha no especificada";
                                             var subtipoStr = item.SubtipoObj?.Codigo ?? "desconocido";
     
-                                            // Armamos el asunto
+                                            //  asunto
                                             var asunto = Uri.EscapeDataString($"Error en tu solicitud {subtipoStr} del {fechaStr}");
     
-                                            // Armamos el cuerpo incluyendo "del tipo {subtipo} con ID {id}"
+                                            //  cuerpo "del tipo {subtipo} con ID {id}"
                                             var cuerpoCorreo = Uri.EscapeDataString($"Hola {item.Empleado.NombreEmpleado},\n\nTu solicitud del tipo {subtipoStr} con ID {item.IdSolicitud} del día {fechaStr} presenta los siguientes errores:\n\n{string.Join("\n", fallos)}\n\nPor favor revísalo.");
 
                                             <a href="mailto:@item.Empleado.EmployeeEmail?subject=@asunto&body=@cuerpoCorreo"
-                                                   class="btn btn-outline-warning btn-sm" title="Abrir Outlook">
-                                                <i class="bi bi-envelope me-1"></i>Avisar
+                                                   class="btn btn-outline-warning btn-sm" title="Abrir Outlook"
+                                                   data-bs-toggle="tooltip" data-bs-placement="top"
+                                                   data-bs-custom-class="custom-tooltip"
+                                                   data-bs-title="Enviar Correo">
+                                                <i class="bi bi-envelope me-1"></i>
                                             </a>
                                         }
                                     </div>
@@ -275,8 +309,38 @@
 
 @section Scripts {
     <script>
+        function initSortableTable(tableId) {
+            const table = document.getElementById(tableId);
+            if (!table) return;
+            const tbody = table.querySelector('tbody');
+            table.querySelectorAll('th[data-sort-col]').forEach(th => {
+                const colIdx = parseInt(th.getAttribute('data-sort-col'));
+                th.addEventListener('click', () => {
+                    const currentDir = th.getAttribute('data-dir') || 'none';
+                    const newDir = currentDir === 'asc' ? 'desc' : 'asc';
+                    table.querySelectorAll('th[data-sort-col]').forEach(h => {
+                        h.setAttribute('data-dir', 'none');
+                        h.querySelector('.sort-icon').className = 'sort-icon bi bi-arrow-down-up ms-1 opacity-50';
+                    });
+                    th.setAttribute('data-dir', newDir);
+                    th.querySelector('.sort-icon').className = newDir === 'asc'
+                        ? 'sort-icon bi bi-sort-alpha-down ms-1 text-warning'
+                        : 'sort-icon bi bi-sort-alpha-up-alt ms-1 text-warning';
+                    const rows = Array.from(tbody.querySelectorAll('tr'));
+                    rows.sort((a, b) => {
+                        const aVal = (a.cells[colIdx]?.innerText || '').trim().toLowerCase();
+                        const bVal = (b.cells[colIdx]?.innerText || '').trim().toLowerCase();
+                        return newDir === 'asc' ? aVal.localeCompare(bVal, 'es') : bVal.localeCompare(aVal, 'es');
+                    });
+                    rows.forEach(row => tbody.appendChild(row));
+                });
+            });
+        }
+
         document.addEventListener("DOMContentLoaded", function () {
-            
+            initSortableTable('tablaValidas');
+            initSortableTable('tablaErrores');
+
             // 1. Iniciamos los popovers de Bootstrap
             const popoverTriggerList = document.querySelectorAll('[data-bs-toggle="popover"]');
             const popoverList = [...popoverTriggerList].map(popoverTriggerEl => new bootstrap.Popover(popoverTriggerEl));

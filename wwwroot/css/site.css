@@ -385,3 +385,243 @@ body {
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
     border: 1px solid rgba(0, 0, 0, 0.06);
 }
+
+/* ===== RESPONSIVE ===== */
+
+/* --- Table responsive base --- */
+.table-container {
+    -webkit-overflow-scrolling: touch;
+    overflow-x: auto;
+}
+
+/* --- Tablet (≤992px) --- */
+@media (max-width: 992px) {
+    .container-fluid.px-4 {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+
+    .section-header h4, .section-header h2 {
+        font-size: 1.1rem;
+    }
+
+    .section-header .icon {
+        width: 30px;
+        height: 30px;
+    }
+
+    .table thead.table-dark th {
+        padding: 0.5rem 0.6rem;
+        font-size: 0.78rem;
+    }
+
+    .table tbody td {
+        padding: 0.45rem 0.6rem;
+        font-size: 0.82rem;
+    }
+
+    .btn-sm {
+        padding: 0.22rem 0.55rem;
+        font-size: 0.75rem;
+    }
+
+    .card-body.py-3 {
+        padding: 0.75rem !important;
+    }
+
+    .form-label {
+        font-size: 0.8rem;
+    }
+
+    .form-control, .form-select {
+        font-size: 0.82rem;
+        padding: 0.38rem 0.65rem;
+    }
+}
+
+/* --- Mobile (≤768px) --- */
+@media (max-width: 768px) {
+    .container-fluid.px-4 {
+        padding-left: 0.5rem !important;
+        padding-right: 0.5rem !important;
+    }
+
+    /* Header stacking: title left, button below */
+    .d-flex.justify-content-between.align-items-center.mb-3 {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .section-header {
+        gap: 8px;
+    }
+
+    .section-header h4, .section-header h2 {
+        font-size: 1rem;
+    }
+
+    .section-header small {
+        font-size: 0.72rem;
+    }
+
+    /* Export buttons full width on mobile */
+    .btn-export {
+        width: 100%;
+        text-align: center;
+    }
+
+    /* Tables compact */
+    .table {
+        font-size: 0.78rem;
+        min-width: 600px;
+    }
+
+    .table thead.table-dark th {
+        padding: 0.4rem 0.5rem;
+        font-size: 0.73rem;
+        white-space: nowrap;
+    }
+
+    .table tbody td {
+        padding: 0.35rem 0.5rem;
+        font-size: 0.78rem;
+    }
+
+    .btn-sm {
+        padding: 0.2rem 0.45rem;
+        font-size: 0.72rem;
+    }
+
+    .btn {
+        padding: 0.35rem 0.7rem;
+        font-size: 0.8rem;
+    }
+
+    /* Filter cards compact */
+    .card-body.py-3 {
+        padding: 0.6rem !important;
+    }
+
+    .form-control-sm, .form-select-sm {
+        font-size: 0.78rem;
+        padding: 0.3rem 0.5rem;
+    }
+
+    .form-label {
+        font-size: 0.76rem;
+        margin-bottom: 0.15rem;
+    }
+
+    /* Navbar compact */
+    .navbar-custom {
+        padding: 0.4rem 0;
+    }
+
+    .navbar-custom .navbar-brand {
+        font-size: 0.95rem;
+    }
+
+    .navbar-custom .nav-link {
+        font-size: 0.82rem;
+        padding: 0.4rem 0.8rem !important;
+    }
+
+    /* Modal */
+    .modal-dialog.modal-xl {
+        margin: 0.5rem;
+    }
+
+    /* Cards in Historico Details */
+    .card-header {
+        padding: 0.5rem 0.8rem;
+    }
+
+    .col-form-label-sm {
+        font-size: 0.76rem;
+    }
+
+    .form-control-plaintext.form-control-sm {
+        font-size: 0.8rem;
+    }
+}
+
+/* --- Small mobile (≤576px) --- */
+@media (max-width: 576px) {
+    html {
+        font-size: 13px;
+    }
+
+    .section-header h4, .section-header h2 {
+        font-size: 0.92rem;
+    }
+
+    .section-header .icon {
+        width: 26px;
+        height: 26px;
+    }
+
+    .section-header .icon i {
+        font-size: 0.85rem !important;
+    }
+
+    /* Force min-width on tables for horizontal scroll */
+    #tablaValidas {
+        min-width: 520px;
+    }
+
+    #tablaErrores {
+        min-width: 650px;
+    }
+
+    #tablaHistorico {
+        min-width: 750px;
+    }
+
+    .table thead.table-dark th {
+        padding: 0.35rem 0.4rem;
+        font-size: 0.7rem;
+    }
+
+    .table tbody td {
+        padding: 0.3rem 0.4rem;
+        font-size: 0.74rem;
+    }
+
+    /* Truncate long text columns like Request Subtype */
+    .table tbody td:last-child,
+    #tablaHistorico tbody td:nth-child(4),
+    #tablaErrores tbody td:nth-child(5),
+    #tablaValidas tbody td:nth-child(4) {
+        max-width: 160px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .btn-sm {
+        padding: 0.18rem 0.38rem;
+        font-size: 0.68rem;
+        border-radius: 6px;
+    }
+
+    /* Stack filter rows */
+    .row.g-3 > [class*="col-lg"],
+    .row.g-3 > [class*="col-md"] {
+        flex: 0 0 100%;
+        max-width: 100%;
+    }
+
+    .d-flex.gap-1 {
+        gap: 0.2rem !important;
+    }
+
+    .d-flex.gap-2 {
+        gap: 0.3rem !important;
+    }
+
+    /* Footer */
+    .footer-custom {
+        font-size: 0.72rem;
+        padding: 0.6rem 0;
+    }
+}
