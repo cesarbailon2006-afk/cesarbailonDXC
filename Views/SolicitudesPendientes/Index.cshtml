@@ -41,18 +41,29 @@
                             var item = entry.Solicitud;
                             <tr>
                                 <td>
+                                    
                                     <div class="d-flex gap-1 align-items-center flex-wrap">
-                                        
+                                        <span data-bs-toggle="tooltip"
+                                              data-bs-placement="top"
+                                              data-bs-custom-class="custom-tooltip"
+                                              data-bs-title="Validar">
+                                        <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post" class="d-inline">
+                                            <input type="hidden" name="id" value="@item.IdSolicitud" />
+                                            <button type="submit" class="btn btn-outline-success btn-sm">
+                                                <i class="bi bi-check2 me-1"></i>
+                                            </button>
+                                        </form>
+                                        </span>
                                         <span data-bs-toggle="tooltip"
                                               data-bs-placement="top"
                                               data-bs-custom-class="custom-tooltip"
                                               data-bs-title="Ver Solicitud">
 
                                             <button type="button"
-                                                    class="btn btn-outline-success btn-sm"
+                                                    class="btn btn-outline-info btn-sm"
                                                     data-bs-toggle="modal"
                                                     data-bs-target="#modalValidar-@item.IdSolicitud">
-                                                <i class="bi bi-check2 me-1"></i>
+                                                <i class="bi bi-eye me-1"></i>
                                             </button>
 
                                         </span>
@@ -60,22 +71,7 @@
                                         
                                     </div>
 
-                                    @*
-                                        VISTA PREVIA CON MODAL - DESACTIVADA temporalmente.
-
-                                        El boton "Validar" de la columna Accion ahora hace un POST directo
-                                        a la accion Validar, sin mostrar el modal de confirmacion con el
-                                        resumen de la solicitud.
-
-                                        Para reactivar la vista previa en el futuro:
-                                          1. Descomentar el bloque @if de abajo (quitar el delimitador de
-                                             apertura que viene justo despues de este comentario y el
-                                             delimitador de cierre situado tras la llave de cierre }).
-                                          2. Restaurar el boton de la columna Accion para que use
-                                             data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud"
-                                             en lugar del <form method="post">.
-                                    *@
-                                    @*
+                                   
                                     @if (!item.Validada)
                                     {
                                         <div class="modal fade" id="modalValidar-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarLabel-@item.IdSolicitud" aria-hidden="true">
@@ -174,7 +170,6 @@
                                             </div>
                                         </div>
                                     }
-                                    *@
                                 </td>
                                 <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
                                 <td>@(item.Manager?.ManagerName ?? "-")</td>
@@ -217,7 +212,7 @@
                 <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                     <tr>
                         <th>Errores / Warnings</th>
-                        <th>Editar</th>
+                        <th>Acciones</th>
                        <th data-sort-col="2" style="cursor:pointer; user-select:none;">Nombre empleado <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
                        <th data-sort-col="3" style="cursor:pointer; user-select:none;">Nombre Manager <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
                         <th>Request Subtype</th>
@@ -255,7 +250,8 @@
                                 </td>
                                 
                                 <td>
-                                    <div class="d-flex gap-2">
+                                   
+                                    <div class="d-flex gap-1 align-items-center flex-wrap">
                                         <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm"
                                                data-bs-toggle="tooltip" data-bs-placement="top"
                                                data-bs-custom-class="custom-tooltip"
@@ -284,8 +280,6 @@
                                                 <i class="bi bi-envelope me-1"></i>
                                             </a>
                                         }
-                                    </div>
-                                    <div class="d-flex gap-1 align-items-center flex-wrap">
                                         
                                         <span data-bs-toggle="tooltip"
                                               data-bs-placement="top"
