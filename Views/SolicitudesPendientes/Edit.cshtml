@@ -272,6 +272,7 @@
                                 </div>
                             </div>
                             @{
+                                var horaInicioActiva = Model.detalles?.HoraInicio != null;
                                 var horaActual = Model.detalles?.HoraInicio ?? TimeSpan.Zero;
                                 var horaActual24 = horaActual.Hours;
                                 var hora12 = horaActual24 == 0 ? 12 : (horaActual24 > 12 ? horaActual24 - 12 : horaActual24);
@@ -286,7 +287,8 @@
                                             <input asp-for="detalles.AmountInHours" id="inputAmountInHours" type="number" step="any" min="0" class="form-control form-control-sm @BorderClass("AmountInHours")" placeholder="Horas" required />
                                         </div>
                                         <div class="col-8">
-                                            <div id="grupoHoraInicio" class="input-group input-group-sm @BorderClass("HoraInicio")" title="Hora Inicio (formato 12h)" style="@(ErrsOf("HoraInicio").Any(e => e.Severidad == "ERROR") ? "border:1px solid #dc3545; border-radius:.25rem;" : ErrsOf("HoraInicio").Any() ? "border:1px solid #ffc107; border-radius:.25rem;" : "")">
+                                            <input type="hidden" id="hidHoraActiva" name="HoraInicioActiva" value="@(horaInicioActiva ? "true" : "false")" />
+                                            <div id="grupoHoraInicio"
                                                 <span class="input-group-text" style="padding:0.15rem 0.4rem;"><i class="bi bi-clock"></i></span>
                                                 <select name="HoraInicioHora" id="selectHoraInicioHora" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
                                                     @for (int h = 1; h <= 12; h++)
@@ -377,6 +379,7 @@
             var selMin = document.getElementById('selectHoraInicioMin');
             var selAmPm = document.getElementById('selectHoraInicioAmPm');
             var grpHora = document.getElementById('grupoHoraInicio');
+            var hidHoraActiva = document.getElementById('hidHoraActiva');
             var form = inpAmount ? inpAmount.closest('form') : null;
 
             if (!selSubtipo || !selCodigoPago || !inpAmount || !selHora || !selMin || !selAmPm) return;
@@ -402,6 +405,7 @@
                     selHora.value = '12';
                     selMin.value = '0';
                     selAmPm.value = 'AM';
+                    if (hidHoraActiva) hidHoraActiva.value = 'false';
                 }
 
                 [inpAmount, selHora, selMin, selAmPm].forEach(function (el) {
@@ -428,15 +432,22 @@
             selSubtipo.addEventListener('change', aplicarEstado);
             selCodigoPago.addEventListener('change', aplicarEstado);
 
+            // Si el usuario toca cualquier selector de hora, se activa HoraInicio
+            [selHora, selMin, selAmPm].forEach(function (el) {
+                el.addEventListener('change', function () {
+                    if (!debeBloquear() && hidHoraActiva) hidHoraActiva.value = 'true';
+                });
+            });
+
             // Los campos disabled no se envian en el POST; los rehabilitamos justo
             // antes del submit para que se manden los valores normalizados (0 / 12:00 AM).
             if (form) {
-                form.addEventListener('submit', function () {
-                    inpAmount.disabled = false;
-                    selHora.disabled = false;
-                    selMin.disabled = false;
-                    selAmPm.disabled = false;
-                });
+            form.addEventListener('submit', function () {
+                inpAmount.disabled = false;
+                selHora.disabled = false;
+                selMin.disabled = false;
+                selAmPm.disabled = false;
+            });
             }
 
             aplicarEstado();
