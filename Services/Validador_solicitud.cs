@@ -514,14 +514,14 @@ public class Validador_solicitud
     {
         if (s.detalles == null)
             return true;
-        return s.detalles.HoraInicio == TimeSpan.Zero;
+        return (s.detalles.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero;
     }
 
     private bool EvalCatHoraInicioNoRequerida(Solicitud s)
     {
         if (s.detalles == null)
             return false;
-        return s.detalles.HoraInicio != TimeSpan.Zero;
+        return (s.detalles.HoraInicio ?? TimeSpan.Zero) != TimeSpan.Zero;
     }
 
     private bool EvalCatAmountMaxHoras(ReglaCategoria regla, Solicitud s)
@@ -535,10 +535,10 @@ public class Validador_solicitud
 
     private bool EvalCatHoraEnRango(ReglaCategoria regla, Solicitud s)
     {
-        if (s.detalles == null || s.detalles.HoraInicio == TimeSpan.Zero)
-            return false; 
+        if (s.detalles == null || (s.detalles.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero)
+            return false;
 
-        var hora = s.detalles.HoraInicio;
+        var hora = s.detalles.HoraInicio!.Value;
 
         if (!TimeSpan.TryParse(regla.Parametro1, out var inicio) ||
             !TimeSpan.TryParse(regla.Parametro2, out var fin))
@@ -549,10 +549,10 @@ public class Validador_solicitud
 
     private bool EvalCatHoraEnRangoNocturno(ReglaCategoria regla, Solicitud s)
     {
-        if (s.detalles == null || s.detalles.HoraInicio == TimeSpan.Zero)
+        if (s.detalles == null || (s.detalles.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero)
             return false;
 
-        var hora = s.detalles.HoraInicio;
+        var hora = s.detalles.HoraInicio!.Value;
 
         if (!TimeSpan.TryParse(regla.Parametro1, out var inicioNoche) ||
             !TimeSpan.TryParse(regla.Parametro2, out var finNoche))
