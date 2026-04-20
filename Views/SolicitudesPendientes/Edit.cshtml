@@ -288,6 +288,7 @@
                                         </div>
                                         <div class="col-8">
                                             <input type="hidden" id="hidHoraActiva" name="HoraInicioActiva" value="@(horaInicioActiva ? "true" : "false")" />
+                                            <span id="lblSinIntervencion" class="form-control-plaintext form-control-sm text-muted fst-italic" style="display:none;">Sin intervenci&oacute;n</span>
                                             <div id="grupoHoraInicio"
                                                 <span class="input-group-text" style="padding:0.15rem 0.4rem;"><i class="bi bi-clock"></i></span>
                                                 <select name="HoraInicioHora" id="selectHoraInicioHora" class="form-select form-select-sm" style="padding:0.35rem 0.4rem;">
@@ -424,8 +425,11 @@
                 }
 
                 if (grpHora) {
-                    grpHora.style.opacity = bloquear ? '0.55' : '';
-                    grpHora.title = bloquear ? MENSAJE_BLOQUEO : 'Hora Inicio (formato 12h)';
+                    grpHora.style.display = bloquear ? 'none' : '';
+                }
+                var lblSin = document.getElementById('lblSinIntervencion');
+                if (lblSin) {
+                    lblSin.style.display = bloquear ? '' : 'none';
                 }
             }
 

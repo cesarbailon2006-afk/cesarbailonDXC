@@ -124,7 +124,9 @@ namespace ProyectoExcel.Controllers
 
             foreach (var resultado in resultados)
             {
-                var tieneErrores = resultado.Errores.Any();
+                // FMT-022 (SUBMITTED → se aprueba al confirmar) no se considera
+                // un bloqueante real: si es el unico error, la solicitud va a validas.
+                var tieneErrores = resultado.Errores.Any(e => e.Codigo != "FMT-022");
 
                 if (tieneErrores)
                 {

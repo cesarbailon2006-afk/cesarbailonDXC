@@ -514,7 +514,7 @@ public class Validador_solicitud
     {
         if (s.detalles == null)
             return false;
-        return s.detalles.HoraInicio != TimeSpan.Zero;
+        return s.detalles.HoraInicio.HasValue && s.detalles.HoraInicio.Value != TimeSpan.Zero;
     }
 
     private bool EvalCatAmountMaxHoras(ReglaCategoria regla, Solicitud s)
