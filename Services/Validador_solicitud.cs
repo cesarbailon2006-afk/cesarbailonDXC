@@ -116,14 +116,7 @@ public class Validador_solicitud
             }
         }
 
-        try
-        {
-            errores.AddRange(await ValidarAsync_Comment(s));
-        }
-        catch
-        {
-            // Silenciar caídas del motor Python
-        }
+       
 
         return errores;
     }
@@ -646,7 +639,55 @@ public class Validador_solicitud
     /// dependen del resultado de CMT-001/CMT-002), pero los codigos, mensajes,
     /// severidades y prefijos de codigo se externalizan a la BD.
     /// </summary>
-    public async Task<List<ValidationError>> ValidarAsync_Comment(Solicitud s)
+    public async Task<Dictionary<int, List<ValidationError>>> ValidarComentariosLoteAsync(List<Solicitud> solicitudes)
+    {
+        var resultados = new Dictionary<int, List<ValidationError>>();
+        var listaComentarios = new List<string>();
+
+        // 1. Extraemos los comentarios manteniendo el orden exacto de las solicitudes
+        foreach (var s in solicitudes)
+        {
+            resultados[s.IdSolicitud] = new List<ValidationError>();
+            listaComentarios.Add(s.detalles?.CommentsNotes ?? string.Empty);
+        }
+
+        // 2. LLAMADA HTTP MASIVA A LA API DE PYTHON
+        try
+        {
+            var requestPayload = new { comentarios = listaComentarios };
+            var response = await _httpClient.PostAsJsonAsync("/validar-comentarios-lote", requestPayload);
+
+            if (response.IsSuccessStatusCode)
+            {
+                // Recibimos una lista de listas de errores (ej: [[error1], [], [error2, error3]])
+                var erroresIA = await response.Content.ReadFromJsonAsync<List<List<ValidationError>>>();
+
+                if (erroresIA != null && erroresIA.Count == solicitudes.Count)
+                {
+                    // Asignamos los errores devueltos a la solicitud correspondiente
+                    for (int i = 0; i < solicitudes.Count; i++)
+                    {
+                        var idSolicitud = solicitudes[i].IdSolicitud;
+                        if (erroresIA[i] != null && erroresIA[i].Any())
+                        {
+                            resultados[idSolicitud].AddRange(erroresIA[i]);
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Se silencia intencionadamente si el servidor de Python está caído
+        }
+
+        return resultados;
+    }
+    /// <summary>
+    /// Valida un único comentario directamente contra el endpoint original.
+    /// Ideal para usar en la vista de Edición (Edit) donde solo hay 1 solicitud.
+    /// </summary>
+    public async Task<List<ValidationError>> ValidarComentarioIndividualAsync(Solicitud s)
     {
         var textoComentario = s.detalles?.CommentsNotes ?? string.Empty;
 
