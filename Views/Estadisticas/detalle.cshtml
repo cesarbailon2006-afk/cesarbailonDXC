@@ -42,6 +42,50 @@
         </div>
     </div>
 
+    @* ===== KPIs ===== *@
+    <div class="row g-3 mb-4">
+        <div class="col">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#5200b3,#7b2ff2); color:#fff;">
+                <div class="card-body py-3">
+                    <h2 class="fw-bold mb-0">@Model.TotalGuardias</h2>
+                    <small>Guardias</small>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#059669,#22c55e); color:#fff;">
+                <div class="card-body py-3">
+                    <h2 class="fw-bold mb-0">@Model.TotalIntervenciones</h2>
+                    <small>Intervenciones</small>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#0369a1,#0ea5e9); color:#fff;">
+                <div class="card-body py-3">
+                    <h2 class="fw-bold mb-0">@Model.TotalHoras.ToString("N1")</h2>
+                    <small>Horas totales</small>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#b45309,#f59e0b); color:#fff;">
+                <div class="card-body py-3">
+                    <h2 class="fw-bold mb-0">@Model.TotalEmpresas</h2>
+                    <small>Empresas atendidas</small>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#7c3aed,#a78bfa); color:#fff;">
+                <div class="card-body py-3">
+                    <h2 class="fw-bold mb-0">@Model.MediaIntervencionesPorGuardia.ToString("N2")</h2>
+                    <small>Media interv./guardia</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="row g-4 mb-4">
         <div class="col-lg-6">
             <div class="card shadow-sm border-0 h-100">
@@ -80,23 +124,20 @@
         </div>
     </div>
 
-    <div class="row g-4">
+    <div class="row g-4 mb-4">
         <div class="col-lg-6">
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-header bg-white border-bottom-0 pt-3 pb-0 text-center">
-                    <h6 class="fw-bold" style="color: #2d0066;"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Guardias por Empresa</h6>
-                    <p class="text-muted small mb-0">Analizado por IA</p>
+                    <h6 class="fw-bold" style="color: #2d0066;"><i class="bi bi-building text-warning me-2"></i>Guardias por Empresa</h6>
                 </div>
-                <div class="card-body d-flex justify-content-center">
+                <div class="card-body">
                     @if (Model.GuardiasPorEmpresa.Count > 0)
                     {
-                        <div style="width: 100%; max-width: 400px; height: 300px;">
-                            <canvas id="graficaRoscoGuardias"></canvas>
-                        </div>
+                        <canvas id="graficaBarraGuardiasEmpresa" style="max-height: 300px;"></canvas>
                     }
                     else
                     {
-                        <div class="alert alert-light text-center border w-100">Sin datos de empresas.</div>
+                        <div class="alert alert-light text-center border">Sin datos de empresas.</div>
                     }
                 </div>
             </div>
@@ -105,19 +146,54 @@
         <div class="col-lg-6">
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-header bg-white border-bottom-0 pt-3 pb-0 text-center">
-                    <h6 class="fw-bold" style="color: #2d0066;"><i class="bi bi-pie-chart-fill text-warning me-2"></i>Intervenciones por Empresa</h6>
-                    <p class="text-muted small mb-0">Analizado por IA</p>
+                    <h6 class="fw-bold" style="color: #2d0066;"><i class="bi bi-building text-warning me-2"></i>Intervenciones por Empresa</h6>
                 </div>
-                <div class="card-body d-flex justify-content-center">
+                <div class="card-body">
                     @if (Model.IntervencionesPorEmpresa.Count > 0)
                     {
-                        <div style="width: 100%; max-width: 400px; height: 300px;">
-                            <canvas id="graficaRoscoIntervenciones"></canvas>
-                        </div>
+                        <canvas id="graficaBarraIntervEmpresa" style="max-height: 300px;"></canvas>
                     }
                     else
                     {
-                        <div class="alert alert-light text-center border w-100">Sin datos de empresas.</div>
+                        <div class="alert alert-light text-center border">Sin datos de empresas.</div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white border-bottom-0 pt-3 pb-0 text-center">
+                    <h6 class="fw-bold" style="color: #2d0066;"><i class="bi bi-clock-history text-info me-2"></i>Horas por Empresa</h6>
+                </div>
+                <div class="card-body">
+                    @if (Model.HorasPorEmpresa.Count > 0)
+                    {
+                        <canvas id="graficaHorasEmpresa" style="max-height: 300px;"></canvas>
+                    }
+                    else
+                    {
+                        <div class="alert alert-light text-center border">Sin datos de horas por empresa.</div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white border-bottom-0 pt-3 pb-0 text-center">
+                    <h6 class="fw-bold" style="color: #2d0066;"><i class="bi bi-bar-chart-steps text-danger me-2"></i>Intervenciones por Guardia</h6>
+                </div>
+                <div class="card-body">
+                    @if (Model.IntervencionesPorGuardia.Count > 0)
+                    {
+                        <canvas id="graficaIntervPorGuardia" style="max-height: 300px;"></canvas>
+                    }
+                    else
+                    {
+                        <div class="alert alert-light text-center border">Sin datos de intervenciones por guardia.</div>
                     }
                 </div>
             </div>
@@ -129,50 +205,49 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         document.addEventListener("DOMContentLoaded", function () {
-            
-        // Función genérica para Gráficas de Barras
+
+        var paleta = ['#0ea5e9', '#f59e0b', '#ec4899', '#10b981', '#6366f1', '#8b5cf6', '#ef4444', '#14b8a6'];
+
+        // Barras verticales
         function crearBarra(idCanvas, labelName, datos, colorBg) {
-        if(!document.getElementById(idCanvas)) return;
-        new Chart(document.getElementById(idCanvas).getContext('2d'), {
-        type: 'bar',
-        data: {
-        labels: Object.keys(datos),
-        datasets: [{ label: labelName, data: Object.values(datos), backgroundColor: colorBg, borderRadius: 4 }]
-        },
-        options: { responsive: true, maintainAspectRatio: false }
-        });
+            if(!document.getElementById(idCanvas)) return;
+            new Chart(document.getElementById(idCanvas).getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(datos),
+                    datasets: [{ label: labelName, data: Object.values(datos), backgroundColor: colorBg, borderRadius: 4 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
         }
 
-        // Función genérica para Roscos (Doughnut)
-        function crearRosco(idCanvas, datos) {
-        if(!document.getElementById(idCanvas)) return;
-                
-        var etiquetas = Object.keys(datos);
-        var valores = Object.values(datos);
-                
-        // Paleta predefinida, el gris para los "Sin detectar"
-        var paleta = ['#0ea5e9', '#f59e0b', '#ec4899', '#10b981', '#6366f1', '#8b5cf6'];
-        var colores = etiquetas.map((emp, index) => emp === 'Sin detectar' ? '#cbd5e1' : paleta[index % paleta.length]);
-
-        new Chart(document.getElementById(idCanvas).getContext('2d'), {
-        type: 'doughnut',
-        data: {
-        labels: etiquetas,
-        datasets: [{ data: valores, backgroundColor: colores, borderWidth: 2, borderColor: '#fff' }]
-        },
-        options: {
-        responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { position: 'right' } }, cutout: '60%'
-        }
-        });
+        // Barras horizontales (mejor para nombres de empresa largos)
+        function crearBarraH(idCanvas, labelName, datos, colorBg) {
+            if(!document.getElementById(idCanvas)) return;
+            var etiquetas = Object.keys(datos);
+            var valores = Object.values(datos);
+            var colores = etiquetas.map(function(e, i) { return e === 'Sin detectar' ? '#cbd5e1' : (colorBg || paleta[i % paleta.length]); });
+            new Chart(document.getElementById(idCanvas).getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: etiquetas,
+                    datasets: [{ label: labelName, data: valores, backgroundColor: colores, borderRadius: 4 }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false }
+            });
         }
 
-        // INICIALIZAMOS
+        // Mensuales
         crearBarra('graficaGuardias', 'Nº Guardias', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GuardiasPorMes)), '#5200b3');
         crearBarra('graficaIntervenciones', 'Nº Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorMes)), '#22c55e');
 
-        crearRosco('graficaRoscoGuardias', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GuardiasPorEmpresa)));
-        crearRosco('graficaRoscoIntervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorEmpresa)));
+        // Por empresa (barras horizontales)
+        crearBarraH('graficaBarraGuardiasEmpresa', 'Guardias', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GuardiasPorEmpresa)), null);
+        crearBarraH('graficaBarraIntervEmpresa', 'Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorEmpresa)), null);
+        crearBarraH('graficaHorasEmpresa', 'Horas', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.HorasPorEmpresa)), null);
+
+        // Intervenciones por guardia
+        crearBarra('graficaIntervPorGuardia', 'Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorGuardia)), '#ec4899');
         });
     </script>
 }
