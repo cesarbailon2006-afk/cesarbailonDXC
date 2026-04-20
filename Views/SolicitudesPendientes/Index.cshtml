@@ -261,7 +261,7 @@
         
                                         @if (!string.IsNullOrEmpty(item.Empleado?.EmployeeEmail))
                                         {
-                                            var fallos = entry.Errores.Where(e => e.Severidad == "ERROR").Select(e => $"- {e.Descripcion}");
+                                            var fallos = entry.Errores.Select(e => $"- {e.Descripcion}");
     
                                             var fechaStr = item.detalles?.FechaInicio?.ToShortDateString() ?? "fecha no especificada";
                                             var subtipoStr = item.SubtipoObj?.Codigo ?? "desconocido";
