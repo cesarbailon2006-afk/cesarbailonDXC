@@ -134,8 +134,10 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
 
 builder.Services.AddHttpClient<Validador_solicitud>(client =>
 {
-    client.BaseAddress = new Uri("https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/"); // URL del servidor Uvicorn (Python)
+    client.BaseAddress = new Uri("http://127.0.0.1:8000/docs#/default/detectar_empresas_lote_detectar_empresas_lote"); // URL del servidor Uvicorn (Python)
 });
+//http://127.0.0.1:8000/docs#/default/detectar_empresas_lote_detectar_empresas_lote
+//https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/
 
 var app = builder.Build();
 
