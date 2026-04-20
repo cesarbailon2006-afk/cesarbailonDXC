@@ -46,14 +46,14 @@
                                         <span data-bs-toggle="tooltip"
                                               data-bs-placement="top"
                                               data-bs-custom-class="custom-tooltip"
-                                              data-bs-title="Ver Solicitud">
+                                              data-bs-title="Validar Solicitud">
 
-                                            <button type="button"
-                                                    class="btn btn-outline-success btn-sm"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#modalValidar-@item.IdSolicitud">
-                                                <i class="bi bi-check2 me-1"></i>
-                                            </button>
+                                            <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post" class="d-inline">
+                                                <input type="hidden" name="id" value="@item.IdSolicitud" />
+                                                <button type="submit" class="btn btn-outline-success btn-sm">
+                                                    <i class="bi bi-check2 me-1"></i>
+                                                </button>
+                                            </form>
 
                                         </span>
 
