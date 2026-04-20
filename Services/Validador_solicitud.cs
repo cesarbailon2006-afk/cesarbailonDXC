@@ -648,27 +648,27 @@ public class Validador_solicitud
     /// </summary>
     public async Task<List<ValidationError>> ValidarAsync_Comment(Solicitud s)
     {
-        var errores = new List<ValidationError>();
         var textoComentario = s.detalles?.CommentsNotes ?? string.Empty;
 
-        try
+        var cacheKey = "CmtApi_" + textoComentario.GetHashCode().ToString("X");
+        var cached = await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
-            var response = await _httpClient.PostAsJsonAsync("/validar-comentario", new { texto = textoComentario });
-
-            if (response.IsSuccessStatusCode)
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            try
             {
-                var erroresIA = await response.Content.ReadFromJsonAsync<List<ValidationError>>();
-                if (erroresIA != null && erroresIA.Any())
+                var response = await _httpClient.PostAsJsonAsync("/validar-comentario", new { texto = textoComentario });
+                if (response.IsSuccessStatusCode)
                 {
-                    errores.AddRange(erroresIA);
+                    return await response.Content.ReadFromJsonAsync<List<ValidationError>>() ?? new List<ValidationError>();
                 }
             }
-        }
-        catch (Exception ex)
-        {
-            // Silenciado intencionadamente si falla
-        }
+            catch
+            {
+                // Silenciado intencionadamente si falla (timeout, red, etc.)
+            }
+            return new List<ValidationError>();
+        });
 
-        return errores;
+        return cached ?? new List<ValidationError>();
     }
 }
