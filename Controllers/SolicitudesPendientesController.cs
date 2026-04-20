@@ -178,15 +178,21 @@ namespace ProyectoExcel.Controllers
                 var minStr = Request.Form["HoraInicioMin"].ToString();
                 var ampmStr = Request.Form["HoraInicioAmPm"].ToString();
 
-                if (int.TryParse(horaStr, out int hora12) &&
-                    int.TryParse(minStr, out int minuto) &&
-                    !string.IsNullOrEmpty(ampmStr))
+                if (Request.Form["HoraInicioActiva"].ToString().Contains("true"))
                 {
-                    int hora24 = hora12 == 12 ? 0 : hora12;
-                    if (ampmStr.Equals("PM", StringComparison.OrdinalIgnoreCase)) hora24 += 12;
-                    solicitud.detalles.HoraInicio = new TimeSpan(hora24, minuto, 0);
+                    if (int.TryParse(horaStr, out int hora12) &&
+                        int.TryParse(minStr, out int minuto) &&
+                        !string.IsNullOrEmpty(ampmStr))
+                    {
+                        int hora24 = hora12 == 12 ? 0 : hora12;
+                        if (ampmStr.Equals("PM", StringComparison.OrdinalIgnoreCase)) hora24 += 12;
+                        solicitud.detalles.HoraInicio = new TimeSpan(hora24, minuto, 0);
+                    }
                 }
-                // Si no se puede parsear, dejamos HoraInicio como vino del binding (TimeSpan.Zero por defecto)
+                else
+                {
+                    solicitud.detalles.HoraInicio = null;
+                }
             }
 
             try
