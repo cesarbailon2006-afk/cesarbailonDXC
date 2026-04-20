@@ -257,7 +257,7 @@ public static class TipoReglaMetadata
     private static readonly HashSet<string> CodigosBloqueados = new(StringComparer.OrdinalIgnoreCase)
     {
         // Dejar vacio hasta que negocio decida que reglas son intocables.
-        "CAT-41"
+        "CAT-040"
     };
 
     // =========================================================

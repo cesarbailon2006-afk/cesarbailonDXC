@@ -9,6 +9,7 @@ public class ReglasAdminViewModel
 {
     public List<ReglaValidacion> Generales { get; set; } = new();
     public List<ReglaCategoria> Categoria { get; set; } = new();
+    public List<ReglaComentario> Comentarios { get; set; } = new();
 
     /// <summary>
     /// Valores admitidos en el selector de severidad.

@@ -28,6 +28,7 @@ namespace ProyectoExcel.Controllers
     {
         private readonly ReglaValidacionDAO _reglaDAO;
         private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
+        private readonly ReglaComentarioDAO _reglaComentarioDAO;
 
         // Lista blanca para evitar que alguien mande un valor arbitrario
         // al endpoint de severidad (aunque el select lo limita, el POST no).
@@ -36,10 +37,12 @@ namespace ProyectoExcel.Controllers
 
         public ReglasController(
             ReglaValidacionDAO reglaDAO,
-            ReglaCategoriaDAO reglaCategoriaDAO)
+            ReglaCategoriaDAO reglaCategoriaDAO,
+            ReglaComentarioDAO reglaComentarioDAO)
         {
             _reglaDAO = reglaDAO;
             _reglaCategoriaDAO = reglaCategoriaDAO;
+            _reglaComentarioDAO = reglaComentarioDAO;
         }
 
         public async Task<IActionResult> Index()
@@ -47,7 +50,8 @@ namespace ProyectoExcel.Controllers
             var vm = new ReglasAdminViewModel
             {
                 Generales = await _reglaDAO.ObtenerTodasAsync(),
-                Categoria = await _reglaCategoriaDAO.ObtenerTodasAsync()
+                Categoria = await _reglaCategoriaDAO.ObtenerTodasAsync(),
+                Comentarios = await _reglaComentarioDAO.ObtenerTodasAsync()
             };
             return View(vm);
         }

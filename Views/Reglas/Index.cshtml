@@ -36,7 +36,7 @@
         <div>
             <h4>Reglas de Validacion</h4>
             <small class="text-muted">
-                @Model.Generales.Count reglas generales &middot; @Model.Categoria.Count reglas por categoria.
+                @Model.Generales.Count reglas generales &middot; @Model.Categoria.Count reglas por categoria &middot; @Model.Comentarios.Count reglas de comentarios.
                 Los cambios se aplican inmediatamente al validador.
             </small>
         </div>
@@ -64,6 +64,13 @@
                     data-bs-target="#tab-categoria" type="button" role="tab">
                 <i class="bi bi-tags me-1"></i>Reglas por categoria
                 <span class="badge bg-secondary ms-1">@Model.Categoria.Count</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-comentarios-btn" data-bs-toggle="tab"
+                    data-bs-target="#tab-comentarios" type="button" role="tab">
+                <i class="bi bi-chat-left-text me-1"></i>Reglas de comentarios
+                <span class="badge bg-secondary ms-1">@Model.Comentarios.Count</span>
             </button>
         </li>
     </ul>
@@ -282,18 +289,18 @@
         <!-- ============================================================ -->
         <div class="tab-pane fade" id="tab-categoria" role="tabpanel">
             <div class="table-container" style="border: none; border-radius: 0;">
-                <table class="table table-hover mb-0 text-nowrap align-middle">
+                <table class="table table-hover mb-0 align-middle" style="table-layout: fixed; width: 100%;">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
-                            <th style="width: 80px;">Estado</th>
-                            <th>Codigo</th>
-                            <th>Categoria</th>
-                            <th>Tipo de validacion</th>
-                            <th>Descripcion</th>
-                            <th style="width: 140px;">Severidad</th>
-                            <th>Turno</th>
-                            <th>Parametros</th>
-                            <th style="width: 80px;">Accion</th>
+                            <th style="width: 70px;">Estado</th>
+                            <th style="width: 9%;">Codigo</th>
+                            <th style="width: 13%;">Categoria</th>
+                            <th style="width: 16%;">Tipo de validacion</th>
+                            <th style="width: 25%;">Descripcion</th>
+                            <th style="width: 120px;">Severidad</th>
+                            <th style="width: 8%;">Turno</th>
+                            <th style="width: 11%;">Parametros</th>
+                            <th style="width: 70px;">Accion</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -483,6 +490,60 @@
                         else
                         {
                             <tr><td colspan="9" class="text-center text-muted py-4">Sin reglas de categoria registradas.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- PESTANA: REGLAS DE COMENTARIOS                                -->
+        <!-- ============================================================ -->
+        <div class="tab-pane fade" id="tab-comentarios" role="tabpanel">
+            <div class="table-container" style="border: none; border-radius: 0;">
+                <table class="table table-hover mb-0 align-middle" style="table-layout: fixed; width: 100%;">
+                    <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th style="width: 70px;">Estado</th>
+                            <th style="width: 10%;">Codigo</th>
+                            <th style="width: 14%;">Campo</th>
+                            <th style="width: 22%;">Tipo de validacion</th>
+                            <th style="width: 34%;">Descripcion</th>
+                            <th style="width: 110px;">Severidad</th>
+                            <th style="width: 14%;">Parametros</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Comentarios.Any())
+                        {
+                            foreach (var regla in Model.Comentarios)
+                            {
+                                var parametrosTexto = string.IsNullOrWhiteSpace(regla.Parametro1) && string.IsNullOrWhiteSpace(regla.Parametro2)
+                                    ? "-"
+                                    : string.Join(" | ", new[] { regla.Parametro1, regla.Parametro2 }.Where(p => !string.IsNullOrWhiteSpace(p)));
+                                var badgeSev = string.Equals(regla.Severidad, "ERROR", StringComparison.OrdinalIgnoreCase)
+                                    ? "bg-danger" : "bg-warning text-dark";
+
+                                <tr class="@(regla.Activa ? "" : "table-secondary text-muted")">
+                                    <td>
+                                        <div class="form-check form-switch mb-0">
+                                            <input class="form-check-input" type="checkbox" role="switch"
+                                                   @(regla.Activa ? "checked" : "") disabled
+                                                   title="Estado (solo lectura)" />
+                                        </div>
+                                    </td>
+                                    <td><strong>@regla.Codigo</strong></td>
+                                    <td><code>@regla.Campo</code></td>
+                                    <td><code>@regla.TipoValidacion</code></td>
+                                    <td class="text-wrap" style="white-space: normal;">@regla.Descripcion</td>
+                                    <td><span class="badge @badgeSev">@regla.Severidad</span></td>
+                                    <td class="text-wrap" style="white-space: normal;">@parametrosTexto</td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr><td colspan="7" class="text-center text-muted py-4">Sin reglas de comentarios registradas.</td></tr>
                         }
                     </tbody>
                 </table>

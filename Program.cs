@@ -128,6 +128,7 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.HistoricoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EstadisticasDAO>();
 
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpresaValidaDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaComentarioDAO>();
 
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
