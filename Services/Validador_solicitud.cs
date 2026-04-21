@@ -769,6 +769,15 @@ public class Validador_solicitud
             var (prefijo, empresaCodigo) = await ResolverEmpresaPorCodigoAsync(comentarios[i]);
             var empresaIA = i < empresasIA.Count ? empresasIA[i] : null;
 
+            // Supresion de CMT-003: si el codigo resolvio la empresa de forma
+            // deterministica (ej. "ES1-8BB31..." => BBVA), no tiene sentido
+            // seguir mostrando "no contiene una empresa reconocida" solo porque
+            // el nombre no aparece literal en el texto. La empresa YA se conoce.
+            if (!string.IsNullOrWhiteSpace(empresaCodigo))
+            {
+                resultados[idSolicitud].RemoveAll(e => e.Codigo == "CMT-003");
+            }
+
             // CMT-005: el comentario contiene un codigo pero el prefijo no esta
             // registrado en PrefijosEmpresa. Probable cliente nuevo.
             if (prefijo != null && empresaCodigo == null && reglaPrefijoNuevo != null)
