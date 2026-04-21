@@ -47,4 +47,22 @@ public class ReglaComentarioDAO
 
         return reglas;
     }
+
+    /// <summary>
+    /// Activa o desactiva una regla de comentario.
+    /// </summary>
+    public async Task<bool> ActualizarActivaAsync(int idRegla, bool activa)
+    {
+        const string sql = "UPDATE ReglasComentario SET Activa = @Activa WHERE IdReglaComentario = @IdRegla";
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+
+        using var cmd = new SqlCommand(sql, connection);
+        cmd.Parameters.AddWithValue("@Activa", activa);
+        cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+
+        var filas = await cmd.ExecuteNonQueryAsync();
+        return filas > 0;
+    }
 }

@@ -524,13 +524,19 @@
                                 var badgeSev = string.Equals(regla.Severidad, "ERROR", StringComparison.OrdinalIgnoreCase)
                                     ? "bg-danger" : "bg-warning text-dark";
 
-                                <tr class="@(regla.Activa ? "" : "table-secondary text-muted")">
+                                <tr data-regla-id="@regla.IdReglaComentario" data-regla-tipo="comentario"
+                                    class="fila-regla @(regla.Activa ? "" : "table-secondary text-muted")">
                                     <td>
-                                        <div class="form-check form-switch mb-0">
-                                            <input class="form-check-input" type="checkbox" role="switch"
-                                                   @(regla.Activa ? "checked" : "") disabled
-                                                   title="Estado (solo lectura)" />
-                                        </div>
+                                        <form asp-action="ToggleComentario" method="post" class="form-ajax form-toggle d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@regla.IdReglaComentario" />
+                                            <input type="hidden" name="activa" value="@((!regla.Activa).ToString().ToLower())" />
+                                            <div class="form-check form-switch mb-0">
+                                                <input class="form-check-input toggle-regla" type="checkbox" role="switch"
+                                                       @(regla.Activa ? "checked" : "")
+                                                       title="@(regla.Activa ? "Desactivar" : "Activar")" />
+                                            </div>
+                                        </form>
                                     </td>
                                     <td><strong>@regla.Codigo</strong></td>
                                     <td><code>@regla.Campo</code></td>

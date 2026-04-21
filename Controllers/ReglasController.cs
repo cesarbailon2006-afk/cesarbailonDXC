@@ -165,6 +165,20 @@ namespace ProyectoExcel.Controllers
         }
 
         // =========================================================
+        // REGLAS DE COMENTARIOS (ReglasComentario)
+        // =========================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleComentario(int id, bool activa)
+        {
+            var ok = await _reglaComentarioDAO.ActualizarActivaAsync(id, activa);
+            return Resultado(ok,
+                activa ? $"Regla de comentario #{id} activada." : $"Regla de comentario #{id} desactivada.",
+                $"No se pudo actualizar la regla de comentario #{id}.");
+        }
+
+        // =========================================================
         // Helpers
         // =========================================================
 
