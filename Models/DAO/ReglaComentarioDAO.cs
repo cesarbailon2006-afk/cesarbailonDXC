@@ -11,14 +11,27 @@ public class ReglaComentarioDAO
         _db = db;
     }
 
-    public async Task<List<ReglaComentario>> ObtenerTodasAsync()
+    public Task<List<ReglaComentario>> ObtenerTodasAsync() => LeerReglasAsync("ReglasComentario");
+
+    /// <summary>
+    /// Lee las reglas de comentario desde la tabla TEMPORAL (duplicado que
+    /// incluye CMT-005 y CMT-006 para el cross-check, sin afectar la tabla
+    /// que consume la API Python).
+    /// </summary>
+    public Task<List<ReglaComentario>> ObtenerTodasDesdeTempAsync() => LeerReglasAsync("ReglasComentarioTemp");
+
+    private async Task<List<ReglaComentario>> LeerReglasAsync(string tabla)
     {
         var reglas = new List<ReglaComentario>();
 
-        const string query = @"
+        // Solo permitimos los dos nombres conocidos para evitar inyeccion.
+        if (tabla != "ReglasComentario" && tabla != "ReglasComentarioTemp")
+            throw new ArgumentException("Tabla de reglas no reconocida", nameof(tabla));
+
+        var query = $@"
             SELECT IdReglaComentario, Codigo, Campo, Tabla, Severidad, Descripcion,
                    TipoValidacion, Parametro1, Parametro2, Activa, Orden
-            FROM ReglasComentario
+            FROM {tabla}
             ORDER BY Orden";
 
         using var connection = _db.GetConnection();

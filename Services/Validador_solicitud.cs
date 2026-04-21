@@ -733,11 +733,14 @@ public class Validador_solicitud
         List<string> comentarios,
         Dictionary<int, List<ValidationError>> resultados)
     {
-        // Cargar reglas activas CMT-005/CMT-006 (cacheado)
-        var reglasComentario = await _cache.GetOrCreateAsync("ReglasComentarioActivas", async entry =>
+        // Cargar reglas activas CMT-005/CMT-006 desde ReglasComentarioTemp.
+        // Esta tabla es un duplicado temporal que contiene tambien las reglas
+        // clasicas; usar la copia evita que la API Python vea los nuevos
+        // TipoValidacion en la tabla original.
+        var reglasComentario = await _cache.GetOrCreateAsync("ReglasComentarioTempActivas", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
-            return await _reglaComentarioDAO.ObtenerTodasAsync();
+            return await _reglaComentarioDAO.ObtenerTodasDesdeTempAsync();
         }) ?? new List<ReglaComentario>();
 
         var reglaPrefijoNuevo = reglasComentario.FirstOrDefault(
