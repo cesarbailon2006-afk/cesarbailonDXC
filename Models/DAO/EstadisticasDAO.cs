@@ -235,6 +235,131 @@ namespace ProyectoExcel.Models.DAO
             return resultado;
         }
 
+        /// <summary>
+        /// Extrae todos los comentarios de solicitudes validadas del trabajador, sin filtrar por categoría.
+        /// Usado para detectar empresas en CUALQUIER tipo de solicitud.
+        /// </summary>
+        public async Task<List<string>> ObtenerTodosComentariosAsync(int idEmpleado, DateTime desde, DateTime hasta)
+        {
+            var comentarios = new List<string>();
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = @"
+                SELECT ISNULL(d.CommentsNotes, '')
+                FROM Solicitudes s
+                INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                WHERE s.IdEmpleado = @idEmpleado
+                  AND d.FechaInicio >= @desde
+                  AND d.FechaInicio <= @hasta
+                  AND s.Validada = 1";
+
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
+            cmd.Parameters.AddWithValue("@desde", desde);
+            cmd.Parameters.AddWithValue("@hasta", hasta);
+
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                comentarios.Add(reader.GetString(0));
+
+            return comentarios;
+        }
+
+        /// <summary>
+        /// Extrae todos los pares (comentario, horas) de solicitudes validadas, sin filtrar por categoría.
+        /// </summary>
+        public async Task<List<(string Comentario, decimal Horas)>> ObtenerTodosComentariosConHorasAsync(
+            int idEmpleado, DateTime desde, DateTime hasta)
+        {
+            var resultado = new List<(string, decimal)>();
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = @"
+                SELECT ISNULL(d.CommentsNotes, ''), ISNULL(d.AmountInHours, 0)
+                FROM Solicitudes s
+                INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                WHERE s.IdEmpleado = @idEmpleado
+                  AND d.FechaInicio >= @desde
+                  AND d.FechaInicio <= @hasta
+                  AND s.Validada = 1";
+
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
+            cmd.Parameters.AddWithValue("@desde", desde);
+            cmd.Parameters.AddWithValue("@hasta", hasta);
+
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                resultado.Add((reader.GetString(0), reader.GetDecimal(1)));
+
+            return resultado;
+        }
+
+        /// <summary>
+        /// Total de solicitudes validadas del trabajador que NO son guardias (no contienen ON CALL).
+        /// Representa el total real de intervenciones/trabajos realizados.
+        /// </summary>
+        public async Task<int> ObtenerTotalNoGuardiasAsync(int idEmpleado, DateTime desde, DateTime hasta)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = @"
+                SELECT COUNT(*)
+                FROM Solicitudes s
+                INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
+                WHERE s.IdEmpleado = @idEmpleado
+                  AND d.FechaInicio >= @desde
+                  AND d.FechaInicio <= @hasta
+                  AND sv.Codigo NOT LIKE '%ON CALL%'
+                  AND s.Validada = 1";
+
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
+            cmd.Parameters.AddWithValue("@desde", desde);
+            cmd.Parameters.AddWithValue("@hasta", hasta);
+
+            return (int)await cmd.ExecuteScalarAsync();
+        }
+
+        /// <summary>
+        /// Evolución mensual de todas las solicitudes validadas que NO son guardias.
+        /// </summary>
+        public async Task<Dictionary<string, int>> ObtenerEvolucionMensualNoGuardiasAsync(
+            int idEmpleado, DateTime desde, DateTime hasta)
+        {
+            var resultados = new Dictionary<string, int>();
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = @"
+                SELECT FORMAT(d.FechaInicio, 'yyyy-MM') AS Mes, COUNT(*) AS Cantidad
+                FROM Solicitudes s
+                INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
+                WHERE s.IdEmpleado = @idEmpleado
+                  AND d.FechaInicio >= @desde
+                  AND d.FechaInicio <= @hasta
+                  AND sv.Codigo NOT LIKE '%ON CALL%'
+                  AND s.Validada = 1
+                GROUP BY FORMAT(d.FechaInicio, 'yyyy-MM')
+                ORDER BY FORMAT(d.FechaInicio, 'yyyy-MM')";
+
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
+            cmd.Parameters.AddWithValue("@desde", desde);
+            cmd.Parameters.AddWithValue("@hasta", hasta);
+
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                resultados[reader.GetString(0)] = reader.GetInt32(1);
+
+            return resultados;
+        }
+
         // =========================================================================
         // REGION: Estadísticas por Empresa
         // =========================================================================
