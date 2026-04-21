@@ -7,21 +7,37 @@
 <div class="container-fluid mt-2">
 
     <!-- Solicitudes Validas -->
-    <div class="mb-5">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <div class="section-header">
-                <div class="icon" style="background: linear-gradient(135deg, #16a34a, #22c55e);">
-                    <i class="bi bi-check-circle text-white" style="font-size: 1.1rem;"></i>
-                </div>
-                <div>
-                    <h4>Solicitudes Validas</h4>
-                    <small class="text-muted">@(Model.SolicitudesValidas?.Count ?? 0) registros listos para validar</small>
-                </div>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="section-header">
+            <div class="icon" style="background: linear-gradient(135deg, #16a34a, #22c55e);">
+                <i class="bi bi-check-circle text-white" style="font-size: 1.1rem;"></i>
             </div>
+            <div>
+                <h4>Solicitudes Validas</h4>
+                <small class="text-muted">@(Model.SolicitudesValidas?.Count ?? 0) registros listos para validar</small>
+            </div>
+        </div>
+            
+        <div class="d-flex gap-2">
+            <form asp-controller="SolicitudesPendientes" asp-action="ValidarTodas" method="post" class="m-0 p-0">
+                @if (Model.SolicitudesValidas != null)
+                {
+                    foreach (var entry in Model.SolicitudesValidas)
+                    {
+                        <input type="hidden" name="ids" value="@entry.Solicitud.IdSolicitud" />
+                    }
+                }
+                <button type="submit" class="btn btn-primary btn-sm"
+                    @(Model.SolicitudesValidas == null || !Model.SolicitudesValidas.Any() ? "disabled" : "")>
+                    <i class="bi bi-check-all me-1"></i> Validar Todas
+                </button>
+            </form>
+
             <a asp-action="DescargarValidas" class="btn btn-success btn-sm btn-export">
                 <i class="bi bi-file-earmark-excel me-1"></i> Exportar Validas
             </a>
         </div>
+    </div>
 
         <div class="table-container" style="max-height: 400px; overflow-y: auto; overflow-x: auto;">
             <table id="tablaValidas" class="table table-hover mb-0 text-nowrap">

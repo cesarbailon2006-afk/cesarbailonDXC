@@ -275,8 +275,7 @@ namespace ProyectoExcel.Controllers
                 foreach (var s in solicitudes)
                 {
                     var errores = await _validator.ValidarAsync(s);
-                    // Solo se considera valida si NO tiene ningun error (de
-                    // cualquier severidad: ERROR, WARNING, INFO...).
+                    
                     if (!errores.Any())
                     {
                         idsValidas.Add(s.IdSolicitud);
@@ -335,6 +334,30 @@ namespace ProyectoExcel.Controllers
                 TempData["Error"] = $"Error al generar el Excel: {ex.Message}";
                 return RedirectToAction(nameof(Index));
             }
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ValidarTodas(List<int> ids)
+        {
+            if (ids != null && ids.Any())
+            {
+                foreach (var id in ids)
+                {
+                    var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
+
+                    // Lógica original de validación: si está en SUBMITTED, pasa a APPROVED
+                    if (solicitud?.CurrentRequestStatusObj?.Nombre?.Equals("SUBMITTED", StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        await _solicitudDAO.ActualizarEstadoAsync(id, "APPROVED");
+                    }
+
+                    // Validamos la solicitud individual
+                    await _solicitudDAO.ValidarSolicitudAsync(id);
+                }
+            }
+
+            // Recargamos la vista
+            return RedirectToAction(nameof(Index));
         }
     }
 }
