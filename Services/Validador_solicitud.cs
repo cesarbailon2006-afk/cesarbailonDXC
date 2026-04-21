@@ -14,6 +14,8 @@ public class Validador_solicitud
     private readonly SubtipoValidoDAO _subtipoDAO;
     private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
     private readonly EmpresaValidaDAO _empresaDAO;
+    private readonly ReglaComentarioDAO _reglaComentarioDAO;
+    private readonly PrefijoEmpresaDAO _prefijoDAO;
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache; // NUEVO: Motor de Caché
 
@@ -23,11 +25,17 @@ public class Validador_solicitud
     private static readonly Regex HoraRegex = new(
         @"^(\d{1,2}):(\d{2})\s*(AM|PM)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    // Captura el prefijo de letras del codigo WBS. Ej: ES1-8BB31.01.02 => "BB"
+    private static readonly Regex CodigoWbsRegex = new(
+        @"ES1-\d([A-Z]{2,4})\d", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     public Validador_solicitud(
         ReglaValidacionDAO reglaDAO,
         SubtipoValidoDAO subtipoDAO,
         ReglaCategoriaDAO reglaCategoriaDAO,
         EmpresaValidaDAO empresaDAO,
+        ReglaComentarioDAO reglaComentarioDAO,
+        PrefijoEmpresaDAO prefijoDAO,
         HttpClient httpClient,
         IMemoryCache cache) // NUEVO: Inyectar la Caché
     {
@@ -35,6 +43,8 @@ public class Validador_solicitud
         _subtipoDAO = subtipoDAO;
         _reglaCategoriaDAO = reglaCategoriaDAO;
         _empresaDAO = empresaDAO;
+        _reglaComentarioDAO = reglaComentarioDAO;
+        _prefijoDAO = prefijoDAO;
         _httpClient = httpClient;
         _cache = cache; // Asignarlo
     }
@@ -651,7 +661,7 @@ public class Validador_solicitud
             listaComentarios.Add(s.detalles?.CommentsNotes ?? string.Empty);
         }
 
-        // 2. LLAMADA HTTP MASIVA A LA API DE PYTHON
+        // 2. LLAMADA HTTP MASIVA A LA API DE PYTHON (reglas CMT-001..004)
         try
         {
             var requestPayload = new { comentarios = listaComentarios };
@@ -681,7 +691,113 @@ public class Validador_solicitud
             // Se silencia intencionadamente si el servidor de Python está caído
         }
 
+        // 3. CROSS-CHECK: empresa por codigo (deterministico) vs empresa por IA
+        //    Aqui se materializan las reglas CMT-005 (prefijo nuevo) y
+        //    CMT-006 (discrepancia IA vs codigo).
+        await AplicarCrossCheckEmpresaAsync(solicitudes, listaComentarios, resultados);
+
         return resultados;
+    }
+
+    /// <summary>
+    /// Extrae el prefijo de letras del codigo WBS del comentario y lo resuelve
+    /// contra PrefijosEmpresa. Devuelve (prefijo, empresa). Si no hay codigo
+    /// retorna (null, null); si hay codigo pero el prefijo no esta registrado
+    /// retorna (prefijo, null) para que el llamador emita CMT-005.
+    /// </summary>
+    public async Task<(string? Prefijo, string? Empresa)> ResolverEmpresaPorCodigoAsync(string? comentario)
+    {
+        if (string.IsNullOrWhiteSpace(comentario))
+            return (null, null);
+
+        var match = CodigoWbsRegex.Match(comentario);
+        if (!match.Success)
+            return (null, null);
+
+        var prefijo = match.Groups[1].Value.ToUpperInvariant();
+        var mapa = await _prefijoDAO.ObtenerMapaAsync();
+        return mapa.TryGetValue(prefijo, out var empresa)
+            ? (prefijo, empresa)
+            : (prefijo, null);
+    }
+
+    /// <summary>
+    /// Aplica las reglas de cross-check (CMT-005, CMT-006) al lote. Llama a la
+    /// IA para detectar empresas y compara con la empresa resuelta por codigo.
+    /// Los errores se agregan en place al diccionario de resultados.
+    /// Las reglas respetan el flag Activa de ReglasComentario, por lo que se
+    /// pueden desactivar desde la vista de administracion.
+    /// </summary>
+    private async Task AplicarCrossCheckEmpresaAsync(
+        List<Solicitud> solicitudes,
+        List<string> comentarios,
+        Dictionary<int, List<ValidationError>> resultados)
+    {
+        // Cargar reglas activas CMT-005/CMT-006 (cacheado)
+        var reglasComentario = await _cache.GetOrCreateAsync("ReglasComentarioActivas", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            return await _reglaComentarioDAO.ObtenerTodasAsync();
+        }) ?? new List<ReglaComentario>();
+
+        var reglaPrefijoNuevo = reglasComentario.FirstOrDefault(
+            r => r.Activa && r.TipoValidacion == "COMMENT_PREFIJO_NUEVO");
+        var reglaCrossCheck = reglasComentario.FirstOrDefault(
+            r => r.Activa && r.TipoValidacion == "COMMENT_CROSSCHECK_EMPRESA");
+
+        // Si ambas reglas estan desactivadas no hace falta llamar a la IA
+        if (reglaPrefijoNuevo == null && reglaCrossCheck == null)
+            return;
+
+        // Deteccion via IA (lote). Si falla, devuelve "Sin detectar" por fila.
+        List<string> empresasIA;
+        try
+        {
+            empresasIA = await _empresaDAO.ObtenerEmpresasEnLoteAsync(comentarios);
+        }
+        catch
+        {
+            empresasIA = comentarios.Select(_ => "Sin detectar").ToList();
+        }
+
+        for (int i = 0; i < solicitudes.Count; i++)
+        {
+            var idSolicitud = solicitudes[i].IdSolicitud;
+            var (prefijo, empresaCodigo) = await ResolverEmpresaPorCodigoAsync(comentarios[i]);
+            var empresaIA = i < empresasIA.Count ? empresasIA[i] : null;
+
+            // CMT-005: el comentario contiene un codigo pero el prefijo no esta
+            // registrado en PrefijosEmpresa. Probable cliente nuevo.
+            if (prefijo != null && empresaCodigo == null && reglaPrefijoNuevo != null)
+            {
+                resultados[idSolicitud].Add(new ValidationError
+                {
+                    Codigo = reglaPrefijoNuevo.Codigo,
+                    Campo = reglaPrefijoNuevo.Campo,
+                    Tabla = reglaPrefijoNuevo.Tabla,
+                    Severidad = reglaPrefijoNuevo.Severidad,
+                    Descripcion = $"{reglaPrefijoNuevo.Descripcion} (prefijo detectado: '{prefijo}')"
+                });
+            }
+
+            // CMT-006: discrepancia entre codigo e IA. Solo aplica cuando ambas
+            // fuentes aportan un valor concreto y son distintas.
+            if (reglaCrossCheck != null
+                && !string.IsNullOrWhiteSpace(empresaCodigo)
+                && !string.IsNullOrWhiteSpace(empresaIA)
+                && !empresaIA.Equals("Sin detectar", StringComparison.OrdinalIgnoreCase)
+                && !empresaCodigo.Equals(empresaIA, StringComparison.OrdinalIgnoreCase))
+            {
+                resultados[idSolicitud].Add(new ValidationError
+                {
+                    Codigo = reglaCrossCheck.Codigo,
+                    Campo = reglaCrossCheck.Campo,
+                    Tabla = reglaCrossCheck.Tabla,
+                    Severidad = reglaCrossCheck.Severidad,
+                    Descripcion = $"{reglaCrossCheck.Descripcion} (codigo: '{empresaCodigo}', IA: '{empresaIA}')"
+                });
+            }
+        }
     }
     /// <summary>
     /// Valida un único comentario directamente contra el endpoint original.
