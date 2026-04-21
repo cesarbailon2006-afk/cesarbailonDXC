@@ -272,10 +272,22 @@ namespace ProyectoExcel.Controllers
             {
                 var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
                 var idsValidas = new List<int>();
+
+                // 1. Validar TODOS los comentarios en lote usando la IA (Igual que en el Index)
+                var erroresIALote = await _validator.ValidarComentariosLoteAsync(solicitudes);
+
                 foreach (var s in solicitudes)
                 {
+                    // 2. Validaciones locales (Fechas, Formatos, etc.)
                     var errores = await _validator.ValidarAsync(s);
-                    
+
+                    // 3. Juntar con los errores de comentarios de la IA
+                    if (erroresIALote.TryGetValue(s.IdSolicitud, out var erroresIA))
+                    {
+                        errores.AddRange(erroresIA);
+                    }
+
+                    // Solo se considera valida si NO tiene NINGÚN error (ni local, ni de IA)
                     if (!errores.Any())
                     {
                         idsValidas.Add(s.IdSolicitud);
@@ -298,7 +310,6 @@ namespace ProyectoExcel.Controllers
                 return RedirectToAction(nameof(Index));
             }
         }
-
         [HttpGet]
         public async Task<IActionResult> DescargarConErrores()
         {
@@ -306,12 +317,22 @@ namespace ProyectoExcel.Controllers
             {
                 var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
                 var idsConErrores = new List<int>();
+
+                // 1. Validar TODOS los comentarios en lote usando la IA
+                var erroresIALote = await _validator.ValidarComentariosLoteAsync(solicitudes);
+
                 foreach (var s in solicitudes)
                 {
+                    // 2. Validaciones locales
                     var errores = await _validator.ValidarAsync(s);
-                    // Se incluye en "con errores" si hay CUALQUIER error,
-                    // incluidos warnings, para mantener consistencia con la
-                    // particion mostrada en Index.
+
+                    // 3. Juntar con los errores de la IA
+                    if (erroresIALote.TryGetValue(s.IdSolicitud, out var erroresIA))
+                    {
+                        errores.AddRange(erroresIA);
+                    }
+
+                    // Se incluye en "con errores" si hay CUALQUIER error (local o de IA)
                     if (errores.Any())
                     {
                         idsConErrores.Add(s.IdSolicitud);
