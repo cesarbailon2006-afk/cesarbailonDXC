@@ -63,12 +63,12 @@
                                 {
                                     foreach (var emp in Model)
                                     {
-                                        <tr>
+                                        <tr style="cursor: pointer;" onclick="window.location.href='@Url.Action("Detalle", new { id = emp.IdEmpleado })'">
                                             <td>@emp.IdEmpleado</td>
                                             <td class="fw-bold nombre-empleado">@emp.NombreEmpleado</td>
                                             <td>@emp.EmployeeEmail</td>
                                             <td class="text-center">
-                                                <a asp-action="Detalle" asp-route-id="@emp.IdEmpleado" class="btn btn-primary btn-sm rounded-pill px-3">
+                                                <a asp-action="Detalle" asp-route-id="@emp.IdEmpleado" class="btn btn-primary btn-sm rounded-pill px-3" onclick="event.stopPropagation();">
                                                     <i class="bi bi-graph-up me-1"></i> Ver Estadísticas
                                                 </a>
                                             </td>
@@ -115,10 +115,10 @@
                                 {
                                     foreach (var empresa in empresas.OrderBy(e => e))
                                     {
-                                        <tr>
+                                        <tr style="cursor: pointer;" onclick="window.location.href='@Url.Action("DetalleEmpresa", new { nombre = empresa })'">
                                             <td class="fw-bold nombre-empresa">@empresa</td>
                                             <td class="text-center">
-                                                <a asp-action="DetalleEmpresa" asp-route-nombre="@empresa" class="btn btn-primary btn-sm rounded-pill px-3">
+                                                <a asp-action="DetalleEmpresa" asp-route-nombre="@empresa" class="btn btn-primary btn-sm rounded-pill px-3" onclick="event.stopPropagation();">
                                                     <i class="bi bi-graph-up me-1"></i> Ver Estadísticas
                                                 </a>
                                             </td>
