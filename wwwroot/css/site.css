@@ -463,14 +463,13 @@ body {
     }
 }
 
-/* --- Mobile (≤768px) --- */
+/* --- Mobile (<=768px) --- */
 @media (max-width: 768px) {
     .container-fluid.px-4 {
         padding-left: 0.5rem !important;
         padding-right: 0.5rem !important;
     }
 
-    /* Header stacking: title left, button below */
     .d-flex.justify-content-between.align-items-center.mb-3 {
         flex-wrap: wrap;
         gap: 0.5rem;
@@ -488,9 +487,8 @@ body {
         font-size: 0.72rem;
     }
 
-    /* Export buttons full width on mobile */
     .btn-export {
-        width: 100%;
+        width: auto;
         text-align: center;
     }
 
@@ -521,7 +519,6 @@ body {
         font-size: 0.8rem;
     }
 
-    /* Filter cards compact */
     .card-body.py-3 {
         padding: 0.6rem !important;
     }
@@ -536,7 +533,6 @@ body {
         margin-bottom: 0.15rem;
     }
 
-    /* Navbar compact */
     .navbar-custom {
         padding: 0.4rem 0;
     }
@@ -550,12 +546,10 @@ body {
         padding: 0.4rem 0.8rem !important;
     }
 
-    /* Modal */
     .modal-dialog.modal-xl {
         margin: 0.5rem;
     }
 
-    /* Cards in Historico Details */
     .card-header {
         padding: 0.5rem 0.8rem;
     }
@@ -569,7 +563,7 @@ body {
     }
 }
 
-/* --- Small mobile (≤576px) --- */
+/* --- Small mobile (<=576px) --- */
 @media (max-width: 576px) {
     html {
         font-size: 13px;
@@ -618,7 +612,6 @@ body {
         border-radius: 6px;
     }
 
-    /* Stack filter rows */
     .row.g-3 > [class*="col-lg"],
     .row.g-3 > [class*="col-md"] {
         flex: 0 0 100%;
@@ -633,7 +626,6 @@ body {
         gap: 0.3rem !important;
     }
 
-    /* Footer */
     .footer-custom {
         font-size: 0.72rem;
         padding: 0.6rem 0;
