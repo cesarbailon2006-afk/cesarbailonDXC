@@ -120,6 +120,7 @@ body {
     font-size: 0.85rem;
     padding: 0.75rem 1rem;
     letter-spacing: 0.02em;
+    vertical-align: middle;
 }
 
 .table tbody tr {
@@ -580,6 +581,7 @@ body {
     .table thead.table-dark th {
         padding: 0.35rem 0.4rem;
         font-size: 0.7rem;
+        vertical-align: middle;
     }
 
     .table tbody td {
@@ -590,8 +592,7 @@ body {
     /* Truncate long text columns like Request Subtype */
     .table tbody td:last-child,
     #tablaHistorico tbody td:nth-child(4),
-    #tablaErrores tbody td:nth-child(5),
-    #tablaValidas tbody td:nth-child(4) {
+    #tablaErrores tbody td:nth-child(5) {
         max-width: 160px;
         overflow: hidden;
         text-overflow: ellipsis;
