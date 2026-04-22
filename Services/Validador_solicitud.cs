@@ -822,9 +822,12 @@ public class Validador_solicitud
             r => r.Activa && r.TipoValidacion == "COMMENT_CROSSCHECK_EMPRESA");
         var reglaMultiEmpresa = reglasComentario.FirstOrDefault(
             r => r.Activa && r.TipoValidacion == "COMMENT_CODIGOS_MULTIEMPRESA");
+        var reglaEmpresaInferida = reglasComentario.FirstOrDefault(
+            r => r.Activa && r.TipoValidacion == "COMMENT_EMPRESA_INFERIDA_POR_CODIGO");
 
-        // Si las tres reglas estan desactivadas no hace falta llamar a la IA
-        if (reglaPrefijoNuevo == null && reglaCrossCheck == null && reglaMultiEmpresa == null)
+        // Si las cuatro reglas estan desactivadas no hace falta llamar a la IA
+        if (reglaPrefijoNuevo == null && reglaCrossCheck == null
+            && reglaMultiEmpresa == null && reglaEmpresaInferida == null)
             return;
 
         // Deteccion via IA (lote). Si falla, devuelve "Sin detectar" por fila.
@@ -861,6 +864,41 @@ public class Validador_solicitud
             if (empresasResueltasNorm.Count > 0)
             {
                 resultados[idSolicitud].RemoveAll(e => e.Codigo == "CMT-003");
+            }
+
+            // CMT-008: la empresa la sabemos por el codigo pero el nombre no
+            // esta escrito explicitamente en el texto. Reemplaza el silencio
+            // total que dejaba la supresion de CMT-003: deja rastro (WARNING)
+            // para que se pueda auditar "comentarios informales".
+            if (reglaEmpresaInferida != null && empresasResueltasNorm.Count > 0)
+            {
+                var textoNorm = NormalizarNombreEmpresa(comentarios[i]);
+                // Empresas (nombre original) resueltas por codigo cuyo nombre
+                // normalizado no aparece como substring del texto normalizado.
+                var inferidas = matches
+                    .Where(m => !string.IsNullOrWhiteSpace(m.Empresa))
+                    .Select(m => m.Empresa!)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Where(emp =>
+                    {
+                        var empNorm = NormalizarNombreEmpresa(emp);
+                        return !string.IsNullOrWhiteSpace(empNorm)
+                               && !textoNorm.Contains(empNorm);
+                    })
+                    .ToList();
+
+                if (inferidas.Count > 0)
+                {
+                    var listado = string.Join(", ", inferidas);
+                    resultados[idSolicitud].Add(new ValidationError
+                    {
+                        Codigo = reglaEmpresaInferida.Codigo,
+                        Campo = reglaEmpresaInferida.Campo,
+                        Tabla = reglaEmpresaInferida.Tabla,
+                        Severidad = reglaEmpresaInferida.Severidad,
+                        Descripcion = $"{reglaEmpresaInferida.Descripcion} ({listado})"
+                    });
+                }
             }
 
             // CMT-005: emitir uno por cada (Prefijo, Pais) detectado que no este
