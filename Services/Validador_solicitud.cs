@@ -714,25 +714,42 @@ public class Validador_solicitud
     }
 
     /// <summary>
-    /// Extrae el prefijo de letras del codigo WBS del comentario y lo resuelve
-    /// contra PrefijosEmpresa. Devuelve (prefijo, empresa). Si no hay codigo
-    /// retorna (null, null); si hay codigo pero el prefijo no esta registrado
-    /// retorna (prefijo, null) para que el llamador emita CMT-005.
+    /// Extrae TODOS los codigos WBS del comentario y los resuelve contra
+    /// PrefijosEmpresa. Devuelve un resultado por cada codigo detectado, en
+    /// orden de aparicion y sin deduplicar (un comentario puede mencionar el
+    /// mismo codigo varias veces). Si un prefijo no esta registrado la empresa
+    /// es null y el llamador puede emitir CMT-005.
+    /// Lista vacia si el comentario no contiene codigo alguno.
+    /// </summary>
+    public async Task<List<(string Prefijo, string? Empresa)>> ResolverEmpresasPorCodigoAsync(string? comentario)
+    {
+        var resultados = new List<(string, string?)>();
+        if (string.IsNullOrWhiteSpace(comentario))
+            return resultados;
+
+        var matches = CodigoWbsRegex.Matches(comentario);
+        if (matches.Count == 0)
+            return resultados;
+
+        var mapa = await _prefijoDAO.ObtenerMapaAsync();
+        foreach (Match match in matches)
+        {
+            var prefijo = match.Groups[1].Value.ToUpperInvariant();
+            resultados.Add(mapa.TryGetValue(prefijo, out var empresa)
+                ? (prefijo, empresa)
+                : (prefijo, null));
+        }
+        return resultados;
+    }
+
+    /// <summary>
+    /// Variante de compatibilidad que devuelve solo el primer codigo resuelto.
+    /// Conservada para no romper firmas externas si existieran.
     /// </summary>
     public async Task<(string? Prefijo, string? Empresa)> ResolverEmpresaPorCodigoAsync(string? comentario)
     {
-        if (string.IsNullOrWhiteSpace(comentario))
-            return (null, null);
-
-        var match = CodigoWbsRegex.Match(comentario);
-        if (!match.Success)
-            return (null, null);
-
-        var prefijo = match.Groups[1].Value.ToUpperInvariant();
-        var mapa = await _prefijoDAO.ObtenerMapaAsync();
-        return mapa.TryGetValue(prefijo, out var empresa)
-            ? (prefijo, empresa)
-            : (prefijo, null);
+        var todos = await ResolverEmpresasPorCodigoAsync(comentario);
+        return todos.Count == 0 ? (null, null) : todos[0];
     }
 
     // Valores que la IA (o nuestro fallback) devuelve cuando no detecta empresa.
@@ -802,9 +819,11 @@ public class Validador_solicitud
             r => r.Activa && r.TipoValidacion == "COMMENT_PREFIJO_NUEVO");
         var reglaCrossCheck = reglasComentario.FirstOrDefault(
             r => r.Activa && r.TipoValidacion == "COMMENT_CROSSCHECK_EMPRESA");
+        var reglaMultiEmpresa = reglasComentario.FirstOrDefault(
+            r => r.Activa && r.TipoValidacion == "COMMENT_CODIGOS_MULTIEMPRESA");
 
-        // Si ambas reglas estan desactivadas no hace falta llamar a la IA
-        if (reglaPrefijoNuevo == null && reglaCrossCheck == null)
+        // Si las tres reglas estan desactivadas no hace falta llamar a la IA
+        if (reglaPrefijoNuevo == null && reglaCrossCheck == null && reglaMultiEmpresa == null)
             return;
 
         // Deteccion via IA (lote). Si falla, devuelve "Sin detectar" por fila.
@@ -824,48 +843,82 @@ public class Validador_solicitud
         for (int i = 0; i < solicitudes.Count; i++)
         {
             var idSolicitud = solicitudes[i].IdSolicitud;
-            var (prefijo, empresaCodigo) = await ResolverEmpresaPorCodigoAsync(comentarios[i]);
+            var matches = await ResolverEmpresasPorCodigoAsync(comentarios[i]);
             var empresaIA = i < empresasIA.Count ? empresasIA[i] : null;
 
-            // Supresion de CMT-003: si el codigo resolvio la empresa de forma
-            // deterministica (ej. "ES1-8BB31..." => BBVA), no tiene sentido
-            // seguir mostrando "no contiene una empresa reconocida" solo porque
-            // el nombre no aparece literal en el texto. La empresa YA se conoce.
-            if (!string.IsNullOrWhiteSpace(empresaCodigo))
+            // Empresas unicas (normalizadas) resueltas por codigo en este comentario.
+            // Usamos normalizacion para que "BBVA" y "BBVA S.A." no cuenten como dos.
+            var empresasResueltasNorm = matches
+                .Where(m => !string.IsNullOrWhiteSpace(m.Empresa))
+                .Select(m => NormalizarNombreEmpresa(m.Empresa))
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+
+            // Supresion de CMT-003: si al menos un codigo resolvio una empresa,
+            // la empresa ya se conoce aunque el nombre no aparezca literal.
+            if (empresasResueltasNorm.Count > 0)
             {
                 resultados[idSolicitud].RemoveAll(e => e.Codigo == "CMT-003");
             }
 
-            // CMT-005: el comentario contiene un codigo pero el prefijo no esta
-            // registrado en PrefijosEmpresa. Probable cliente nuevo.
-            if (prefijo != null && empresaCodigo == null && reglaPrefijoNuevo != null)
+            // CMT-005: emitir uno por cada prefijo detectado que no este registrado.
+            // Si el mismo prefijo no registrado aparece dos veces, lo avisamos una sola vez.
+            if (reglaPrefijoNuevo != null)
             {
+                var prefijosNoRegistrados = matches
+                    .Where(m => m.Empresa == null)
+                    .Select(m => m.Prefijo)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                foreach (var prefijo in prefijosNoRegistrados)
+                {
+                    resultados[idSolicitud].Add(new ValidationError
+                    {
+                        Codigo = reglaPrefijoNuevo.Codigo,
+                        Campo = reglaPrefijoNuevo.Campo,
+                        Tabla = reglaPrefijoNuevo.Tabla,
+                        Severidad = reglaPrefijoNuevo.Severidad,
+                        Descripcion = $"{reglaPrefijoNuevo.Descripcion} (prefijo detectado: '{prefijo}')"
+                    });
+                }
+            }
+
+            // CMT-007: el comentario menciona codigos de empresas distintas entre si
+            // (ej. "trabaje en ES1-8BB... y ES1-7CX..."). Se emite aunque la IA falle.
+            if (reglaMultiEmpresa != null && empresasResueltasNorm.Count > 1)
+            {
+                var listado = string.Join(", ",
+                    matches.Where(m => !string.IsNullOrWhiteSpace(m.Empresa))
+                           .Select(m => m.Empresa)
+                           .Distinct(StringComparer.OrdinalIgnoreCase));
                 resultados[idSolicitud].Add(new ValidationError
                 {
-                    Codigo = reglaPrefijoNuevo.Codigo,
-                    Campo = reglaPrefijoNuevo.Campo,
-                    Tabla = reglaPrefijoNuevo.Tabla,
-                    Severidad = reglaPrefijoNuevo.Severidad,
-                    Descripcion = $"{reglaPrefijoNuevo.Descripcion} (prefijo detectado: '{prefijo}')"
+                    Codigo = reglaMultiEmpresa.Codigo,
+                    Campo = reglaMultiEmpresa.Campo,
+                    Tabla = reglaMultiEmpresa.Tabla,
+                    Severidad = reglaMultiEmpresa.Severidad,
+                    Descripcion = $"{reglaMultiEmpresa.Descripcion} (empresas detectadas: {listado})"
                 });
             }
 
-            // CMT-006: discrepancia entre codigo e IA. Solo aplica cuando ambas
-            // fuentes aportan un valor concreto y siguen siendo distintas tras
-            // normalizar (evita falsos positivos por acentos, "S.A.", mayusculas, etc).
+            // CMT-006: discrepancia entre codigo e IA. Solo aplica cuando el
+            // comentario resuelve a UNA empresa (para no solapar con CMT-007)
+            // y la IA devuelve otra distinta tras normalizar.
             if (reglaCrossCheck != null
-                && EsEmpresaDetectada(empresaCodigo)
+                && empresasResueltasNorm.Count == 1
                 && EsEmpresaDetectada(empresaIA)
-                && !NormalizarNombreEmpresa(empresaCodigo)
-                    .Equals(NormalizarNombreEmpresa(empresaIA), StringComparison.Ordinal))
+                && !empresasResueltasNorm[0].Equals(NormalizarNombreEmpresa(empresaIA), StringComparison.Ordinal))
             {
+                var empresaCodigoDisplay = matches.First(m => !string.IsNullOrWhiteSpace(m.Empresa)).Empresa;
                 resultados[idSolicitud].Add(new ValidationError
                 {
                     Codigo = reglaCrossCheck.Codigo,
                     Campo = reglaCrossCheck.Campo,
                     Tabla = reglaCrossCheck.Tabla,
                     Severidad = reglaCrossCheck.Severidad,
-                    Descripcion = $"{reglaCrossCheck.Descripcion} (codigo: '{empresaCodigo}', IA: '{empresaIA}')"
+                    Descripcion = $"{reglaCrossCheck.Descripcion} (codigo: '{empresaCodigoDisplay}', IA: '{empresaIA}')"
                 });
             }
         }
