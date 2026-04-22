@@ -16,18 +16,47 @@
 
 
 -- =====================================================
--- 1) Tabla PrefijosEmpresa (prefijo de codigo WBS -> empresa)
+-- 1) Tabla PrefijosEmpresa (prefijo de codigo WBS + pais -> empresa)
 -- =====================================================
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'PrefijosEmpresa')
 BEGIN
     CREATE TABLE PrefijosEmpresa (
         IdPrefijo   INT             IDENTITY(1,1) PRIMARY KEY,
         Prefijo     NVARCHAR(10)    NOT NULL,
+        Pais        NVARCHAR(5)     NOT NULL DEFAULT 'ES',
         Empresa     NVARCHAR(100)   NOT NULL,
         Activo      BIT             NOT NULL DEFAULT 1,
         FechaAlta   DATETIME        NOT NULL DEFAULT GETDATE(),
-        CONSTRAINT UQ_PrefijosEmpresa_Prefijo UNIQUE (Prefijo)
+        CONSTRAINT UQ_PrefijosEmpresa_PrefijoPais UNIQUE (Prefijo, Pais)
     );
+END
+GO
+
+-- Migracion idempotente: si la tabla existe con el esquema antiguo
+-- (sin Pais y con UQ solo sobre Prefijo), la evolucionamos en sitio.
+IF EXISTS (SELECT * FROM sys.tables WHERE name = 'PrefijosEmpresa')
+   AND NOT EXISTS (SELECT * FROM sys.columns
+                   WHERE Name = 'Pais'
+                     AND Object_ID = OBJECT_ID('PrefijosEmpresa'))
+BEGIN
+    ALTER TABLE PrefijosEmpresa ADD Pais NVARCHAR(5) NOT NULL DEFAULT 'ES';
+END
+GO
+
+IF EXISTS (SELECT * FROM sys.key_constraints
+           WHERE name = 'UQ_PrefijosEmpresa_Prefijo'
+             AND parent_object_id = OBJECT_ID('PrefijosEmpresa'))
+BEGIN
+    ALTER TABLE PrefijosEmpresa DROP CONSTRAINT UQ_PrefijosEmpresa_Prefijo;
+END
+GO
+
+IF NOT EXISTS (SELECT * FROM sys.key_constraints
+               WHERE name = 'UQ_PrefijosEmpresa_PrefijoPais'
+                 AND parent_object_id = OBJECT_ID('PrefijosEmpresa'))
+BEGIN
+    ALTER TABLE PrefijosEmpresa
+        ADD CONSTRAINT UQ_PrefijosEmpresa_PrefijoPais UNIQUE (Prefijo, Pais);
 END
 GO
 
@@ -36,101 +65,104 @@ GO
 -- RD, AB, CAF, KON, NW, APP, APPS, OMC, PS, GP, G, ITO, IWO) NO se agrega aqui
 -- a proposito. Esos casos disparan CMT-005 (prefijo no registrado) y se
 -- resuelven manualmente.
+--
+-- Pais: 'ES' para proyectos ES1-*, 'PT' para PT1-*. Un mismo prefijo puede
+-- coexistir en ambos paises si llega a haberlo (hoy no ocurre).
 MERGE PrefijosEmpresa AS destino
 USING (VALUES
-    -- Banca / Seguros
-    ('BB',   'BBVA'),
-    ('SL',   'Santalucia'),
-    ('MAP',  'Mapfre'),
-    ('MP',   'Mapfre'),
-    ('BM',   'Banca March'),
-    ('BK',   'Bankinter'),
-    ('IJ',   'Ibercaja'),
-    ('UCJ',  'Unicaja'),
-    ('VX',   'VidaCaixa'),
-    ('CX',   'CaixaBank'),
-    ('SX',   'SegurCaixa'),
-    ('CMP',  'Compensa'),
-    ('AV',   'Aviva'),
-    ('CDR',  'Codere'),
+    -- Banca / Seguros (ES)
+    ('BB',   'ES', 'BBVA'),
+    ('SL',   'ES', 'Santalucia'),
+    ('MAP',  'ES', 'Mapfre'),
+    ('MP',   'ES', 'Mapfre'),
+    ('BM',   'ES', 'Banca March'),
+    ('BK',   'ES', 'Bankinter'),
+    ('IJ',   'ES', 'Ibercaja'),
+    ('UCJ',  'ES', 'Unicaja'),
+    ('VX',   'ES', 'VidaCaixa'),
+    ('CX',   'ES', 'CaixaBank'),
+    ('SX',   'ES', 'SegurCaixa'),
+    ('CMP',  'ES', 'Compensa'),
+    ('AV',   'ES', 'Aviva'),
+    ('CDR',  'ES', 'Codere'),
 
-    -- Retail / Industria
-    ('MNG',  'Mango'),
-    ('MN',   'Mango'),
-    ('MC',   'Mercadona'),
-    ('PKL',  'Pikolin'),
-    ('PU',   'Puig'),
-    ('TEK',  'Teka'),
-    ('GST',  'Gestamp'),
-    ('NX',   'Nordex'),
-    ('CIR',  'Cirsa'),
-    ('FS',   'Finsa'),
-    ('MX',   'Maxam'),
-    ('TIEA', 'Inditex'),
-    ('GCP',  'Inditex'),
+    -- Retail / Industria (ES)
+    ('MNG',  'ES', 'Mango'),
+    ('MN',   'ES', 'Mango'),
+    ('MC',   'ES', 'Mercadona'),
+    ('PKL',  'ES', 'Pikolin'),
+    ('PU',   'ES', 'Puig'),
+    ('TEK',  'ES', 'Teka'),
+    ('GST',  'ES', 'Gestamp'),
+    ('NX',   'ES', 'Nordex'),
+    ('CIR',  'ES', 'Cirsa'),
+    ('FS',   'ES', 'Finsa'),
+    ('MX',   'ES', 'Maxam'),
+    ('TIEA', 'ES', 'Inditex'),
+    ('GCP',  'ES', 'Inditex'),
 
-    -- Telco / Energia / Transporte
-    ('TF',   'Telefonica'),
-    ('CEL',  'Cellnex'),
-    ('SV',   'Cellnex'),
-    ('OR',   'Orange'),
-    ('IB',   'Iberdrola'),
-    ('RNF',  'Renfe'),
-    ('SE',   'Seur'),
-    ('CA',   'Carrefour'),
-    ('LO',   'Logista'),
-    ('LGR',  'Logirail'),
-    ('MR',   'MRW'),
-    ('FE',   'Ferrovial'),
-    ('PX',   'FCC'),
-    ('AQ',   'FCC'),
+    -- Telco / Energia / Transporte (ES)
+    ('TF',   'ES', 'Telefonica'),
+    ('CEL',  'ES', 'Cellnex'),
+    ('SV',   'ES', 'Cellnex'),
+    ('OR',   'ES', 'Orange'),
+    ('IB',   'ES', 'Iberdrola'),
+    ('RNF',  'ES', 'Renfe'),
+    ('SE',   'ES', 'Seur'),
+    ('CA',   'ES', 'Carrefour'),
+    ('LO',   'ES', 'Logista'),
+    ('LGR',  'ES', 'Logirail'),
+    ('MR',   'ES', 'MRW'),
+    ('FE',   'ES', 'Ferrovial'),
+    ('PX',   'ES', 'FCC'),
+    ('AQ',   'ES', 'FCC'),
 
-    -- Construccion / Utilities
-    ('AC',   'Acciona'),
+    -- Construccion / Utilities (ES)
+    ('AC',   'ES', 'Acciona'),
 
-    -- Salud / Farma
-    ('DKV',  'DKV'),
-    ('CL',   'Sacyl'),
-    ('EH',   'Esteve'),
-    ('ALM',  'Almirall'),
+    -- Salud / Farma (ES)
+    ('DKV',  'ES', 'DKV'),
+    ('CL',   'ES', 'Sacyl'),
+    ('EH',   'ES', 'Esteve'),
+    ('ALM',  'ES', 'Almirall'),
 
-    -- Sector publico
-    ('NE',   'INE'),
-    ('GC',   'GENE'),
-    ('JCC',  'Junta de Castilla la Mancha'),
-    ('EJI',  'EJIE'),
-    ('AYB',  'IMI'),
+    -- Sector publico (ES)
+    ('NE',   'ES', 'INE'),
+    ('GC',   'ES', 'GENE'),
+    ('JCC',  'ES', 'Junta de Castilla la Mancha'),
+    ('EJI',  'ES', 'EJIE'),
+    ('AYB',  'ES', 'IMI'),
 
-    -- Media / Deporte
-    ('LN',   'LaLiga'),
+    -- Media / Deporte (ES)
+    ('LN',   'ES', 'LaLiga'),
 
-    -- Consultoria / Otros
-    ('GM',   'GMV'),
-    ('MZ',   'Mazars'),
-    ('ICS',  'ICS'),
-    ('UNI',  'UNIR'),
-    ('MA',   'MAPA'),
-    ('EXP',  'Expal'),
-    ('PC',   'Pulcra'),
-    ('CO',   'Comercia'),
-    ('IFM',  'IFEMA'),
-    ('GEE',  'Eulen'),
-    ('WC',   'PRIMA'),
-    ('FIP',  'FIPA'),
-    ('OLY',  'Olympia'),
+    -- Consultoria / Otros (ES)
+    ('GM',   'ES', 'GMV'),
+    ('MZ',   'ES', 'Mazars'),
+    ('ICS',  'ES', 'ICS'),
+    ('UNI',  'ES', 'UNIR'),
+    ('MA',   'ES', 'MAPA'),
+    ('EXP',  'ES', 'Expal'),
+    ('PC',   'ES', 'Pulcra'),
+    ('CO',   'ES', 'Comercia'),
+    ('IFM',  'ES', 'IFEMA'),
+    ('GEE',  'ES', 'Eulen'),
+    ('WC',   'ES', 'PRIMA'),
+    ('FIP',  'ES', 'FIPA'),
+    ('OLY',  'ES', 'Olympia'),
 
     -- Portugal (PT1-*)
-    ('NB',   'Novo Banco'),
-    ('CB',   'Credibom'),
-    ('HPP',  'Lusiadas'),
-    ('EDP',  'EDP'),
-    ('SPMS', 'SPMS Portugal')
-) AS origen (Prefijo, Empresa)
-    ON destino.Prefijo = origen.Prefijo
+    ('NB',   'PT', 'Novo Banco'),
+    ('CB',   'PT', 'Credibom'),
+    ('HPP',  'PT', 'Lusiadas'),
+    ('EDP',  'PT', 'EDP'),
+    ('SPMS', 'PT', 'SPMS Portugal')
+) AS origen (Prefijo, Pais, Empresa)
+    ON destino.Prefijo = origen.Prefijo AND destino.Pais = origen.Pais
 WHEN MATCHED THEN
     UPDATE SET Empresa = origen.Empresa, Activo = 1
 WHEN NOT MATCHED THEN
-    INSERT (Prefijo, Empresa) VALUES (origen.Prefijo, origen.Empresa);
+    INSERT (Prefijo, Pais, Empresa) VALUES (origen.Prefijo, origen.Pais, origen.Empresa);
 GO
 
 
@@ -226,6 +258,6 @@ GO
 -- Verificacion
 -- =====================================================
 SELECT COUNT(*) AS TotalPrefijos FROM PrefijosEmpresa WHERE Activo = 1;
-SELECT Prefijo, Empresa FROM PrefijosEmpresa ORDER BY Empresa, Prefijo;
+SELECT Prefijo, Pais, Empresa FROM PrefijosEmpresa ORDER BY Pais, Empresa, Prefijo;
 SELECT Codigo, TipoValidacion, Severidad, Activa FROM ReglasComentarioTemp ORDER BY Orden;
 GO

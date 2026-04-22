@@ -28,10 +28,11 @@ public class Validador_solicitud
     private static readonly Regex HoraRegex = new(
         @"^(\d{1,2}):(\d{2})\s*(AM|PM)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    // Captura el prefijo de letras del codigo WBS. Acepta proyectos de Espana
-    // (ES1-) y Portugal (PT1-). Ej: ES1-8BB31.01.02 => "BB", PT1-2NB45 => "NB".
+    // Captura el pais (ES|PT) y el prefijo de letras del codigo WBS.
+    // Ej: ES1-8BB31.01.02 => pais "ES", prefijo "BB"
+    //     PT1-2NB45       => pais "PT", prefijo "NB"
     private static readonly Regex CodigoWbsRegex = new(
-        @"(?:ES1|PT1)-\d([A-Z]{2,4})\d", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        @"(ES|PT)1-\d([A-Z]{2,4})\d", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public Validador_solicitud(
         ReglaValidacionDAO reglaDAO,
@@ -715,15 +716,14 @@ public class Validador_solicitud
 
     /// <summary>
     /// Extrae TODOS los codigos WBS del comentario y los resuelve contra
-    /// PrefijosEmpresa. Devuelve un resultado por cada codigo detectado, en
-    /// orden de aparicion y sin deduplicar (un comentario puede mencionar el
-    /// mismo codigo varias veces). Si un prefijo no esta registrado la empresa
-    /// es null y el llamador puede emitir CMT-005.
-    /// Lista vacia si el comentario no contiene codigo alguno.
+    /// PrefijosEmpresa usando (Prefijo, Pais) como clave. Devuelve un resultado
+    /// por cada codigo detectado, en orden de aparicion y sin deduplicar. Si el
+    /// par no esta registrado, Empresa viene a null y el llamador puede emitir
+    /// CMT-005. Lista vacia si el comentario no contiene codigo alguno.
     /// </summary>
-    public async Task<List<(string Prefijo, string? Empresa)>> ResolverEmpresasPorCodigoAsync(string? comentario)
+    public async Task<List<(string Prefijo, string Pais, string? Empresa)>> ResolverEmpresasPorCodigoAsync(string? comentario)
     {
-        var resultados = new List<(string, string?)>();
+        var resultados = new List<(string, string, string?)>();
         if (string.IsNullOrWhiteSpace(comentario))
             return resultados;
 
@@ -734,10 +734,11 @@ public class Validador_solicitud
         var mapa = await _prefijoDAO.ObtenerMapaAsync();
         foreach (Match match in matches)
         {
-            var prefijo = match.Groups[1].Value.ToUpperInvariant();
-            resultados.Add(mapa.TryGetValue(prefijo, out var empresa)
-                ? (prefijo, empresa)
-                : (prefijo, null));
+            var pais = match.Groups[1].Value.ToUpperInvariant();
+            var prefijo = match.Groups[2].Value.ToUpperInvariant();
+            resultados.Add(mapa.TryGetValue((prefijo, pais), out var empresa)
+                ? (prefijo, pais, empresa)
+                : (prefijo, pais, null));
         }
         return resultados;
     }
@@ -749,7 +750,7 @@ public class Validador_solicitud
     public async Task<(string? Prefijo, string? Empresa)> ResolverEmpresaPorCodigoAsync(string? comentario)
     {
         var todos = await ResolverEmpresasPorCodigoAsync(comentario);
-        return todos.Count == 0 ? (null, null) : todos[0];
+        return todos.Count == 0 ? (null, null) : (todos[0].Prefijo, todos[0].Empresa);
     }
 
     // Valores que la IA (o nuestro fallback) devuelve cuando no detecta empresa.
@@ -862,17 +863,17 @@ public class Validador_solicitud
                 resultados[idSolicitud].RemoveAll(e => e.Codigo == "CMT-003");
             }
 
-            // CMT-005: emitir uno por cada prefijo detectado que no este registrado.
-            // Si el mismo prefijo no registrado aparece dos veces, lo avisamos una sola vez.
+            // CMT-005: emitir uno por cada (Prefijo, Pais) detectado que no este
+            // registrado. Un mismo prefijo en distinto pais cuenta como caso distinto.
             if (reglaPrefijoNuevo != null)
             {
-                var prefijosNoRegistrados = matches
+                var paresNoRegistrados = matches
                     .Where(m => m.Empresa == null)
-                    .Select(m => m.Prefijo)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Select(m => (m.Prefijo, m.Pais))
+                    .Distinct()
                     .ToList();
 
-                foreach (var prefijo in prefijosNoRegistrados)
+                foreach (var (prefijo, pais) in paresNoRegistrados)
                 {
                     resultados[idSolicitud].Add(new ValidationError
                     {
@@ -880,7 +881,7 @@ public class Validador_solicitud
                         Campo = reglaPrefijoNuevo.Campo,
                         Tabla = reglaPrefijoNuevo.Tabla,
                         Severidad = reglaPrefijoNuevo.Severidad,
-                        Descripcion = $"{reglaPrefijoNuevo.Descripcion} (prefijo detectado: '{prefijo}')"
+                        Descripcion = $"{reglaPrefijoNuevo.Descripcion} (pais: '{pais}', prefijo: '{prefijo}')"
                     });
                 }
             }
