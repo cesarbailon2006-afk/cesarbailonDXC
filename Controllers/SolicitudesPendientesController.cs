@@ -272,11 +272,22 @@ namespace ProyectoExcel.Controllers
             {
                 var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
                 var idsValidas = new List<int>();
+
+                // 1. Validar TODOS los comentarios en lote usando la IA (Igual que en el Index)
+                var erroresIALote = await _validator.ValidarComentariosLoteAsync(solicitudes);
+
                 foreach (var s in solicitudes)
                 {
+                    // 2. Validaciones locales (Fechas, Formatos, etc.)
                     var errores = await _validator.ValidarAsync(s);
-                    // Solo se considera valida si NO tiene ningun error (de
-                    // cualquier severidad: ERROR, WARNING, INFO...).
+
+                    // 3. Juntar con los errores de comentarios de la IA
+                    if (erroresIALote.TryGetValue(s.IdSolicitud, out var erroresIA))
+                    {
+                        errores.AddRange(erroresIA);
+                    }
+
+                    // Solo se considera valida si NO tiene NINGÚN error (ni local, ni de IA)
                     if (!errores.Any())
                     {
                         idsValidas.Add(s.IdSolicitud);
@@ -299,7 +310,6 @@ namespace ProyectoExcel.Controllers
                 return RedirectToAction(nameof(Index));
             }
         }
-
         [HttpGet]
         public async Task<IActionResult> DescargarConErrores()
         {
@@ -307,12 +317,22 @@ namespace ProyectoExcel.Controllers
             {
                 var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
                 var idsConErrores = new List<int>();
+
+                // 1. Validar TODOS los comentarios en lote usando la IA
+                var erroresIALote = await _validator.ValidarComentariosLoteAsync(solicitudes);
+
                 foreach (var s in solicitudes)
                 {
+                    // 2. Validaciones locales
                     var errores = await _validator.ValidarAsync(s);
-                    // Se incluye en "con errores" si hay CUALQUIER error,
-                    // incluidos warnings, para mantener consistencia con la
-                    // particion mostrada en Index.
+
+                    // 3. Juntar con los errores de la IA
+                    if (erroresIALote.TryGetValue(s.IdSolicitud, out var erroresIA))
+                    {
+                        errores.AddRange(erroresIA);
+                    }
+
+                    // Se incluye en "con errores" si hay CUALQUIER error (local o de IA)
                     if (errores.Any())
                     {
                         idsConErrores.Add(s.IdSolicitud);
@@ -335,6 +355,30 @@ namespace ProyectoExcel.Controllers
                 TempData["Error"] = $"Error al generar el Excel: {ex.Message}";
                 return RedirectToAction(nameof(Index));
             }
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ValidarTodas(List<int> ids)
+        {
+            if (ids != null && ids.Any())
+            {
+                foreach (var id in ids)
+                {
+                    var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
+
+                    // Lógica original de validación: si está en SUBMITTED, pasa a APPROVED
+                    if (solicitud?.CurrentRequestStatusObj?.Nombre?.Equals("SUBMITTED", StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        await _solicitudDAO.ActualizarEstadoAsync(id, "APPROVED");
+                    }
+
+                    // Validamos la solicitud individual
+                    await _solicitudDAO.ValidarSolicitudAsync(id);
+                }
+            }
+
+            // Recargamos la vista
+            return RedirectToAction(nameof(Index));
         }
     }
 }

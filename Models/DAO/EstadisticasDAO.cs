@@ -30,7 +30,7 @@ namespace ProyectoExcel.Models.DAO
                 WHERE s.IdEmpleado = @idEmpleado 
                   AND d.FechaInicio >= @desde 
                   AND d.FechaInicio <= @hasta
-                  AND sv.Codigo LIKE '%' + @categoria + '%'
+                  AND sv.Categoria = @categoria
                   AND s.Validada = 1
                 GROUP BY FORMAT(d.FechaInicio, 'yyyy-MM')
                 ORDER BY FORMAT(d.FechaInicio, 'yyyy-MM')";
@@ -50,7 +50,7 @@ namespace ProyectoExcel.Models.DAO
             return resultados;
         }
 
-        // Extrae la lista de comentarios para mandarlos a la IA
+        // Extrae la lista de comentarios
         public async Task<List<string>> ObtenerComentariosPorCategoriaAsync(int idEmpleado, DateTime desde, DateTime hasta, string categoria)
         {
             var comentarios = new List<string>();
@@ -65,7 +65,7 @@ namespace ProyectoExcel.Models.DAO
                 WHERE s.IdEmpleado = @idEmpleado 
                   AND d.FechaInicio >= @desde 
                   AND d.FechaInicio <= @hasta
-                  AND sv.Codigo LIKE '%' + @categoria + '%'
+                  AND sv.Categoria = @categoria
                   AND s.Validada = 1";
 
             using var cmd = new SqlCommand(sql, conexion);
@@ -84,7 +84,7 @@ namespace ProyectoExcel.Models.DAO
         }
 
         /// <summary>
-        /// Obtiene el total de solicitudes validadas de una categoria para un trabajador.
+        /// Obtiene el total de solicitudes validadas de una categoria
         /// </summary>
         public async Task<int> ObtenerTotalPorCategoriaAsync(int idEmpleado, DateTime desde, DateTime hasta, string categoria)
         {
@@ -99,7 +99,7 @@ namespace ProyectoExcel.Models.DAO
                 WHERE s.IdEmpleado = @idEmpleado
                   AND d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
-                  AND sv.Codigo LIKE '%' + @categoria + '%'
+                  AND sv.Categoria = @categoria
                   AND s.Validada = 1";
 
             using var cmd = new SqlCommand(sql, conexion);
@@ -115,7 +115,7 @@ namespace ProyectoExcel.Models.DAO
         /// Obtiene la suma total de AmountInHours para solicitudes validadas del trabajador
         /// en el rango, filtrando opcionalmente por categoria. Si categoria es null, suma todas.
         /// </summary>
-        public async Task<decimal> ObtenerTotalHorasAsync(int idEmpleado, DateTime desde, DateTime hasta, string? categoria = null)
+        public async Task<decimal> ObtenerTotalHorasAsync(int idEmpleado, DateTime desde, DateTime hasta)
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
@@ -128,17 +128,13 @@ namespace ProyectoExcel.Models.DAO
                 WHERE s.IdEmpleado = @idEmpleado
                   AND d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
+                  AND sv.Categoria != 'ON_CALL'
                   AND s.Validada = 1";
-
-            if (!string.IsNullOrEmpty(categoria))
-                sql += " AND sv.Codigo LIKE '%' + @categoria + '%'";
 
             using var cmd = new SqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
-            if (!string.IsNullOrEmpty(categoria))
-                cmd.Parameters.AddWithValue("@categoria", categoria);
 
             var result = await cmd.ExecuteScalarAsync();
             return result != DBNull.Value ? Convert.ToDecimal(result) : 0m;
@@ -163,7 +159,7 @@ namespace ProyectoExcel.Models.DAO
                 WHERE s.IdEmpleado = @idEmpleado
                   AND d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
-                  AND sv.Codigo LIKE '%' + @categoria + '%'
+                  AND sv.Categoria = @categoria
                   AND s.Validada = 1";
 
             using var cmd = new SqlCommand(sql, conexion);
@@ -182,8 +178,13 @@ namespace ProyectoExcel.Models.DAO
         }
 
         /// <summary>
-        /// Obtiene las fechas de guardias con el conteo de intervenciones del mismo trabajador
-        /// en esa misma fecha. Permite analizar cuantas intervenciones hubo por cada guardia.
+        /// Para cada guardia ON_CALL, cuenta las intervenciones del mismo trabajador
+        /// que pertenecen a la misma empresa y cuya fecha cae dentro del rango real de la guardia.
+        /// La empresa se detecta cruzando CommentsNotes con la tabla EmpresasValidas.
+        /// Rangos reales:
+        ///   - Guardia semanal (Codigo contiene WEEK sin WEEKEND): FechaInicio + 6 días.
+        ///   - Guardia de fin de semana (Codigo contiene WEEKEND sin DAY WEEKEND): FechaInicio + 1 día.
+        ///   - Guardia diaria: solo FechaInicio.
         /// </summary>
         public async Task<Dictionary<string, int>> ObtenerIntervencionesPorGuardiaAsync(
             int idEmpleado, DateTime desde, DateTime hasta)
@@ -193,33 +194,51 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT 
-                    CONVERT(VARCHAR(10), g.FechaGuardia, 120) AS FechaGuardia,
-                    ISNULL(i.NumIntervenciones, 0) AS NumIntervenciones
+                SELECT
+                    CONVERT(VARCHAR(10), g.FechaInicioGuardia, 120) AS FechaGuardia,
+                    COUNT(DISTINCT i.IdDetalle) AS NumIntervenciones
                 FROM (
-                    SELECT DISTINCT CAST(d.FechaInicio AS DATE) AS FechaGuardia
+                    -- Guardias: rango real calculado según subtipo + empresa detectada
+                    SELECT
+                        CAST(d.FechaInicio AS DATE) AS FechaInicioGuardia,
+                        MAX(CASE
+                            WHEN sv.Codigo LIKE '%WEEK%' AND sv.Codigo NOT LIKE '%WEEKEND%'
+                                THEN DATEADD(day, 6, CAST(d.FechaInicio AS DATE))
+                            WHEN sv.Codigo LIKE '%WEEKEND%' AND sv.Codigo NOT LIKE '%DAY WEEKEND%'
+                                THEN DATEADD(day, 1, CAST(d.FechaInicio AS DATE))
+                            ELSE CAST(d.FechaInicio AS DATE)
+                        END) AS FechaFinGuardia,
+                        ev.NombreEmpresa
                     FROM Solicitudes s
                     INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                     INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
+                    INNER JOIN EmpresasValidas ev ON d.CommentsNotes LIKE '%' + ev.NombreEmpresa + '%'
                     WHERE s.IdEmpleado = @idEmpleado
                       AND d.FechaInicio >= @desde
                       AND d.FechaInicio <= @hasta
-                      AND sv.Codigo LIKE '%ON CALL%'
+                      AND sv.Categoria = 'ON_CALL'
                       AND s.Validada = 1
+                    GROUP BY CAST(d.FechaInicio AS DATE), ev.NombreEmpresa
                 ) g
                 LEFT JOIN (
-                    SELECT CAST(d.FechaInicio AS DATE) AS FechaInterv, COUNT(*) AS NumIntervenciones
+                    -- Intervenciones con empresa detectada
+                    SELECT
+                        d.IdDetalle,
+                        CAST(d.FechaInicio AS DATE) AS FechaInterv,
+                        ev.NombreEmpresa
                     FROM Solicitudes s
                     INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                     INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
+                    INNER JOIN EmpresasValidas ev ON d.CommentsNotes LIKE '%' + ev.NombreEmpresa + '%'
                     WHERE s.IdEmpleado = @idEmpleado
                       AND d.FechaInicio >= @desde
                       AND d.FechaInicio <= @hasta
-                      AND sv.Codigo LIKE '%INTERV%'
+                      AND sv.Categoria != 'ON_CALL'
                       AND s.Validada = 1
-                    GROUP BY CAST(d.FechaInicio AS DATE)
-                ) i ON g.FechaGuardia = i.FechaInterv
-                ORDER BY g.FechaGuardia";
+                ) i ON i.FechaInterv BETWEEN g.FechaInicioGuardia AND g.FechaFinGuardia
+                       AND i.NombreEmpresa = g.NombreEmpresa
+                GROUP BY g.FechaInicioGuardia
+                ORDER BY g.FechaInicioGuardia";
 
             using var cmd = new SqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
@@ -228,11 +247,42 @@ namespace ProyectoExcel.Models.DAO
 
             using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
-            {
                 resultado[reader.GetString(0)] = reader.GetInt32(1);
-            }
 
             return resultado;
+        }
+
+        /// <summary>
+        /// Extrae comentarios de solicitudes que NO son guardias (Categoria != ON_CALL).
+        /// Fuente unificada para detectar empresas en intervenciones.
+        /// </summary>
+        public async Task<List<string>> ObtenerComentariosNoGuardiasAsync(int idEmpleado, DateTime desde, DateTime hasta)
+        {
+            var comentarios = new List<string>();
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = @"
+                SELECT ISNULL(d.CommentsNotes, '')
+                FROM Solicitudes s
+                INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
+                WHERE s.IdEmpleado = @idEmpleado
+                  AND d.FechaInicio >= @desde
+                  AND d.FechaInicio <= @hasta
+                  AND sv.Categoria != 'ON_CALL'
+                  AND s.Validada = 1";
+
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
+            cmd.Parameters.AddWithValue("@desde", desde);
+            cmd.Parameters.AddWithValue("@hasta", hasta);
+
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                comentarios.Add(reader.GetString(0));
+
+            return comentarios;
         }
 
         /// <summary>
@@ -280,9 +330,11 @@ namespace ProyectoExcel.Models.DAO
                 SELECT ISNULL(d.CommentsNotes, ''), ISNULL(d.AmountInHours, 0)
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
                 WHERE s.IdEmpleado = @idEmpleado
                   AND d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
+                  AND sv.Categoria != 'ON_CALL'
                   AND s.Validada = 1";
 
             using var cmd = new SqlCommand(sql, conexion);
@@ -298,7 +350,7 @@ namespace ProyectoExcel.Models.DAO
         }
 
         /// <summary>
-        /// Total de solicitudes validadas del trabajador que NO son guardias (no contienen ON CALL).
+        /// Total de solicitudes validadas del trabajador que NO son guardias
         /// Representa el total real de intervenciones/trabajos realizados.
         /// </summary>
         public async Task<int> ObtenerTotalNoGuardiasAsync(int idEmpleado, DateTime desde, DateTime hasta)
@@ -314,7 +366,7 @@ namespace ProyectoExcel.Models.DAO
                 WHERE s.IdEmpleado = @idEmpleado
                   AND d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
-                  AND sv.Codigo NOT LIKE '%ON CALL%'
+                  AND sv.Categoria != 'ON_CALL'
                   AND s.Validada = 1";
 
             using var cmd = new SqlCommand(sql, conexion);
@@ -343,7 +395,7 @@ namespace ProyectoExcel.Models.DAO
                 WHERE s.IdEmpleado = @idEmpleado
                   AND d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
-                  AND sv.Codigo NOT LIKE '%ON CALL%'
+                  AND sv.Categoria != 'ON_CALL'
                   AND s.Validada = 1
                 GROUP BY FORMAT(d.FechaInicio, 'yyyy-MM')
                 ORDER BY FORMAT(d.FechaInicio, 'yyyy-MM')";
@@ -379,7 +431,7 @@ namespace ProyectoExcel.Models.DAO
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
                 WHERE d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
-                  AND sv.Codigo LIKE '%' + @categoria + '%'
+                  AND sv.Categoria = @categoria
                   AND s.Validada = 1
                   AND d.CommentsNotes LIKE '%' + @empresa + '%'";
 
@@ -429,7 +481,7 @@ namespace ProyectoExcel.Models.DAO
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
                 WHERE d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
-                  AND sv.Codigo LIKE '%' + @categoria + '%'
+                  AND sv.Categoria = @categoria
                   AND s.Validada = 1
                   AND d.CommentsNotes LIKE '%' + @empresa + '%'
                 GROUP BY FORMAT(d.FechaInicio, 'yyyy-MM')
@@ -463,8 +515,8 @@ namespace ProyectoExcel.Models.DAO
                 SELECT 
                     e.IdEmpleado,
                     e.NombreEmpleado,
-                    SUM(CASE WHEN sv.Codigo LIKE '%ON CALL%' THEN 1 ELSE 0 END) AS Guardias,
-                    SUM(CASE WHEN sv.Codigo LIKE '%INTERV%' THEN 1 ELSE 0 END) AS Intervenciones,
+                    SUM(CASE WHEN sv.Categoria = 'ON_CALL' THEN 1 ELSE 0 END) AS Guardias,
+                    SUM(CASE WHEN sv.Categoria != 'ON_CALL' THEN 1 ELSE 0 END) AS Intervenciones,
                     ISNULL(SUM(d.AmountInHours), 0) AS Horas
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
