@@ -395,6 +395,29 @@ body {
     overflow-x: auto;
 }
 
+/* Regla general: las celdas pueden envolver texto largo en vez de desbordar.
+   Palabras sin espacios (codigos WBS, subtipos largos tipo "ES SERV TIME DAY CYA
+   - UTS ORDINARIA") se parten para evitar scroll horizontal. Las cabeceras de
+   cada columna mantienen su contenido (titulo + icono de sort) en linea salvo
+   que no haya espacio, donde tambien envuelven. */
+.table tbody td {
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.table thead th {
+    white-space: normal;
+    word-break: break-word;
+}
+
+/* Las celdas de botones de accion (flex containers con varios botones) deben
+   seguir visualmente agrupadas; el flex-wrap del div interno se encarga de
+   saltar a una segunda linea si no caben. */
+.table td > .d-flex {
+    flex-wrap: wrap;
+}
+
 /* --- Tablet (≤992px) --- */
 @media (max-width: 992px) {
     .container-fluid.px-4 {
@@ -471,16 +494,16 @@ body {
         text-align: center;
     }
 
-    /* Tables compact */
+    /* Tables compact. Sin min-width forzado para que la tabla se adapte al
+       viewport y no necesite scroll horizontal; el contenido envuelve en
+       varias lineas si hace falta. */
     .table {
         font-size: 0.78rem;
-        min-width: 600px;
     }
 
     .table thead.table-dark th {
         padding: 0.4rem 0.5rem;
         font-size: 0.73rem;
-        white-space: nowrap;
     }
 
     .table tbody td {
@@ -565,19 +588,8 @@ body {
         font-size: 0.85rem !important;
     }
 
-    /* Force min-width on tables for horizontal scroll */
-    #tablaValidas {
-        min-width: 520px;
-    }
-
-    #tablaErrores {
-        min-width: 650px;
-    }
-
-    #tablaHistorico {
-        min-width: 750px;
-    }
-
+    /* En moviles muy pequenos preferimos que la tabla envuelva en varias
+       lineas en vez de requerir scroll horizontal. No forzamos min-width. */
     .table thead.table-dark th {
         padding: 0.35rem 0.4rem;
         font-size: 0.7rem;
@@ -589,14 +601,15 @@ body {
         font-size: 0.74rem;
     }
 
-    /* Truncate long text columns like Request Subtype */
+    /* En columnas largas (subtipo, descripcion) se permite envolver en varias
+       lineas manteniendo toda la informacion visible. El break-word/
+       overflow-wrap definido en la regla base se encarga de cortar palabras
+       sin espacios (codigos WBS, subtipos). */
     .table tbody td:last-child,
     #tablaHistorico tbody td:nth-child(4),
     #tablaErrores tbody td:nth-child(5) {
-        max-width: 160px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        min-width: 0;
+        max-width: 100%;
     }
 
     .btn-sm {
