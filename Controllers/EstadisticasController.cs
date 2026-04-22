@@ -25,7 +25,7 @@ namespace ProyectoExcel.Controllers
 
         public async Task<IActionResult> Index()
         {
-            var empleados = await _empleadoDAO.ObtenerTodosAsync();
+            var empleados = await _empleadoDAO.ObtenerAprobados();
             var empresas = await _empresaDAO.ObtenerTodasAsync();
             ViewBag.Empresas = empresas;
             return View(empleados);
