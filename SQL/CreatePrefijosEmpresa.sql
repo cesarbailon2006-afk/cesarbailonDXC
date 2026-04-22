@@ -220,7 +220,7 @@ WHEN NOT MATCHED THEN
             origen.Parametro2, origen.Activa, origen.Orden);
 GO
 
--- Insertar CMT-005..008 solo en la tabla temp (no tocamos la original)
+-- Insertar CMT-005, CMT-006 y CMT-007 solo en la tabla temp (no tocamos la original)
 MERGE ReglasComentarioTemp AS destino
 USING (VALUES
     ('CMT-005', 'CommentsNotes', 'DetalleSolicitud', 'WARNING',
@@ -231,10 +231,7 @@ USING (VALUES
      'COMMENT_CROSSCHECK_EMPRESA', NULL, NULL, 1, 6),
     ('CMT-007', 'CommentsNotes', 'DetalleSolicitud', 'WARNING',
      'El comentario menciona codigos de empresas distintas',
-     'COMMENT_CODIGOS_MULTIEMPRESA', NULL, NULL, 1, 7),
-    ('CMT-008', 'CommentsNotes', 'DetalleSolicitud', 'WARNING',
-     'Empresa inferida del codigo; se recomienda escribir el nombre explicitamente en el comentario',
-     'COMMENT_EMPRESA_INFERIDA_POR_CODIGO', NULL, NULL, 1, 8)
+     'COMMENT_CODIGOS_MULTIEMPRESA', NULL, NULL, 1, 7)
 ) AS origen (Codigo, Campo, Tabla, Severidad, Descripcion, TipoValidacion,
              Parametro1, Parametro2, Activa, Orden)
     ON destino.Codigo = origen.Codigo
