@@ -10,6 +10,7 @@ public class ReglasAdminViewModel
     public List<ReglaValidacion> Generales { get; set; } = new();
     public List<ReglaCategoria> Categoria { get; set; } = new();
     public List<ReglaComentario> Comentarios { get; set; } = new();
+    public List<PrefijoEmpresa> Prefijos { get; set; } = new();
 
     /// <summary>
     /// Valores admitidos en el selector de severidad.
@@ -18,4 +19,10 @@ public class ReglasAdminViewModel
     /// </summary>
     public static readonly string[] SeveridadesDisponibles =
         new[] { "ERROR", "WARNING" };
+
+    /// <summary>
+    /// Paises soportados para prefijos WBS. Se sincroniza con el regex del validador
+    /// y con las opciones del seed SQL.
+    /// </summary>
+    public static readonly string[] PaisesDisponibles = new[] { "ES", "PT" };
 }

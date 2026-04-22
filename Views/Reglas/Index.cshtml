@@ -73,6 +73,13 @@
                 <span class="badge bg-secondary ms-1">@Model.Comentarios.Count</span>
             </button>
         </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-prefijos-btn" data-bs-toggle="tab"
+                    data-bs-target="#tab-prefijos" type="button" role="tab">
+                <i class="bi bi-tag me-1"></i>Prefijos de empresa
+                <span class="badge bg-secondary ms-1">@Model.Prefijos.Count</span>
+            </button>
+        </li>
     </ul>
 
     <div class="tab-content border border-top-0 rounded-bottom p-0" id="reglasTabsContent">
@@ -555,6 +562,92 @@
                 </table>
             </div>
         </div>
+
+        <!-- ============================================================ -->
+        <!-- PESTANA: PREFIJOS DE EMPRESA                                 -->
+        <!-- ============================================================ -->
+        <div class="tab-pane fade" id="tab-prefijos" role="tabpanel">
+            <div class="p-3 border-bottom bg-light">
+                <form asp-action="AgregarPrefijo" method="post" class="row g-2 align-items-end form-ajax" id="form-agregar-prefijo">
+                    @Html.AntiForgeryToken()
+                    <div class="col-sm-2">
+                        <label for="nuevo-prefijo" class="form-label mb-1 small">Prefijo (2-4 letras)</label>
+                        <input type="text" class="form-control form-control-sm text-uppercase" id="nuevo-prefijo"
+                               name="prefijo" maxlength="4" pattern="[A-Za-z]{2,4}" required
+                               placeholder="Ej. ZZ" />
+                    </div>
+                    <div class="col-sm-2">
+                        <label for="nuevo-pais" class="form-label mb-1 small">Pais</label>
+                        <select class="form-select form-select-sm" id="nuevo-pais" name="pais" required>
+                            @foreach (var p in ProyectoExcel.Models.ReglasAdminViewModel.PaisesDisponibles)
+                            {
+                                <option value="@p">@p</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-sm-5">
+                        <label for="nueva-empresa" class="form-label mb-1 small">Empresa</label>
+                        <input type="text" class="form-control form-control-sm" id="nueva-empresa"
+                               name="empresa" maxlength="100" required
+                               placeholder="Ej. Nueva Empresa S.A." />
+                    </div>
+                    <div class="col-sm-3 text-end">
+                        <button type="submit" class="btn btn-primary btn-sm w-100">
+                            <i class="bi bi-plus-circle me-1"></i>Registrar prefijo
+                        </button>
+                    </div>
+                </form>
+                <div class="form-text mt-2 small">
+                    Los prefijos se usan en el cross-check determinista del comentario
+                    (CMT-005 / CMT-006). Un prefijo puede coexistir en ES y PT con empresas
+                    distintas. Si ya existe la combinacion, se actualiza la empresa y se reactiva.
+                </div>
+            </div>
+            <div class="table-container" style="border: none; border-radius: 0;">
+                <table class="table table-hover mb-0 align-middle" style="table-layout: fixed; width: 100%;">
+                    <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th style="width: 80px;">Estado</th>
+                            <th style="width: 100px;">Prefijo</th>
+                            <th style="width: 80px;">Pais</th>
+                            <th>Empresa</th>
+                            <th style="width: 140px;">Alta</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Prefijos.Any())
+                        {
+                            foreach (var pref in Model.Prefijos)
+                            {
+                                <tr data-prefijo-id="@pref.IdPrefijo"
+                                    class="fila-prefijo @(pref.Activo ? "" : "table-secondary text-muted")">
+                                    <td>
+                                        <form asp-action="TogglePrefijo" method="post" class="form-ajax form-toggle-prefijo d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@pref.IdPrefijo" />
+                                            <input type="hidden" name="activo" value="@((!pref.Activo).ToString().ToLower())" />
+                                            <div class="form-check form-switch mb-0">
+                                                <input class="form-check-input toggle-prefijo" type="checkbox" role="switch"
+                                                       @(pref.Activo ? "checked" : "")
+                                                       title="@(pref.Activo ? "Desactivar" : "Activar")" />
+                                            </div>
+                                        </form>
+                                    </td>
+                                    <td><code>@pref.Prefijo</code></td>
+                                    <td><span class="badge bg-info text-dark">@pref.Pais</span></td>
+                                    <td>@pref.Empresa</td>
+                                    <td class="small text-muted">@pref.FechaAlta.ToString("yyyy-MM-dd")</td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-4">Sin prefijos registrados.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -696,6 +789,45 @@
                     );
                 });
             });
+
+            // --- Toggle de Prefijo (switch) ----------------------------------
+
+            document.querySelectorAll('.form-toggle-prefijo .toggle-prefijo').forEach(function (sw) {
+                sw.addEventListener('change', function () {
+                    const form = sw.closest('form');
+                    const row = sw.closest('tr');
+                    const nuevoActivo = sw.checked;
+
+                    enviarFormAjax(form,
+                        function () {
+                            row.classList.toggle('table-secondary', !nuevoActivo);
+                            row.classList.toggle('text-muted', !nuevoActivo);
+                            sw.title = nuevoActivo ? 'Desactivar' : 'Activar';
+                            form.querySelector('input[name="activo"]').value = (!nuevoActivo).toString();
+                        },
+                        function () {
+                            sw.checked = !nuevoActivo;
+                        }
+                    );
+                });
+            });
+
+            // --- Alta de Prefijo nuevo ---------------------------------------
+
+            const formAgregarPrefijo = document.getElementById('form-agregar-prefijo');
+            if (formAgregarPrefijo) {
+                formAgregarPrefijo.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    enviarFormAjax(formAgregarPrefijo,
+                        function () {
+                            // Recargamos para mostrar la nueva fila en la tabla.
+                            // Es mas simple que construirla en JS y garantiza que
+                            // los contadores de pestanas y el estado queden sincronizados.
+                            setTimeout(() => window.location.reload(), 400);
+                        }
+                    );
+                });
+            }
         })();
     </script>
 }

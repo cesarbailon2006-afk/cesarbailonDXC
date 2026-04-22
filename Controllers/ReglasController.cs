@@ -29,20 +29,26 @@ namespace ProyectoExcel.Controllers
         private readonly ReglaValidacionDAO _reglaDAO;
         private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
         private readonly ReglaComentarioDAO _reglaComentarioDAO;
+        private readonly PrefijoEmpresaDAO _prefijoDAO;
 
         // Lista blanca para evitar que alguien mande un valor arbitrario
         // al endpoint de severidad (aunque el select lo limita, el POST no).
         private static readonly HashSet<string> SeveridadesValidas =
             new(ReglasAdminViewModel.SeveridadesDisponibles, StringComparer.OrdinalIgnoreCase);
 
+        private static readonly HashSet<string> PaisesValidos =
+            new(ReglasAdminViewModel.PaisesDisponibles, StringComparer.OrdinalIgnoreCase);
+
         public ReglasController(
             ReglaValidacionDAO reglaDAO,
             ReglaCategoriaDAO reglaCategoriaDAO,
-            ReglaComentarioDAO reglaComentarioDAO)
+            ReglaComentarioDAO reglaComentarioDAO,
+            PrefijoEmpresaDAO prefijoDAO)
         {
             _reglaDAO = reglaDAO;
             _reglaCategoriaDAO = reglaCategoriaDAO;
             _reglaComentarioDAO = reglaComentarioDAO;
+            _prefijoDAO = prefijoDAO;
         }
 
         public async Task<IActionResult> Index()
@@ -51,7 +57,8 @@ namespace ProyectoExcel.Controllers
             {
                 Generales = await _reglaDAO.ObtenerTodasAsync(),
                 Categoria = await _reglaCategoriaDAO.ObtenerTodasAsync(),
-                Comentarios = await _reglaComentarioDAO.ObtenerTodasAsync()
+                Comentarios = await _reglaComentarioDAO.ObtenerTodasAsync(),
+                Prefijos = await _prefijoDAO.ObtenerTodosAsync()
             };
             return View(vm);
         }
@@ -176,6 +183,54 @@ namespace ProyectoExcel.Controllers
             return Resultado(ok,
                 activa ? $"Regla de comentario #{id} activada." : $"Regla de comentario #{id} desactivada.",
                 $"No se pudo actualizar la regla de comentario #{id}.");
+        }
+
+        // =========================================================
+        // PREFIJOS DE EMPRESA (PrefijosEmpresa)
+        // =========================================================
+
+        /// <summary>
+        /// Alta/reactivacion de un prefijo WBS -> Empresa en el catalogo usado
+        /// por el cross-check determinista. Valida formato del prefijo, pais
+        /// soportado y no-vacio del nombre de empresa. Responde JSON/redirect
+        /// segun sea AJAX.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AgregarPrefijo(string prefijo, string pais, string empresa)
+        {
+            prefijo = (prefijo ?? string.Empty).Trim();
+            pais = (pais ?? string.Empty).Trim();
+            empresa = (empresa ?? string.Empty).Trim();
+
+            if (prefijo.Length < 2 || prefijo.Length > 4
+                || !System.Text.RegularExpressions.Regex.IsMatch(prefijo, @"^[A-Za-z]+$"))
+                return Resultado(false, "", "El prefijo debe tener 2-4 letras (A-Z).");
+
+            if (!PaisesValidos.Contains(pais))
+                return Resultado(false, "", "Pais no soportado. Usa ES o PT.");
+
+            if (string.IsNullOrWhiteSpace(empresa) || empresa.Length > 100)
+                return Resultado(false, "", "Nombre de empresa obligatorio (max 100 caracteres).");
+
+            var ok = await _prefijoDAO.UpsertAsync(prefijo, pais, empresa);
+            return Resultado(ok,
+                $"Prefijo {prefijo.ToUpperInvariant()} ({pais.ToUpperInvariant()}) registrado como '{empresa}'.",
+                "No se pudo registrar el prefijo.");
+        }
+
+        /// <summary>
+        /// Activa o desactiva un prefijo existente. No se borra nunca para
+        /// preservar historico de errores CMT-005 emitidos.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> TogglePrefijo(int id, bool activo)
+        {
+            var ok = await _prefijoDAO.ActualizarActivoAsync(id, activo);
+            return Resultado(ok,
+                activo ? $"Prefijo #{id} activado." : $"Prefijo #{id} desactivado.",
+                $"No se pudo actualizar el prefijo #{id}.");
         }
 
         // =========================================================
