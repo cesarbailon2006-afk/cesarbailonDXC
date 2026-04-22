@@ -14,8 +14,8 @@
                 <h4 class="mb-0">Detalles Solicitud #@Model.IdSolicitud</h4>
             </div>
         </div>
-        <a asp-action="Index" class="btn btn-secondary btn-sm">
-            <i class="bi bi-arrow-left me-1"></i> Volver al Historico
+        <a href="@(ViewBag.ReturnUrl ?? Url.Action("Index"))" class="btn btn-secondary">
+            Volver al listado
         </a>
     </div>
 
