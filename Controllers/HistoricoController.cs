@@ -71,15 +71,24 @@ namespace ProyectoExcel.Controllers
             }
         }
 
+        
         [HttpPost]
-        public async Task<IActionResult> Desvalidar(int id)
+        public async Task<IActionResult> Desvalidar(int id, string returnUrl = null)
         {
             await _solicitudDAO.DesvalidarSolicitudAsync(id);
+
+            
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return Redirect(returnUrl);
+            }
+
             return RedirectToAction(nameof(Index));
         }
 
+        
         [HttpGet]
-        public async Task<IActionResult> Details(int id)
+        public async Task<IActionResult> Details(int id, string returnUrl = null)
         {
             var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
 
@@ -88,6 +97,8 @@ namespace ProyectoExcel.Controllers
                 return NotFound();
             }
 
+            // Pasamos la URL a la vista usando ViewBag para que el botón "Volver" pueda usarla
+            ViewBag.ReturnUrl = returnUrl;
             return View(solicitud);
         }
     }
