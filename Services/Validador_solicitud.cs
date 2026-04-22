@@ -1,6 +1,7 @@
 using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Net.Http; 
 using System.Net.Http.Json; 
@@ -25,9 +26,10 @@ public class Validador_solicitud
     private static readonly Regex HoraRegex = new(
         @"^(\d{1,2}):(\d{2})\s*(AM|PM)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    // Captura el prefijo de letras del codigo WBS. Ej: ES1-8BB31.01.02 => "BB"
+    // Captura el prefijo de letras del codigo WBS. Acepta proyectos de Espana
+    // (ES1-) y Portugal (PT1-). Ej: ES1-8BB31.01.02 => "BB", PT1-2NB45 => "NB".
     private static readonly Regex CodigoWbsRegex = new(
-        @"ES1-\d([A-Z]{2,4})\d", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        @"(?:ES1|PT1)-\d([A-Z]{2,4})\d", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public Validador_solicitud(
         ReglaValidacionDAO reglaDAO,
@@ -721,6 +723,47 @@ public class Validador_solicitud
             : (prefijo, null);
     }
 
+    // Valores que la IA (o nuestro fallback) devuelve cuando no detecta empresa.
+    // Centralizado aqui para no comparar contra literales dispersos por el codigo.
+    private static readonly HashSet<string> EmpresaSinDetectarValores = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Sin detectar",
+        "No detectado",
+        "Desconocido",
+        "Unknown",
+        "N/A",
+        "NA"
+    };
+
+    private static bool EsEmpresaDetectada(string? valor) =>
+        !string.IsNullOrWhiteSpace(valor) && !EmpresaSinDetectarValores.Contains(valor.Trim());
+
+    // Normaliza un nombre de empresa para compararlo de forma tolerante: minuscula
+    // invariante, sin acentos, sin sufijos societarios (S.A., S.L., Lda., Inc.) y
+    // colapsando cualquier no-letra/no-digito a un solo espacio. Asi "Telefonica",
+    // "Telefónica" y "TELEFONICA S.A." quedan como "telefonica".
+    private static readonly Regex SufijosSocietariosRegex = new(
+        @"\b(s\.?a\.?u?\.?|s\.?l\.?u?\.?|lda\.?|inc\.?|ltd\.?|gmbh)\b",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private static readonly Regex NoAlfanumericoRegex = new(
+        @"[^\p{L}\p{N}]+", RegexOptions.Compiled);
+
+    private static string NormalizarNombreEmpresa(string? valor)
+    {
+        if (string.IsNullOrWhiteSpace(valor))
+            return string.Empty;
+
+        var sinAcentos = new string(
+            valor.Normalize(NormalizationForm.FormD)
+                 .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                 .ToArray()
+        );
+
+        var sinSufijos = SufijosSocietariosRegex.Replace(sinAcentos.ToLowerInvariant(), " ");
+        return NoAlfanumericoRegex.Replace(sinSufijos, " ").Trim();
+    }
+
     /// <summary>
     /// Aplica las reglas de cross-check (CMT-005, CMT-006) al lote. Llama a la
     /// IA para detectar empresas y compara con la empresa resuelta por codigo.
@@ -793,12 +836,13 @@ public class Validador_solicitud
             }
 
             // CMT-006: discrepancia entre codigo e IA. Solo aplica cuando ambas
-            // fuentes aportan un valor concreto y son distintas.
+            // fuentes aportan un valor concreto y siguen siendo distintas tras
+            // normalizar (evita falsos positivos por acentos, "S.A.", mayusculas, etc).
             if (reglaCrossCheck != null
-                && !string.IsNullOrWhiteSpace(empresaCodigo)
-                && !string.IsNullOrWhiteSpace(empresaIA)
-                && !empresaIA.Equals("Sin detectar", StringComparison.OrdinalIgnoreCase)
-                && !empresaCodigo.Equals(empresaIA, StringComparison.OrdinalIgnoreCase))
+                && EsEmpresaDetectada(empresaCodigo)
+                && EsEmpresaDetectada(empresaIA)
+                && !NormalizarNombreEmpresa(empresaCodigo)
+                    .Equals(NormalizarNombreEmpresa(empresaIA), StringComparison.Ordinal))
             {
                 resultados[idSolicitud].Add(new ValidationError
                 {
