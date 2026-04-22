@@ -141,12 +141,16 @@ body {
 }
 
 /* ===== BUTTONS ===== */
+/* white-space: nowrap evita que textos como "Validar Todas" se partan en dos
+   lineas a anchos intermedios, que hacia que los botones contiguos no tuvieran
+   la misma altura. Bootstrap 5 no lo aplica por defecto. */
 .btn {
     border-radius: 10px;
     font-weight: 600;
     font-size: 0.88rem;
     padding: 0.45rem 1.1rem;
     transition: all 0.2s ease;
+    white-space: nowrap;
 }
 
 .btn:focus, .btn:active:focus {
