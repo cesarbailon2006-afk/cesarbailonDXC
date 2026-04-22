@@ -3,9 +3,10 @@ using ProyectoExcel.Models.DAO;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Net.Http; 
-using System.Net.Http.Json; 
+using System.Net.Http;
+using System.Net.Http.Json;
 using Microsoft.Extensions.Caching.Memory; // NUEVO: Para la caché
+using Microsoft.Extensions.Logging;
 
 namespace ProyectoExcel.Services;
 
@@ -19,6 +20,7 @@ public class Validador_solicitud
     private readonly PrefijoEmpresaDAO _prefijoDAO;
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache; // NUEVO: Motor de Caché
+    private readonly ILogger<Validador_solicitud> _logger;
 
     private static readonly Regex EmailRegex = new(
         @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -39,7 +41,8 @@ public class Validador_solicitud
         ReglaComentarioDAO reglaComentarioDAO,
         PrefijoEmpresaDAO prefijoDAO,
         HttpClient httpClient,
-        IMemoryCache cache) // NUEVO: Inyectar la Caché
+        IMemoryCache cache,
+        ILogger<Validador_solicitud> logger)
     {
         _reglaDAO = reglaDAO;
         _subtipoDAO = subtipoDAO;
@@ -48,7 +51,8 @@ public class Validador_solicitud
         _reglaComentarioDAO = reglaComentarioDAO;
         _prefijoDAO = prefijoDAO;
         _httpClient = httpClient;
-        _cache = cache; // Asignarlo
+        _cache = cache;
+        _logger = logger;
     }
 
     public async Task<List<ValidationError>> ValidarAsync(Solicitud s)
@@ -167,8 +171,11 @@ public class Validador_solicitud
                 _ => false
             };
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex,
+                "Fallo evaluando regla {Codigo} ({Tipo}) para solicitud {IdSolicitud}",
+                regla.Codigo, regla.TipoValidacion, s.IdSolicitud);
             return false;
         }
     }
@@ -453,8 +460,11 @@ public class Validador_solicitud
                 _ => false
             };
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex,
+                "Fallo evaluando regla de categoria {Codigo} ({Tipo}) para solicitud {IdSolicitud}",
+                regla.Codigo, regla.TipoValidacion, s.IdSolicitud);
             return false;
         }
     }
@@ -688,9 +698,11 @@ public class Validador_solicitud
                 }
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Se silencia intencionadamente si el servidor de Python está caído
+            _logger.LogWarning(ex,
+                "API de comentarios Python no disponible al validar lote de {N} solicitudes; se omiten CMT-001..004",
+                solicitudes.Count);
         }
 
         // 3. CROSS-CHECK: empresa por codigo (deterministico) vs empresa por IA
@@ -801,8 +813,11 @@ public class Validador_solicitud
         {
             empresasIA = await _empresaDAO.ObtenerEmpresasEnLoteAsync(comentarios);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex,
+                "Deteccion de empresa por IA fallo para lote de {N} comentarios; cross-check usara solo codigo WBS",
+                comentarios.Count);
             empresasIA = comentarios.Select(_ => "Sin detectar").ToList();
         }
 
@@ -875,9 +890,11 @@ public class Validador_solicitud
                     return await response.Content.ReadFromJsonAsync<List<ValidationError>>() ?? new List<ValidationError>();
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Silenciado intencionadamente si falla (timeout, red, etc.)
+                _logger.LogWarning(ex,
+                    "API de comentarios Python no disponible al validar solicitud {IdSolicitud} individual",
+                    s.IdSolicitud);
             }
             return new List<ValidationError>();
         });

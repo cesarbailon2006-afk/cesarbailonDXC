@@ -1,14 +1,22 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace ProyectoExcel.Models.DAO;
 
 public class ReglaComentarioDAO
 {
     private readonly DbConnection _db;
+    private readonly IMemoryCache _cache;
 
-    public ReglaComentarioDAO(DbConnection db)
+    // Clave que usa Validador_solicitud para cachear las reglas de comentario
+    // leidas desde ReglasComentarioTemp. Debe invalidarse cuando se cambia
+    // Activa para que el cambio surta efecto inmediato.
+    private const string CacheKeyValidador = "ReglasComentarioTempActivas";
+
+    public ReglaComentarioDAO(DbConnection db, IMemoryCache cache)
     {
         _db = db;
+        _cache = cache;
     }
 
     public Task<List<ReglaComentario>> ObtenerTodasAsync() => LeerReglasAsync("ReglasComentario");
@@ -62,20 +70,44 @@ public class ReglaComentarioDAO
     }
 
     /// <summary>
-    /// Activa o desactiva una regla de comentario.
+    /// Activa o desactiva una regla de comentario. Actualiza tanto la tabla
+    /// original (que consume la API Python) como la copia temporal (que usa
+    /// el motor C# de cross-check) y invalida la cache del validador para
+    /// que el cambio surta efecto sin esperar al TTL.
     /// </summary>
     public async Task<bool> ActualizarActivaAsync(int idRegla, bool activa)
     {
-        const string sql = "UPDATE ReglasComentario SET Activa = @Activa WHERE IdReglaComentario = @IdRegla";
-
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
 
-        using var cmd = new SqlCommand(sql, connection);
-        cmd.Parameters.AddWithValue("@Activa", activa);
-        cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+        // 1) Actualizar tabla original y recuperar el Codigo para propagar a la Temp
+        string? codigo;
+        const string sqlOriginal = @"
+            UPDATE ReglasComentario SET Activa = @Activa
+            OUTPUT inserted.Codigo
+            WHERE IdReglaComentario = @IdRegla";
 
-        var filas = await cmd.ExecuteNonQueryAsync();
-        return filas > 0;
+        using (var cmd = new SqlCommand(sqlOriginal, connection))
+        {
+            cmd.Parameters.AddWithValue("@Activa", activa);
+            cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+            codigo = (string?)await cmd.ExecuteScalarAsync();
+        }
+
+        if (string.IsNullOrEmpty(codigo))
+            return false;
+
+        // 2) Propagar a la copia temporal por Codigo (los IDs pueden diferir
+        //    porque son IDENTITY independientes en cada tabla).
+        const string sqlTemp = "UPDATE ReglasComentarioTemp SET Activa = @Activa WHERE Codigo = @Codigo";
+        using (var cmd = new SqlCommand(sqlTemp, connection))
+        {
+            cmd.Parameters.AddWithValue("@Activa", activa);
+            cmd.Parameters.AddWithValue("@Codigo", codigo);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        _cache.Remove(CacheKeyValidador);
+        return true;
     }
 }
