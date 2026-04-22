@@ -10,3 +10,6 @@ appsettings.Development.json
 # Proyecto de pruebas local XUnit
 Funcionamiento de reglas/
 ProyectoExcel.Local.slnx
+
+# Documentacion tecnica local (PDFs, scripts de generacion)
+docs/
