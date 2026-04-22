@@ -1,4 +1,13 @@
 /* ===== GLOBAL ===== */
+/* Paleta DXC:
+   --dxc-purple             #5F249F   (morado oficial DXC, para botones y navbar)
+   --dxc-purple-dark        #3F1870   (gradiente oscuro del navbar/footer)
+   --dxc-purple-bright      #7A48DC   (hover y acentos claros)
+   --dxc-coral              #F36B21   (inicio del brand gradient)
+   --dxc-magenta            #E84882   (transicion rosa del brand gradient)
+   --dxc-cyan               #00A4E4   (fin del brand gradient, btn-outline-info)
+   El brand gradient se usa en los headers de tabla como una sola franja
+   horizontal (no se repite por columna). */
 html {
     font-size: 14px;
     position: relative;
@@ -18,8 +27,8 @@ body {
 
 /* ===== NAVBAR ===== */
 .navbar-custom {
-    background: linear-gradient(135deg, #2d0066 0%, #5200b3 100%);
-    box-shadow: 0 4px 20px rgba(45, 0, 102, 0.25);
+    background: linear-gradient(135deg, #3F1870 0%, #5F249F 100%);
+    box-shadow: 0 4px 20px rgba(63, 24, 112, 0.25);
     padding: 0.6rem 0;
 }
 
@@ -28,6 +37,20 @@ body {
     font-weight: 700;
     font-size: 1.15rem;
     letter-spacing: -0.3px;
+}
+
+/* Logo DXC dentro del navbar */
+.navbar-custom .navbar-brand img {
+    height: 28px;
+    width: auto;
+    display: block;
+}
+
+/* Separador vertical entre el logo y el titulo "Verificacion de datos" */
+.navbar-custom .brand-divider {
+    width: 1px;
+    height: 24px;
+    background: rgba(255, 255, 255, 0.35);
 }
 
 .navbar-custom .nav-link {
@@ -91,7 +114,7 @@ body {
 }
 
 .card-header.bg-dark {
-    background: linear-gradient(135deg, #2d0066, #5200b3) !important;
+    background: linear-gradient(135deg, #3F1870, #5F249F) !important;
     border-radius: 0;
 }
 
@@ -113,14 +136,27 @@ body {
     font-size: 0.9rem;
 }
 
+/* BRAND GRADIENT: franja horizontal unica que abarca toda la cabecera.
+   El gradiente se aplica al <thead>/<tr> como un todo, y cada <th> queda
+   transparente. Asi el color va cambiando suavemente de coral a cyan de
+   izquierda a derecha SIN repetirse por columna. */
+.table thead.table-dark,
+.table thead.table-dark tr {
+    background: linear-gradient(90deg,
+        #F36B21 0%,
+        #E84882 32%,
+        #7A2DA5 62%,
+        #00A4E4 100%) !important;
+}
+
 .table thead.table-dark th {
-    background: linear-gradient(135deg, #2d0066, #5200b3) !important;
-    border-color: rgba(255, 255, 255, 0.1);
+    background: transparent !important;
+    border-color: rgba(255, 255, 255, 0.15);
     font-weight: 600;
     font-size: 0.85rem;
     padding: 0.75rem 1rem;
     letter-spacing: 0.02em;
-    vertical-align: middle;
+    color: #fff;
 }
 
 .table tbody tr {
@@ -133,11 +169,11 @@ body {
 }
 
 .table-striped > tbody > tr:nth-of-type(odd) {
-    background-color: rgba(82, 0, 179, 0.02);
+    background-color: rgba(95, 36, 159, 0.02);
 }
 
 .table-hover > tbody > tr:hover {
-    background-color: rgba(82, 0, 179, 0.06) !important;
+    background-color: rgba(95, 36, 159, 0.06) !important;
 }
 
 /* ===== BUTTONS ===== */
@@ -150,18 +186,18 @@ body {
 }
 
 .btn:focus, .btn:active:focus {
-    box-shadow: 0 0 0 0.2rem rgba(82, 0, 179, 0.25);
+    box-shadow: 0 0 0 0.2rem rgba(95, 36, 159, 0.25);
 }
 
 .btn-primary {
-    background: linear-gradient(135deg, #5200b3, #7b2ff2);
+    background: linear-gradient(135deg, #5F249F, #7A48DC);
     border: none;
-    box-shadow: 0 3px 10px rgba(82, 0, 179, 0.25);
+    box-shadow: 0 3px 10px rgba(95, 36, 159, 0.25);
 }
 
 .btn-primary:hover {
-    background: linear-gradient(135deg, #3a0080, #6b1ff0);
-    box-shadow: 0 5px 16px rgba(82, 0, 179, 0.35);
+    background: linear-gradient(135deg, #4A1B80, #9259F0);
+    box-shadow: 0 5px 16px rgba(95, 36, 159, 0.35);
     transform: translateY(-1px);
 }
 
@@ -182,13 +218,13 @@ body {
 }
 
 .btn-outline-primary {
-    color: #5200b3;
-    border-color: #5200b3;
+    color: #5F249F;
+    border-color: #5F249F;
 }
 
 .btn-outline-primary:hover {
-    background: #5200b3;
-    border-color: #5200b3;
+    background: #5F249F;
+    border-color: #5F249F;
     color: #fff;
 }
 
@@ -202,14 +238,16 @@ body {
     border-color: #16a34a;
 }
 
+/* btn-outline-info adopta el cyan del brand gradient como acento nuevo
+   para diferenciar visualmente este boton del resto. */
 .btn-outline-info {
-    color: #5200b3;
-    border-color: #7b2ff2;
+    color: #0288B8;
+    border-color: #00A4E4;
 }
 
 .btn-outline-info:hover {
-    background: #7b2ff2;
-    border-color: #7b2ff2;
+    background: #00A4E4;
+    border-color: #00A4E4;
     color: #fff;
 }
 
@@ -239,8 +277,8 @@ body {
 }
 
 .form-control:focus, .form-select:focus {
-    border-color: #7b2ff2;
-    box-shadow: 0 0 0 0.2rem rgba(82, 0, 179, 0.15);
+    border-color: #7A48DC;
+    box-shadow: 0 0 0 0.2rem rgba(95, 36, 159, 0.15);
 }
 
 .form-label {
@@ -279,7 +317,7 @@ body {
 }
 
 .modal-header.bg-dark {
-    background: linear-gradient(135deg, #2d0066, #5200b3) !important;
+    background: linear-gradient(135deg, #3F1870, #5F249F) !important;
 }
 
 .modal-footer.bg-light {
@@ -313,12 +351,12 @@ body {
 .section-header .icon {
     width: 36px;
     height: 36px;
-    background: linear-gradient(135deg, #5200b3, #7b2ff2);
+    background: linear-gradient(135deg, #5F249F, #7A48DC);
     border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 12px rgba(82, 0, 179, 0.2);
+    box-shadow: 0 4px 12px rgba(95, 36, 159, 0.2);
 }
 
 .section-header h4, .section-header h2 {
@@ -335,13 +373,13 @@ body {
 }
 
 .alert-info {
-    background: rgba(82, 0, 179, 0.08);
-    color: #5200b3;
+    background: rgba(95, 36, 159, 0.08);
+    color: #5F249F;
 }
 
 /* ===== FOOTER ===== */
 .footer-custom {
-    background: linear-gradient(135deg, #1a0033, #2d0066);
+    background: linear-gradient(135deg, #2E0F58, #3F1870);
     color: rgba(255, 255, 255, 0.6);
     padding: 1rem 0;
     position: absolute;
@@ -356,7 +394,7 @@ body {
 }
 
 .footer-custom span {
-    color: #b388ff;
+    color: #D4A7F5;
     font-weight: 600;
 }
 
@@ -372,12 +410,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #c4b5d4;
+    background: #C4A7E8;
     border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #7b2ff2;
+    background: #7A48DC;
 }
 
 /* ===== POPOVER ===== */
@@ -543,6 +581,10 @@ body {
 
     .navbar-custom .navbar-brand {
         font-size: 0.95rem;
+    }
+
+    .navbar-custom .navbar-brand img {
+        height: 22px;
     }
 
     .navbar-custom .nav-link {
