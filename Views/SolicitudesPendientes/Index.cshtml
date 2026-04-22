@@ -224,7 +224,7 @@
     </div>
 
     <div class="table-container" style="max-height: 500px; overflow-y: auto; overflow-x: auto;">
-        <table id="tablaErrores" class="table table-hover mb-0 text-nowrap">
+        <table id="tablaErrores" class="table table-hover mb-0">
             <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                 <tr>
                     <th>Errores</th>
@@ -266,7 +266,7 @@
                             </td>
                                 
                             <td>
-                                   
+
                                 <div class="d-flex gap-1 align-items-center flex-wrap">
                                     <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm"
                                            data-bs-toggle="tooltip" data-bs-placement="top"
@@ -439,30 +439,45 @@
 
 @section Scripts {
     <script>
+        function applySort(table, tbody, colIdx, dir) {
+            table.querySelectorAll('th[data-sort-col]').forEach(h => {
+                h.setAttribute('data-dir', 'none');
+                h.querySelector('.sort-icon').className = 'sort-icon bi bi-arrow-down-up ms-1 opacity-50';
+            });
+            const th = table.querySelector(`th[data-sort-col="${colIdx}"]`);
+            if (!th) return;
+            th.setAttribute('data-dir', dir);
+            th.querySelector('.sort-icon').className = dir === 'asc'
+                ? 'sort-icon bi bi-sort-alpha-down ms-1 text-warning'
+                : 'sort-icon bi bi-sort-alpha-up-alt ms-1 text-warning';
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            rows.sort((a, b) => {
+                const aVal = (a.cells[colIdx]?.innerText || '').trim().toLowerCase();
+                const bVal = (b.cells[colIdx]?.innerText || '').trim().toLowerCase();
+                return dir === 'asc' ? aVal.localeCompare(bVal, 'es') : bVal.localeCompare(aVal, 'es');
+            });
+            rows.forEach(row => tbody.appendChild(row));
+        }
+
         function initSortableTable(tableId) {
             const table = document.getElementById(tableId);
             if (!table) return;
             const tbody = table.querySelector('tbody');
+
+            // Restore saved sort from sessionStorage
+            const saved = sessionStorage.getItem('sort_' + tableId);
+            if (saved) {
+                const { col, dir } = JSON.parse(saved);
+                applySort(table, tbody, col, dir);
+            }
+
             table.querySelectorAll('th[data-sort-col]').forEach(th => {
                 const colIdx = parseInt(th.getAttribute('data-sort-col'));
                 th.addEventListener('click', () => {
                     const currentDir = th.getAttribute('data-dir') || 'none';
                     const newDir = currentDir === 'asc' ? 'desc' : 'asc';
-                    table.querySelectorAll('th[data-sort-col]').forEach(h => {
-                        h.setAttribute('data-dir', 'none');
-                        h.querySelector('.sort-icon').className = 'sort-icon bi bi-arrow-down-up ms-1 opacity-50';
-                    });
-                    th.setAttribute('data-dir', newDir);
-                    th.querySelector('.sort-icon').className = newDir === 'asc'
-                        ? 'sort-icon bi bi-sort-alpha-down ms-1 text-warning'
-                        : 'sort-icon bi bi-sort-alpha-up-alt ms-1 text-warning';
-                    const rows = Array.from(tbody.querySelectorAll('tr'));
-                    rows.sort((a, b) => {
-                        const aVal = (a.cells[colIdx]?.innerText || '').trim().toLowerCase();
-                        const bVal = (b.cells[colIdx]?.innerText || '').trim().toLowerCase();
-                        return newDir === 'asc' ? aVal.localeCompare(bVal, 'es') : bVal.localeCompare(aVal, 'es');
-                    });
-                    rows.forEach(row => tbody.appendChild(row));
+                    applySort(table, tbody, colIdx, newDir);
+                    sessionStorage.setItem('sort_' + tableId, JSON.stringify({ col: colIdx, dir: newDir }));
                 });
             });
         }

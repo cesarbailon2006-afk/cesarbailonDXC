@@ -47,7 +47,7 @@ namespace ProyectoExcel.Controllers
             };
 
             // 1. KPIs
-            model.TotalGuardias = await _estadisticasDAO.ObtenerTotalPorCategoriaAsync(id, desde, hasta, "ON CALL");
+            model.TotalGuardias = await _estadisticasDAO.ObtenerTotalPorCategoriaAsync(id, desde, hasta, "ON_CALL");
             model.TotalIntervenciones = await _estadisticasDAO.ObtenerTotalNoGuardiasAsync(id, desde, hasta);
             model.TotalHoras = await _estadisticasDAO.ObtenerTotalHorasAsync(id, desde, hasta);
             model.MediaIntervencionesPorGuardia = model.TotalGuardias > 0
@@ -55,19 +55,15 @@ namespace ProyectoExcel.Controllers
                 : 0;
 
             // 2. Gráficas de barras mensuales
-            model.GuardiasPorMes = await _estadisticasDAO.ObtenerEvolucionMensualAsync(id, desde, hasta, "ON CALL");
+            model.GuardiasPorMes = await _estadisticasDAO.ObtenerEvolucionMensualAsync(id, desde, hasta, "ON_CALL");
             model.IntervencionesPorMes = await _estadisticasDAO.ObtenerEvolucionMensualNoGuardiasAsync(id, desde, hasta);
 
             // 3. Intervenciones por guardia (fecha)
             model.IntervencionesPorGuardia = await _estadisticasDAO.ObtenerIntervencionesPorGuardiaAsync(id, desde, hasta);
 
-            // 4. Gráficas de Empresas — usando TODOS los comentarios validados
-            var comentariosTodos = await _estadisticasDAO.ObtenerTodosComentariosAsync(id, desde, hasta);
-            var comentariosGuardia = await _estadisticasDAO.ObtenerComentariosPorCategoriaAsync(id, desde, hasta, "ON CALL");
-
-            // Intervenciones por empresa = todos los comentarios que no son guardia
-            var comentariosInterv = await _estadisticasDAO.ObtenerTodosComentariosAsync(id, desde, hasta);
-            // Filtramos ON CALL del set general para las guardias, el resto son intervenciones
+            // 4. Gráficas de Empresas — misma base que los KPIs
+            var comentariosGuardia = await _estadisticasDAO.ObtenerComentariosPorCategoriaAsync(id, desde, hasta, "ON_CALL");
+            var comentariosInterv = await _estadisticasDAO.ObtenerComentariosNoGuardiasAsync(id, desde, hasta);
             if (comentariosInterv.Any())
             {
                 var empresas = await _empresaDAO.ObtenerEmpresasEnLoteAsync(comentariosInterv);
@@ -132,16 +128,16 @@ namespace ProyectoExcel.Controllers
             };
 
             // KPIs
-            model.TotalGuardias = await _estadisticasDAO.ObtenerTotalPorEmpresaYCategoriaAsync(nombre, desde, hasta, "ON CALL");
-            model.TotalIntervenciones = await _estadisticasDAO.ObtenerTotalPorEmpresaYCategoriaAsync(nombre, desde, hasta, "INTERV");
+            model.TotalGuardias = await _estadisticasDAO.ObtenerTotalPorEmpresaYCategoriaAsync(nombre, desde, hasta, "ON_CALL");
+            model.TotalIntervenciones = await _estadisticasDAO.ObtenerTotalPorEmpresaYCategoriaAsync(nombre, desde, hasta, "INTERVENCION");
             model.TotalHoras = await _estadisticasDAO.ObtenerTotalHorasEmpresaAsync(nombre, desde, hasta);
             model.MediaIntervencionesPorGuardia = model.TotalGuardias > 0
                 ? Math.Round((decimal)model.TotalIntervenciones / model.TotalGuardias, 2)
                 : 0;
 
             // Evolución mensual
-            model.GuardiasPorMes = await _estadisticasDAO.ObtenerEvolucionMensualEmpresaAsync(nombre, desde, hasta, "ON CALL");
-            model.IntervencionesPorMes = await _estadisticasDAO.ObtenerEvolucionMensualEmpresaAsync(nombre, desde, hasta, "INTERV");
+            model.GuardiasPorMes = await _estadisticasDAO.ObtenerEvolucionMensualEmpresaAsync(nombre, desde, hasta, "ON_CALL");
+            model.IntervencionesPorMes = await _estadisticasDAO.ObtenerEvolucionMensualEmpresaAsync(nombre, desde, hasta, "INTERVENCION");
 
             // Trabajadores
             var trabajadores = await _estadisticasDAO.ObtenerTrabajadoresPorEmpresaAsync(nombre, desde, hasta);
