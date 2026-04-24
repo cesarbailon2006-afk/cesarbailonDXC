@@ -7,6 +7,7 @@
 --   3. CreateReglasValidacion.sql
 --   4. CreateReglasComentario.sql
 --   5. CreateReglasCategoria.sql (ALTER SubtiposValidos + reglas por categoria)
+--   6. CreateReglasAuditoria.sql (tabla para el historial del CRUD de reglas)
 -- ============================================================================
 
 -- ============================================================================

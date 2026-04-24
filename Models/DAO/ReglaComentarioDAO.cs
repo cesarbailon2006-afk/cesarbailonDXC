@@ -2,6 +2,9 @@ using Microsoft.Data.SqlClient;
 
 namespace ProyectoExcel.Models.DAO;
 
+/// <summary>
+/// DAO para la tabla ReglasComentario. CRUD completo + reorder.
+/// </summary>
 public class ReglaComentarioDAO
 {
     private readonly DbConnection _db;
@@ -28,29 +31,80 @@ public class ReglaComentarioDAO
         using var reader = await cmd.ExecuteReaderAsync();
 
         while (await reader.ReadAsync())
-        {
-            reglas.Add(new ReglaComentario
-            {
-                IdReglaComentario = reader.GetInt32(0),
-                Codigo = reader.GetString(1),
-                Campo = reader.GetString(2),
-                Tabla = reader.GetString(3),
-                Severidad = reader.GetString(4),
-                Descripcion = reader.GetString(5),
-                TipoValidacion = reader.GetString(6),
-                Parametro1 = reader.IsDBNull(7) ? null : reader.GetString(7),
-                Parametro2 = reader.IsDBNull(8) ? null : reader.GetString(8),
-                Activa = reader.GetBoolean(9),
-                Orden = reader.GetInt32(10)
-            });
-        }
+            reglas.Add(Mapear(reader));
 
         return reglas;
     }
 
-    /// <summary>
-    /// Activa o desactiva una regla de comentario.
-    /// </summary>
+    public async Task<ReglaComentario?> ObtenerPorIdAsync(int idRegla)
+    {
+        const string query = @"
+            SELECT IdReglaComentario, Codigo, Campo, Tabla, Severidad, Descripcion,
+                   TipoValidacion, Parametro1, Parametro2, Activa, Orden
+            FROM ReglasComentario
+            WHERE IdReglaComentario = @IdRegla";
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+
+        using var cmd = new SqlCommand(query, connection);
+        cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        return await reader.ReadAsync() ? Mapear(reader) : null;
+    }
+
+    public async Task<int> CrearAsync(ReglaComentario regla)
+    {
+        const string sql = @"
+            INSERT INTO ReglasComentario
+                (Codigo, Campo, Tabla, Severidad, Descripcion, TipoValidacion,
+                 Parametro1, Parametro2, Activa, Orden)
+            OUTPUT INSERTED.IdReglaComentario
+            VALUES
+                (@Codigo, @Campo, @Tabla, @Severidad, @Descripcion, @TipoValidacion,
+                 @Parametro1, @Parametro2, @Activa,
+                 CASE WHEN @Orden = 0
+                      THEN ISNULL((SELECT MAX(Orden) FROM ReglasComentario), 0) + 1
+                      ELSE @Orden END);";
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+
+        using var cmd = new SqlCommand(sql, connection);
+        cmd.Parameters.AddWithValue("@Codigo", regla.Codigo ?? string.Empty);
+        cmd.Parameters.AddWithValue("@Campo", regla.Campo ?? string.Empty);
+        cmd.Parameters.AddWithValue("@Tabla", regla.Tabla ?? string.Empty);
+        cmd.Parameters.AddWithValue("@Severidad", regla.Severidad ?? "WARNING");
+        cmd.Parameters.AddWithValue("@Descripcion", regla.Descripcion ?? string.Empty);
+        cmd.Parameters.AddWithValue("@TipoValidacion", regla.TipoValidacion ?? string.Empty);
+        cmd.Parameters.AddWithValue("@Parametro1",
+            string.IsNullOrWhiteSpace(regla.Parametro1) ? DBNull.Value : (object)regla.Parametro1);
+        cmd.Parameters.AddWithValue("@Parametro2",
+            string.IsNullOrWhiteSpace(regla.Parametro2) ? DBNull.Value : (object)regla.Parametro2);
+        cmd.Parameters.AddWithValue("@Activa", regla.Activa);
+        cmd.Parameters.AddWithValue("@Orden", regla.Orden);
+
+        return (int)(await cmd.ExecuteScalarAsync() ?? 0);
+    }
+
+    public async Task<ReglaComentario?> EliminarAsync(int idRegla)
+    {
+        var regla = await ObtenerPorIdAsync(idRegla);
+        if (regla == null) return null;
+
+        const string sql = "DELETE FROM ReglasComentario WHERE IdReglaComentario = @IdRegla";
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+
+        using var cmd = new SqlCommand(sql, connection);
+        cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+
+        var filas = await cmd.ExecuteNonQueryAsync();
+        return filas > 0 ? regla : null;
+    }
+
     public async Task<bool> ActualizarActivaAsync(int idRegla, bool activa)
     {
         const string sql = "UPDATE ReglasComentario SET Activa = @Activa WHERE IdReglaComentario = @IdRegla";
@@ -62,7 +116,88 @@ public class ReglaComentarioDAO
         cmd.Parameters.AddWithValue("@Activa", activa);
         cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
-        var filas = await cmd.ExecuteNonQueryAsync();
-        return filas > 0;
+        return await cmd.ExecuteNonQueryAsync() > 0;
+    }
+
+    public async Task<bool> ActualizarSeveridadAsync(int idRegla, string severidad)
+    {
+        const string sql = "UPDATE ReglasComentario SET Severidad = @Severidad WHERE IdReglaComentario = @IdRegla";
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+
+        using var cmd = new SqlCommand(sql, connection);
+        cmd.Parameters.AddWithValue("@Severidad", severidad);
+        cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+
+        return await cmd.ExecuteNonQueryAsync() > 0;
+    }
+
+    public async Task<bool> ActualizarParametrosAsync(int idRegla, string? parametro1, string? parametro2)
+    {
+        const string sql = @"
+            UPDATE ReglasComentario
+            SET Parametro1 = @P1, Parametro2 = @P2
+            WHERE IdReglaComentario = @IdRegla";
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+
+        using var cmd = new SqlCommand(sql, connection);
+        cmd.Parameters.AddWithValue("@P1",
+            string.IsNullOrWhiteSpace(parametro1) ? DBNull.Value : parametro1);
+        cmd.Parameters.AddWithValue("@P2",
+            string.IsNullOrWhiteSpace(parametro2) ? DBNull.Value : parametro2);
+        cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+
+        return await cmd.ExecuteNonQueryAsync() > 0;
+    }
+
+    public async Task<int> ActualizarOrdenBatchAsync(IDictionary<int, int> nuevosOrdenes)
+    {
+        if (nuevosOrdenes.Count == 0) return 0;
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+        using var tx = (SqlTransaction)await connection.BeginTransactionAsync();
+
+        var filas = 0;
+        try
+        {
+            const string sql = "UPDATE ReglasComentario SET Orden = @Orden WHERE IdReglaComentario = @IdRegla";
+            foreach (var (id, orden) in nuevosOrdenes)
+            {
+                using var cmd = new SqlCommand(sql, connection, tx);
+                cmd.Parameters.AddWithValue("@Orden", orden);
+                cmd.Parameters.AddWithValue("@IdRegla", id);
+                filas += await cmd.ExecuteNonQueryAsync();
+            }
+            await tx.CommitAsync();
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
+
+        return filas;
+    }
+
+    private static ReglaComentario Mapear(SqlDataReader reader)
+    {
+        return new ReglaComentario
+        {
+            IdReglaComentario = reader.GetInt32(0),
+            Codigo = reader.GetString(1),
+            Campo = reader.GetString(2),
+            Tabla = reader.GetString(3),
+            Severidad = reader.GetString(4),
+            Descripcion = reader.GetString(5),
+            TipoValidacion = reader.GetString(6),
+            Parametro1 = reader.IsDBNull(7) ? null : reader.GetString(7),
+            Parametro2 = reader.IsDBNull(8) ? null : reader.GetString(8),
+            Activa = reader.GetBoolean(9),
+            Orden = reader.GetInt32(10)
+        };
     }
 }

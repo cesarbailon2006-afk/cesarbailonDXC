@@ -22,7 +22,7 @@ namespace ProyectoExcel.Controllers
             if (User?.Identity != null && User.Identity.IsAuthenticated
                 && HttpContext.Session.GetInt32("ManagerID") != null)
             {
-                return RedirectToAction("Index", "CargarExcel");
+                return RedirectToAction("Index", "Home");
             }
 
             // Mostrar pagina con boton "Iniciar sesion con Microsoft"
@@ -128,7 +128,7 @@ namespace ProyectoExcel.Controllers
 
             return Challenge(new AuthenticationProperties
             {
-                RedirectUri = Url.Action("Index", "CargarExcel"),
+                RedirectUri = Url.Action("Index", "Home"),
                 Items = { { "prompt", "select_account" } }
             });
         }
