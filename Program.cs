@@ -1,5 +1,7 @@
 
 
+using Azure.Extensions.AspNetCore.Configuration.Secrets;
+using Azure.Identity;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.UI;
@@ -7,6 +9,29 @@ using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// =========================================================
+// Azure Key Vault
+// =========================================================
+// Si KeyVault:Uri esta configurado (App Service o dev con variable de entorno),
+// cargamos los secretos del Vault como provider de configuracion. Los nombres
+// de secreto usan "--" en lugar de ":" (ej. ConnectionStrings--DefaultConnection).
+// DefaultAzureCredential resuelve la credencial automaticamente:
+//   - App Service -> Managed Identity
+//   - Visual Studio / VS Code -> cuenta logueada
+//   - Local CLI -> `az login`
+// Si no hay Uri, seguimos con appsettings/user-secrets/env vars habituales.
+var keyVaultUri = builder.Configuration["KeyVault:Uri"];
+if (!string.IsNullOrWhiteSpace(keyVaultUri))
+{
+    builder.Configuration.AddAzureKeyVault(
+        new Uri(keyVaultUri),
+        new DefaultAzureCredential(),
+        new AzureKeyVaultConfigurationOptions
+        {
+            ReloadInterval = TimeSpan.FromMinutes(30)
+        });
+}
 
 // Add services to the container.
 builder.Services.AddControllersWithViews()
@@ -133,13 +158,19 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaComentarioDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
 
+// URL del servidor Python (API de comentarios/empresas). Se lee de configuracion:
+//   - Key Vault:  ApiComentario--BaseUrl
+//   - appsettings: ApiComentario:BaseUrl
+//   - env var:    ApiComentario__BaseUrl
+// Fallback al entorno productivo si no esta configurada (mantiene comportamiento previo).
+var apiComentarioBaseUrl = builder.Configuration["ApiComentario:BaseUrl"]
+    ?? "https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/";
+
 builder.Services.AddHttpClient<Validador_solicitud>(client =>
 {
-    client.BaseAddress = new Uri("https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/"); // URL del servidor Uvicorn (Python)
+    client.BaseAddress = new Uri(apiComentarioBaseUrl);
     client.Timeout = TimeSpan.FromSeconds(5); // evita que un cuelgue de la API Python bloquee la pantalla
 });
-//http://127.0.0.1:8000/docs#/default/detectar_empresas_lote_detectar_empresas_lote
-//https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/
 
 var app = builder.Build();
 
