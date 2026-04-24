@@ -7,332 +7,477 @@
 <div class="container-fluid mt-2">
 
     <!-- Solicitudes Validas -->
-    <div class="mb-5">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <div class="section-header">
-                <div class="icon" style="background: linear-gradient(135deg, #16a34a, #22c55e);">
-                    <i class="bi bi-check-circle text-white" style="font-size: 1.1rem;"></i>
-                </div>
-                <div>
-                    <h4>Solicitudes Validas</h4>
-                    <small class="text-muted">@(Model.SolicitudesValidas?.Count ?? 0) registros listos para validar</small>
-                </div>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="section-header">
+            <div class="icon" style="background: linear-gradient(135deg, #16a34a, #22c55e);">
+                <i class="bi bi-check-circle text-white" style="font-size: 1.1rem;"></i>
             </div>
+            <div>
+                <h4>Solicitudes Validas</h4>
+                <small class="text-muted">@(Model.SolicitudesValidas?.Count ?? 0) registros listos para validar</small>
+            </div>
+        </div>
+            
+        <div class="d-flex gap-2">
+            <form asp-controller="SolicitudesPendientes" asp-action="ValidarTodas" method="post" class="m-0 p-0">
+                @if (Model.SolicitudesValidas != null)
+                {
+                    foreach (var entry in Model.SolicitudesValidas)
+                    {
+                        <input type="hidden" name="ids" value="@entry.Solicitud.IdSolicitud" />
+                    }
+                }
+                <button type="submit" class="btn btn-primary btn-sm"
+                    @(Model.SolicitudesValidas == null || !Model.SolicitudesValidas.Any() ? "disabled" : "")>
+                    <i class="bi bi-check-all me-1"></i> Validar Todas
+                </button>
+            </form>
+
             <a asp-action="DescargarValidas" class="btn btn-success btn-sm btn-export">
                 <i class="bi bi-file-earmark-excel me-1"></i> Exportar Validas
             </a>
         </div>
+    </div>
 
-        <div class="table-container" style="max-height: 400px; overflow-y: auto; overflow-x: auto;">
-            <table id="tablaValidas" class="table table-hover mb-0 text-nowrap">
-                <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
-                    <tr>
-                        <th>Accion</th>
-                        <th data-sort-col="1" style="cursor:pointer; user-select:none;">Nombre empleado <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
-                        <th data-sort-col="2" style="cursor:pointer; user-select:none;">Nombre Manager <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
-                        <th>Request Subtype</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model.SolicitudesValidas != null && Model.SolicitudesValidas.Count > 0)
+    <div class="table-container" style="max-height: 400px; overflow-y: auto; overflow-x: auto;">
+        <table id="tablaValidas" class="table table-hover mb-0 text-nowrap">
+            <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                <tr>
+                    <th>Acciones</th>
+                    <th data-sort-col="1" style="cursor:pointer; user-select:none;">Nombre empleado <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                    <th data-sort-col="2" style="cursor:pointer; user-select:none;">Nombre Manager <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                    <th>Subtipo</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.SolicitudesValidas != null && Model.SolicitudesValidas.Count > 0)
+                {
+                    foreach (var entry in Model.SolicitudesValidas)
                     {
-                        foreach (var entry in Model.SolicitudesValidas)
-                        {
-                            var item = entry.Solicitud;
-                            <tr>
-                                <td>
-                                    <div class="d-flex gap-1 align-items-center flex-wrap">
-                                        
-                                        <span data-bs-toggle="tooltip"
-                                              data-bs-placement="top"
-                                              data-bs-custom-class="custom-tooltip"
-                                              data-bs-title="Ver Solicitud">
-
-                                            <button type="button"
-                                                    class="btn btn-outline-success btn-sm"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#modalValidar-@item.IdSolicitud">
+                        var item = entry.Solicitud;
+                        <tr>
+                            <td>
+                                    
+                                <div class="d-flex gap-1 align-items-center flex-wrap">
+                                    <span data-bs-toggle="tooltip"
+                                          data-bs-placement="top"
+                                          data-bs-custom-class="custom-tooltip"
+                                          data-bs-title="Validar">
+                                        <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post" class="d-inline">
+                                            <input type="hidden" name="id" value="@item.IdSolicitud" />
+                                            <button type="submit" class="btn btn-outline-success btn-sm">
                                                 <i class="bi bi-check2 me-1"></i>
                                             </button>
+                                        </form>
+                                    </span>
+                                    <span data-bs-toggle="tooltip"
+                                          data-bs-placement="top"
+                                          data-bs-custom-class="custom-tooltip"
+                                          data-bs-title="Validar Solicitud">
 
-                                        </span>
+                                        <button type="button"
+                                                class="btn btn-outline-info btn-sm"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalValidar-@item.IdSolicitud">
+                                            <i class="bi bi-eye me-1"></i>
+                                        </button>
+
+                                    </span>
 
                                         
-                                    </div>
+                                </div>
 
-                                    @*
-                                        VISTA PREVIA CON MODAL - DESACTIVADA temporalmente.
-
-                                        El boton "Validar" de la columna Accion ahora hace un POST directo
-                                        a la accion Validar, sin mostrar el modal de confirmacion con el
-                                        resumen de la solicitud.
-
-                                        Para reactivar la vista previa en el futuro:
-                                          1. Descomentar el bloque @if de abajo (quitar el delimitador de
-                                             apertura que viene justo despues de este comentario y el
-                                             delimitador de cierre situado tras la llave de cierre }).
-                                          2. Restaurar el boton de la columna Accion para que use
-                                             data-bs-toggle="modal" data-bs-target="#modalValidar-@item.IdSolicitud"
-                                             en lugar del <form method="post">.
-                                    *@
-                                    @*
-                                    @if (!item.Validada)
-                                    {
-                                        <div class="modal fade" id="modalValidar-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarLabel-@item.IdSolicitud" aria-hidden="true">
-                                            <div class="modal-dialog modal-xl text-wrap" style="white-space: normal;">
-                                                <div class="modal-content">
-                                                    <div class="modal-header bg-dark text-white">
-                                                        <h5 class="modal-title" id="modalValidarLabel-@item.IdSolicitud">
-                                                            <i class="bi bi-shield-check me-2"></i>Confirmar Validacion de Solicitud #@item.IdSolicitud
-                                                        </h5>
-                                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                    </div>
-                                                    <div class="modal-body text-start">
-                                                        <div class="row g-4">
-                                                            <div class="col-md-4">
-                                                                <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
-                                                                    <i class="bi bi-person me-1"></i>1. Datos del Empleado
-                                                                </h6>
-                                                                <p class="mb-1"><strong>Id Empleado:</strong> @item.IdEmpleado</p>
-                                                                <p class="mb-1"><strong>Nombre:</strong> @(item.Empleado?.NombreEmpleado ?? "-")</p>
-                                                                <p class="mb-1"><strong>Email:</strong> @(item.Empleado?.EmployeeEmail ?? "-")</p>
-                                                                <p class="mb-1"><strong>Payrule:</strong> @(item.Empleado?.CurrentEmployeePayrule ?? "-")</p>
-                                                            </div>
-                                                            <div class="col-md-4 border-start">
-                                                                <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
-                                                                    <i class="bi bi-person-badge me-1"></i>2. Datos del Manager
-                                                                </h6>
-                                                                <p class="mb-1"><strong>Manager ID:</strong> @item.ManagerID</p>
-                                                                <p class="mb-1"><strong>Nombre:</strong> @(item.Manager?.ManagerName ?? "-")</p>
-                                                                <p class="mb-1"><strong>Email:</strong> @(item.Manager?.ManagerEmail ?? "-")</p>
-                                                            </div>
-                                                            <div class="col-md-4 border-start">
-                                                                <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
-                                                                    <i class="bi bi-credit-card me-1"></i>3. Detalles de Pago
-                                                                </h6>
-                                                                <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
+                                   
+                                @if (!item.Validada)
+                                {
+                                    <div class="modal fade" id="modalValidar-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarLabel-@item.IdSolicitud" aria-hidden="true">
+                                        <div class="modal-dialog modal-xl text-wrap" style="white-space: normal;">
+                                            <div class="modal-content">
+                                                <div class="modal-header bg-dark text-white">
+                                                    <h5 class="modal-title" id="modalValidarLabel-@item.IdSolicitud">
+                                                        <i class="bi bi-shield-check me-2"></i>Confirmar Validacion de Solicitud #@item.IdSolicitud
+                                                    </h5>
+                                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                </div>
+                                                <div class="modal-body text-start">
+                                                    <div class="row g-4">
+                                                        <div class="col-md-4">
+                                                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                                                <i class="bi bi-person me-1"></i>1. Datos del Empleado
+                                                            </h6>
+                                                            <p class="mb-1"><strong>Id Empleado:</strong> @item.IdEmpleado</p>
+                                                            <p class="mb-1"><strong>Nombre:</strong> @(item.Empleado?.NombreEmpleado ?? "-")</p>
+                                                            <p class="mb-1"><strong>Email:</strong> @(item.Empleado?.EmployeeEmail ?? "-")</p>
+                                                            <p class="mb-1"><strong>Payrule:</strong> @(item.Empleado?.CurrentEmployeePayrule ?? "-")</p>
+                                                        </div>
+                                                        <div class="col-md-4 border-start">
+                                                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                                                <i class="bi bi-person-badge me-1"></i>2. Datos del Manager
+                                                            </h6>
+                                                            <p class="mb-1"><strong>Manager ID:</strong> @item.ManagerID</p>
+                                                            <p class="mb-1"><strong>Nombre:</strong> @(item.Manager?.ManagerName ?? "-")</p>
+                                                            <p class="mb-1"><strong>Email:</strong> @(item.Manager?.ManagerEmail ?? "-")</p>
+                                                        </div>
+                                                        <div class="col-md-4 border-start">
+                                                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                                                <i class="bi bi-credit-card me-1"></i>3. Detalles de Pago
+                                                            </h6>
+                                                            <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
                                                                 
-                                                                <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
-                                                                <p class="mb-1"><strong>Codigo de Pago:</strong> @(item.detalles?.CodigoDePagoObj?.Codigo ?? "-")</p>
-                                                                <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours?.ToString("0.##") ?? "-")</p>
-                                                                <p class="mb-1"><strong>Hora Inicio:</strong> @(item.detalles?.HoraInicio?.ToString(@"hh\:mm") ?? "-")</p>
-                                                            </div>
-                                                            <div class="col-12 mt-3 p-3 rounded" style="background: #faf8fd;">
-                                                                <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
-                                                                    <i class="bi bi-info-circle me-1"></i>4. Informacion de la Solicitud
-                                                                </h6>
-                                                                <div class="row">
-                                                                    <div class="col-md-4">
-                                                                        <p class="mb-1"><strong>Id Solicitud:</strong> @item.IdSolicitud</p>
-                                                                        <p class="mb-1"><strong>Subtipo:</strong> @(item.SubtipoObj?.Codigo ?? "-")</p>
-                                                                    </div>
-                                                                    <div class="col-md-4">
-                                                                        <p class="mb-1"><strong>Fecha Creacion:</strong> @(item.DateCreated?.ToShortDateString() ?? "-")</p>
-                                                                        <p class="mb-1"><strong>Fecha 1er Envio:</strong> @(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</p>
-                                                                    </div>
-                                                                    <div class="col-md-4">
-                                                                        <p class="mb-1"><strong>Estado Actual:</strong> @(item.CurrentRequestStatusObj?.Nombre ?? "-")</p>
-                                                                        @foreach (var w in entry.Errores.Where(e => e.Campo == "CurrentRequestStatus"))
-                                                                        {
-                                                                            <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
-                                                                                <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
-                                                                            </small>
-                                                                        }
-                                                                        <p class="mb-1"><strong>Fecha Estado:</strong> @(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</p>
-                                                                    </div>
+                                                            <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
+                                                            <p class="mb-1"><strong>Codigo de Pago:</strong> @(item.detalles?.CodigoDePagoObj?.Codigo ?? "-")</p>
+                                                            <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours?.ToString("0.##") ?? "-")</p>
+                                                            <p class="mb-1"><strong>Hora Inicio:</strong> @(item.detalles?.HoraInicio?.ToString(@"hh\:mm") ?? "-")</p>
+                                                        </div>
+                                                        <div class="col-12 mt-3 p-3 rounded" style="background: #faf8fd;">
+                                                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                                                <i class="bi bi-info-circle me-1"></i>4. Informacion de la Solicitud
+                                                            </h6>
+                                                            <div class="row">
+                                                                <div class="col-md-4">
+                                                                    <p class="mb-1"><strong>Id Solicitud:</strong> @item.IdSolicitud</p>
+                                                                    <p class="mb-1"><strong>Subtipo:</strong> @(item.SubtipoObj?.Codigo ?? "-")</p>
                                                                 </div>
-                                                            </div>
-                                                            <div class="col-12 mt-3">
-                                                                <h6 class="fw-bold" style="color: #5200b3;">
-                                                                    <i class="bi bi-chat-left-text me-1"></i>5. Comentarios / Notas
-                                                                </h6>
-                                                                <div class="p-2 bg-white @(entry.Errores.Any(e => e.Campo == "CommentsNotes" && e.Severidad == "ERROR") ? "border border-danger" : entry.Errores.Any(e => e.Campo == "CommentsNotes") ? "border border-warning" : "border") rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">
-                                                                    @(string.IsNullOrEmpty(item.detalles?.CommentsNotes) ? "Sin comentarios registrados en la base de datos." : item.detalles.CommentsNotes)
+                                                                <div class="col-md-4">
+                                                                    <p class="mb-1"><strong>Fecha Creacion:</strong> @(item.DateCreated?.ToShortDateString() ?? "-")</p>
+                                                                    <p class="mb-1"><strong>Fecha 1er Envio:</strong> @(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</p>
                                                                 </div>
-                                                                @foreach (var w in entry.Errores.Where(e => e.Campo == "CommentsNotes"))
-                                                                {
-                                                                    <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
-                                                                        <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
-                                                                    </small>
-                                                                }
+                                                                <div class="col-md-4">
+                                                                    <p class="mb-1"><strong>Estado Actual:</strong> @(item.CurrentRequestStatusObj?.Nombre ?? "-")</p>
+                                                                    @foreach (var w in entry.Errores.Where(e => e.Campo == "CurrentRequestStatus"))
+                                                                    {
+                                                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
+                                                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                        </small>
+                                                                    }
+                                                                    <p class="mb-1"><strong>Fecha Estado:</strong> @(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</p>
+                                                                </div>
                                                             </div>
                                                         </div>
+                                                        <div class="col-12 mt-3">
+                                                            <h6 class="fw-bold" style="color: #5200b3;">
+                                                                <i class="bi bi-chat-left-text me-1"></i>5. Comentarios / Notas
+                                                            </h6>
+                                                            <div class="p-2 bg-white @(entry.Errores.Any(e => e.Campo == "CommentsNotes" && e.Severidad == "ERROR") ? "border border-danger" : entry.Errores.Any(e => e.Campo == "CommentsNotes") ? "border border-warning" : "border") rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">
+                                                                @(string.IsNullOrEmpty(item.detalles?.CommentsNotes) ? "Sin comentarios registrados en la base de datos." : item.detalles.CommentsNotes)
+                                                            </div>
+                                                            @foreach (var w in entry.Errores.Where(e => e.Campo == "CommentsNotes"))
+                                                            {
+                                                                <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
+                                                                    <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                </small>
+                                                            }
+                                                        </div>
                                                     </div>
-                                                    <div class="modal-footer bg-light">
-                                                        <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Cancelar</button>
-                                                        <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post">
-                                                            <input type="hidden" name="id" value="@item.IdSolicitud" />
-                                                            <button type="submit" class="btn btn-success px-4">
-                                                                <i class="bi bi-check-lg me-1"></i>Confirmar Validacion
-                                                            </button>
-                                                            <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm">
-                                                                <i class="bi bi-pencil me-1"></i>Editar
-                                                            </a>
-                                                        </form>
-                                                    </div>
+                                                </div>
+                                                <div class="modal-footer bg-light">
+                                                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Cancelar</button>
+                                                    <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post">
+                                                        <input type="hidden" name="id" value="@item.IdSolicitud" />
+                                                        <button type="submit" class="btn btn-success px-4">
+                                                            <i class="bi bi-check-lg me-1"></i>Confirmar Validacion
+                                                        </button>
+                                                        <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm">
+                                                            <i class="bi bi-pencil me-1"></i>Editar
+                                                        </a>
+                                                    </form>
                                                 </div>
                                             </div>
                                         </div>
-                                    }
-                                    *@
-                                </td>
-                                <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
-                                <td>@(item.Manager?.ManagerName ?? "-")</td>
-                                <td>@(item.SubtipoObj?.Codigo ?? "-")</td>
-                            </tr>
-                        }
-                    }
-                    else
-                    {
-                        <tr>
-                            <td colspan="20" class="text-center py-4 text-muted">
-                                <i class="bi bi-inbox" style="font-size: 1.5rem;"></i><br />No hay datos disponibles.
+                                    </div>
+                                }
                             </td>
+                            <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
+                            <td>@(item.Manager?.ManagerName ?? "-")</td>
+                            <td>@(item.SubtipoObj?.Codigo ?? "-")</td>
                         </tr>
                     }
-                </tbody>
-            </table>
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="20" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox" style="font-size: 1.5rem;"></i><br />No hay datos disponibles.
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Solicitudes con Errores -->
+<div class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="section-header">
+            <div class="icon" style="background: linear-gradient(135deg, #c0392b, #e74c3c);">
+                <i class="bi bi-exclamation-triangle text-white" style="font-size: 1.1rem;"></i>
+            </div>
+            <div>
+                <h4>Solicitudes con Errores</h4>
+                <small class="text-muted">@(Model.SolicitudesConErrores?.Count ?? 0) registros con incidencias</small>
+            </div>
         </div>
+        <a asp-action="DescargarConErrores" class="btn btn-danger btn-sm btn-export">
+            <i class="bi bi-file-earmark-excel me-1"></i> Exportar Erroneas
+        </a>
     </div>
 
-    <!-- Solicitudes con Errores -->
-    <div class="mb-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <div class="section-header">
-                <div class="icon" style="background: linear-gradient(135deg, #c0392b, #e74c3c);">
-                    <i class="bi bi-exclamation-triangle text-white" style="font-size: 1.1rem;"></i>
-                </div>
-                <div>
-                    <h4>Solicitudes con Errores</h4>
-                    <small class="text-muted">@(Model.SolicitudesConErrores?.Count ?? 0) registros con incidencias</small>
-                </div>
-            </div>
-            <a asp-action="DescargarConErrores" class="btn btn-danger btn-sm btn-export">
-                <i class="bi bi-file-earmark-excel me-1"></i> Exportar Erroneas
-            </a>
-        </div>
-
-        <div class="table-container" style="max-height: 500px; overflow-y: auto; overflow-x: auto;">
-            <table id="tablaErrores" class="table table-hover mb-0 text-nowrap">
-                <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
-                    <tr>
-                        <th>Errores / Warnings</th>
-                        <th>Editar</th>
-                       <th data-sort-col="1" style="cursor:pointer; user-select:none;">Nombre empleado <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
-                        <th data-sort-col="2" style="cursor:pointer; user-select:none;">Nombre Manager <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
-                        <th>Request Subtype</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model.SolicitudesConErrores != null && Model.SolicitudesConErrores.Any())
+    <div class="table-container" style="max-height: 500px; overflow-y: auto; overflow-x: auto;">
+        <table id="tablaErrores" class="table table-hover mb-0">
+            <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                <tr>
+                    <th>Errores</th>
+                    <th>Acciones</th>
+                    <th data-sort-col="2" style="cursor:pointer; user-select:none;">Nombre empleado <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                    <th data-sort-col="3" style="cursor:pointer; user-select:none;">Nombre Manager <i class="sort-icon bi bi-arrow-down-up ms-1 opacity-50"></i></th>
+                    <th>Subtipo</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.SolicitudesConErrores != null && Model.SolicitudesConErrores.Any())
+                {
+                    foreach (var entry in Model.SolicitudesConErrores)
                     {
-                        foreach (var entry in Model.SolicitudesConErrores)
-                        {
-                            var item = entry.Solicitud;
-                            <tr>
-                                <td style="white-space: normal;">
-                                    <div class="d-flex flex-wrap gap-1">
-                                        @foreach (var err in entry.Errores)
+                        var item = entry.Solicitud;
+                        <tr>
+                            <td style="white-space: normal;">
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var err in entry.Errores)
+                                    {
+                                        @if (err.Severidad == "ERROR")
                                         {
-                                            if (err.Severidad == "ERROR")
-                                            {
-                                                <a tabindex="0" role="button" class="btn btn-sm btn-danger text-white"
-                                                       data-bs-toggle="popover" data-bs-trigger="focus"
-                                                       data-bs-title="Detalle del Error" data-bs-content="@err.Descripcion">
-                                                    <i class="bi bi-x-circle-fill"></i> 
-                                                </a>
-                                            }
-                                            else
-                                            {
-                                                <a tabindex="0" role="button" class="btn btn-sm btn-warning text-dark"
-                                                       data-bs-toggle="popover" data-bs-trigger="focus"
-                                                       data-bs-title="Advertencia" data-bs-content="@err.Descripcion">
-                                                    <i class="bi bi-exclamation-triangle-fill"></i>
-                                                </a>
-                                            }
-                                        }
-                                    </div>
-                                </td>
-                                
-                                <td>
-                                    <div class="d-flex gap-2">
-                                        <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm"
-                                               data-bs-toggle="tooltip" data-bs-placement="top"
-                                               data-bs-custom-class="custom-tooltip"
-                                               data-bs-title="Editar">
-                                            <i class="bi bi-pencil me-1"></i>
-                                        </a>
-        
-                                        @if (!string.IsNullOrEmpty(item.Empleado?.EmployeeEmail))
-                                        {
-                                            var fallos = entry.Errores.Where(e => e.Severidad == "ERROR").Select(e => $"- {e.Descripcion}");
-    
-                                            var fechaStr = item.detalles?.FechaInicio?.ToShortDateString() ?? "fecha no especificada";
-                                            var subtipoStr = item.SubtipoObj?.Codigo ?? "desconocido";
-    
-                                            //  asunto
-                                            var asunto = Uri.EscapeDataString($"Error en tu solicitud {subtipoStr} del {fechaStr}");
-    
-                                            //  cuerpo "del tipo {subtipo} con ID {id}"
-                                            var cuerpoCorreo = Uri.EscapeDataString($"Hola {item.Empleado.NombreEmpleado},\n\nTu solicitud del tipo {subtipoStr} con ID {item.IdSolicitud} del día {fechaStr} presenta los siguientes errores:\n\n{string.Join("\n", fallos)}\n\nPor favor revísalo.");
-
-                                            <a href="mailto:@item.Empleado.EmployeeEmail?subject=@asunto&body=@cuerpoCorreo"
-                                                   class="btn btn-outline-warning btn-sm" title="Abrir Outlook"
+                                            <a tabindex="0" role="button" class="btn btn-sm btn-danger text-white"
                                                    data-bs-toggle="tooltip" data-bs-placement="top"
-                                                   data-bs-custom-class="custom-tooltip"
-                                                   data-bs-title="Enviar Correo">
-                                                <i class="bi bi-envelope me-1"></i>
+                                                   data-bs-title="@err.Descripcion">
+                                                <i class="bi bi-x-circle-fill"></i>
                                             </a>
                                         }
-                                    </div>
-                                </td>
-                                <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
-                                <td>@(item.Manager?.ManagerName ?? "-")</td>
-                                <td>@(item.SubtipoObj?.Codigo ?? "-")</td>
-                            </tr>
-                        }
-                    }
-                    else
-                    {
-                        <tr>
-                            <td colspan="20" class="text-center py-4" style="color: #16a34a;">
-                                <i class="bi bi-check-circle" style="font-size: 1.5rem;"></i><br />
-                                <strong>Todas las solicitudes pasaron la validacion.</strong>
+                                        else
+                                        {
+                                            <a tabindex="0" role="button" class="btn btn-sm btn-warning text-dark"
+                                                   data-bs-toggle="tooltip" data-bs-placement="top"
+                                                   data-bs-title="@err.Descripcion">
+                                                <i class="bi bi-exclamation-triangle-fill"></i>
+                                            </a>
+                                        }
+                                    }
+                                </div>
                             </td>
+                                
+                            <td>
+
+                                <div class="d-flex gap-1 align-items-center flex-wrap">
+                                    <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm"
+                                           data-bs-toggle="tooltip" data-bs-placement="top"
+                                           data-bs-custom-class="custom-tooltip"
+                                           data-bs-title="Editar">
+                                        <i class="bi bi-pencil me-1"></i>
+                                    </a>
+        
+                                    @if (!string.IsNullOrEmpty(item.Empleado?.EmployeeEmail))
+                                    {
+                                        var fallos = entry.Errores.Select(e => $"- {e.Descripcion}");
+    
+                                        var fechaStr = item.detalles?.FechaInicio?.ToShortDateString() ?? "fecha no especificada";
+                                        var subtipoStr = item.SubtipoObj?.Codigo ?? "desconocido";
+    
+                                        //  asunto
+                                        var asunto = Uri.EscapeDataString($"Error en tu solicitud {subtipoStr} del {fechaStr}");
+    
+                                        //  cuerpo "del tipo {subtipo} con ID {id}"
+                                        var cuerpoCorreo = Uri.EscapeDataString($"Hola {item.Empleado.NombreEmpleado},\n\nTu solicitud del tipo {subtipoStr} con ID {item.IdSolicitud} del día {fechaStr} presenta los siguientes errores:\n\n{string.Join("\n", fallos)}\n\nPor favor revísalo.");
+
+                                        <a href="mailto:@item.Empleado.EmployeeEmail?subject=@asunto&body=@cuerpoCorreo"
+                                               class="btn btn-outline-warning btn-sm" title="Abrir Outlook"
+                                               data-bs-toggle="tooltip" data-bs-placement="top"
+                                               data-bs-custom-class="custom-tooltip"
+                                               data-bs-title="Enviar Correo">
+                                            <i class="bi bi-envelope me-1"></i>
+                                        </a>
+                                    }
+                                        
+                                    <span data-bs-toggle="tooltip"
+                                          data-bs-placement="top"
+                                          data-bs-custom-class="custom-tooltip"
+                                          data-bs-title="Ver Solicitud">
+
+                                        <button type="button"
+                                                class="btn btn-outline-info btn-sm"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#modalValidar-@item.IdSolicitud">
+                                            <i class="bi bi-eye me-1"></i>
+                                        </button>
+
+                                    </span>
+
+                                        
+                                </div>
+
+                                   
+                                @if (!item.Validada)
+                                {
+                                    <div class="modal fade" id="modalValidar-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarLabel-@item.IdSolicitud" aria-hidden="true">
+                                        <div class="modal-dialog modal-xl text-wrap" style="white-space: normal;">
+                                            <div class="modal-content">
+                                                <div class="modal-header bg-dark text-white">
+                                                    <h5 class="modal-title" id="modalValidarLabel-@item.IdSolicitud">
+                                                        <i class="bi bi-shield-check me-2"></i>Confirmar Validacion de Solicitud #@item.IdSolicitud
+                                                    </h5>
+                                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                </div>
+                                                <div class="modal-body text-start">
+                                                    <div class="row g-4">
+                                                        <div class="col-md-4">
+                                                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                                                <i class="bi bi-person me-1"></i>1. Datos del Empleado
+                                                            </h6>
+                                                            <p class="mb-1"><strong>Id Empleado:</strong> @item.IdEmpleado</p>
+                                                            <p class="mb-1"><strong>Nombre:</strong> @(item.Empleado?.NombreEmpleado ?? "-")</p>
+                                                            <p class="mb-1"><strong>Email:</strong> @(item.Empleado?.EmployeeEmail ?? "-")</p>
+                                                            <p class="mb-1"><strong>Payrule:</strong> @(item.Empleado?.CurrentEmployeePayrule ?? "-")</p>
+                                                        </div>
+                                                        <div class="col-md-4 border-start">
+                                                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                                                <i class="bi bi-person-badge me-1"></i>2. Datos del Manager
+                                                            </h6>
+                                                            <p class="mb-1"><strong>Manager ID:</strong> @item.ManagerID</p>
+                                                            <p class="mb-1"><strong>Nombre:</strong> @(item.Manager?.ManagerName ?? "-")</p>
+                                                            <p class="mb-1"><strong>Email:</strong> @(item.Manager?.ManagerEmail ?? "-")</p>
+                                                        </div>
+                                                        <div class="col-md-4 border-start">
+                                                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                                                <i class="bi bi-credit-card me-1"></i>3. Detalles de Pago
+                                                            </h6>
+                                                            <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
+                                                                
+                                                            <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
+                                                            <p class="mb-1"><strong>Codigo de Pago:</strong> @(item.detalles?.CodigoDePagoObj?.Codigo ?? "-")</p>
+                                                            <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours?.ToString("0.##") ?? "-")</p>
+                                                            <p class="mb-1"><strong>Hora Inicio:</strong> @(item.detalles?.HoraInicio?.ToString(@"hh\:mm") ?? "-")</p>
+                                                        </div>
+                                                        <div class="col-12 mt-3 p-3 rounded" style="background: #faf8fd;">
+                                                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                                                <i class="bi bi-info-circle me-1"></i>4. Informacion de la Solicitud
+                                                            </h6>
+                                                            <div class="row">
+                                                                <div class="col-md-4">
+                                                                    <p class="mb-1"><strong>Id Solicitud:</strong> @item.IdSolicitud</p>
+                                                                    <p class="mb-1"><strong>Subtipo:</strong> @(item.SubtipoObj?.Codigo ?? "-")</p>
+                                                                </div>
+                                                                <div class="col-md-4">
+                                                                    <p class="mb-1"><strong>Fecha Creacion:</strong> @(item.DateCreated?.ToShortDateString() ?? "-")</p>
+                                                                    <p class="mb-1"><strong>Fecha 1er Envio:</strong> @(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</p>
+                                                                </div>
+                                                                <div class="col-md-4">
+                                                                    <p class="mb-1"><strong>Estado Actual:</strong> @(item.CurrentRequestStatusObj?.Nombre ?? "-")</p>
+                                                                    @foreach (var w in entry.Errores.Where(e => e.Campo == "CurrentRequestStatus"))
+                                                                    {
+                                                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
+                                                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                        </small>
+                                                                    }
+                                                                    <p class="mb-1"><strong>Fecha Estado:</strong> @(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</p>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <div class="col-12 mt-3">
+                                                            <h6 class="fw-bold" style="color: #5200b3;">
+                                                                <i class="bi bi-chat-left-text me-1"></i>5. Comentarios / Notas
+                                                            </h6>
+                                                            <div class="p-2 bg-white @(entry.Errores.Any(e => e.Campo == "CommentsNotes" && e.Severidad == "ERROR") ? "border border-danger" : entry.Errores.Any(e => e.Campo == "CommentsNotes") ? "border border-warning" : "border") rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">
+                                                                @(string.IsNullOrEmpty(item.detalles?.CommentsNotes) ? "Sin comentarios registrados en la base de datos." : item.detalles.CommentsNotes)
+                                                            </div>
+                                                            @foreach (var w in entry.Errores.Where(e => e.Campo == "CommentsNotes"))
+                                                            {
+                                                                <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
+                                                                    <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                </small>
+                                                            }
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer bg-light">
+                                                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Cancelar</button>
+                                                    <form asp-controller="SolicitudesPendientes" asp-action="Validar" method="post">
+                                                        <input type="hidden" name="id" value="@item.IdSolicitud" />
+                                                        <button type="submit" class="btn btn-success px-4">
+                                                            <i class="bi bi-check-lg me-1"></i>Confirmar Validacion
+                                                        </button>
+                                                        <a asp-action="Edit" asp-route-id="@item.IdSolicitud" class="btn btn-outline-primary btn-sm">
+                                                            <i class="bi bi-pencil me-1"></i>Editar
+                                                        </a>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                    
+
+                            </td>
+                            <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
+                            <td>@(item.Manager?.ManagerName ?? "-")</td>
+                            <td>@(item.SubtipoObj?.Codigo ?? "-")</td>
                         </tr>
                     }
-                </tbody>
-            </table>
-        </div>
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="20" class="text-center py-4" style="color: #16a34a;">
+                            <i class="bi bi-check-circle" style="font-size: 1.5rem;"></i><br />
+                            <strong>Todas las solicitudes pasaron la validacion.</strong>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     </div>
+</div>
 </div>
 
 @section Scripts {
     <script>
+        function applySort(table, tbody, colIdx, dir) {
+            table.querySelectorAll('th[data-sort-col]').forEach(h => {
+                h.setAttribute('data-dir', 'none');
+                h.querySelector('.sort-icon').className = 'sort-icon bi bi-arrow-down-up ms-1 opacity-50';
+            });
+            const th = table.querySelector(`th[data-sort-col="${colIdx}"]`);
+            if (!th) return;
+            th.setAttribute('data-dir', dir);
+            th.querySelector('.sort-icon').className = dir === 'asc'
+                ? 'sort-icon bi bi-sort-alpha-down ms-1 text-warning'
+                : 'sort-icon bi bi-sort-alpha-up-alt ms-1 text-warning';
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            rows.sort((a, b) => {
+                const aVal = (a.cells[colIdx]?.innerText || '').trim().toLowerCase();
+                const bVal = (b.cells[colIdx]?.innerText || '').trim().toLowerCase();
+                return dir === 'asc' ? aVal.localeCompare(bVal, 'es') : bVal.localeCompare(aVal, 'es');
+            });
+            rows.forEach(row => tbody.appendChild(row));
+        }
+
         function initSortableTable(tableId) {
             const table = document.getElementById(tableId);
             if (!table) return;
             const tbody = table.querySelector('tbody');
+
+            // Restore saved sort from sessionStorage
+            const saved = sessionStorage.getItem('sort_' + tableId);
+            if (saved) {
+                const { col, dir } = JSON.parse(saved);
+                applySort(table, tbody, col, dir);
+            }
+
             table.querySelectorAll('th[data-sort-col]').forEach(th => {
                 const colIdx = parseInt(th.getAttribute('data-sort-col'));
                 th.addEventListener('click', () => {
                     const currentDir = th.getAttribute('data-dir') || 'none';
                     const newDir = currentDir === 'asc' ? 'desc' : 'asc';
-                    table.querySelectorAll('th[data-sort-col]').forEach(h => {
-                        h.setAttribute('data-dir', 'none');
-                        h.querySelector('.sort-icon').className = 'sort-icon bi bi-arrow-down-up ms-1 opacity-50';
-                    });
-                    th.setAttribute('data-dir', newDir);
-                    th.querySelector('.sort-icon').className = newDir === 'asc'
-                        ? 'sort-icon bi bi-sort-alpha-down ms-1 text-warning'
-                        : 'sort-icon bi bi-sort-alpha-up-alt ms-1 text-warning';
-                    const rows = Array.from(tbody.querySelectorAll('tr'));
-                    rows.sort((a, b) => {
-                        const aVal = (a.cells[colIdx]?.innerText || '').trim().toLowerCase();
-                        const bVal = (b.cells[colIdx]?.innerText || '').trim().toLowerCase();
-                        return newDir === 'asc' ? aVal.localeCompare(bVal, 'es') : bVal.localeCompare(aVal, 'es');
-                    });
-                    rows.forEach(row => tbody.appendChild(row));
+                    applySort(table, tbody, colIdx, newDir);
+                    sessionStorage.setItem('sort_' + tableId, JSON.stringify({ col: colIdx, dir: newDir }));
                 });
             });
         }
@@ -341,9 +486,7 @@
             initSortableTable('tablaValidas');
             initSortableTable('tablaErrores');
 
-            // 1. Iniciamos los popovers de Bootstrap
-            const popoverTriggerList = document.querySelectorAll('[data-bs-toggle="popover"]');
-            const popoverList = [...popoverTriggerList].map(popoverTriggerEl => new bootstrap.Popover(popoverTriggerEl));
+           
 
             // 2. Lógica precisa de descarga
             const exportButtons = document.querySelectorAll('.btn-export');

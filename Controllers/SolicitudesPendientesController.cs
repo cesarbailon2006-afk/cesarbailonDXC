@@ -103,9 +103,20 @@ namespace ProyectoExcel.Controllers
             var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
             var viewModel = new SolicitudesPendientesViewModel();
 
+            //  Validar TODOS los comentarios de golpe
+            var erroresIALote = await _validator.ValidarComentariosLoteAsync(solicitudes);
+
             var validacionesTasks = solicitudes.Select(async s =>
             {
+                // Validaciones locales 
                 var errores = await _validator.ValidarAsync(s);
+
+                // Juntar con los errores de IA 
+                if (erroresIALote.TryGetValue(s.IdSolicitud, out var erroresIA))
+                {
+                    errores.AddRange(erroresIA);
+                }
+
                 return new { Solicitud = s, Errores = errores };
             });
 
@@ -113,11 +124,9 @@ namespace ProyectoExcel.Controllers
 
             foreach (var resultado in resultados)
             {
-                // Una solicitud va a "con errores" si el validador devolvio
-                // CUALQUIER error, independientemente de su severidad (ERROR,
-                // WARNING, INFO...). Solo las que tienen lista totalmente vacia
-                // pasan a "validas".
-                var tieneErrores = resultado.Errores.Any();
+                // FMT-022 (SUBMITTED → se aprueba al confirmar) no se considera
+                // un bloqueante real: si es el unico error, la solicitud va a validas.
+                var tieneErrores = resultado.Errores.Any(e => e.Codigo != "FMT-022");
 
                 if (tieneErrores)
                 {
@@ -140,7 +149,8 @@ namespace ProyectoExcel.Controllers
             return View(viewModel);
         }
 
-     
+
+        [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
             var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
@@ -151,16 +161,25 @@ namespace ProyectoExcel.Controllers
             var subtiposDesdeBD = await _subtipoDAO.ObtenerTodosAsync();
 
             ViewBag.Estados = new SelectList(estadosDesdeBD, "IdCurrentRequestStatus", "Nombre", solicitud.IdCurrentRequestStatus);
-            ViewBag.Subtipos = new SelectList(subtiposDesdeBD, "IdSubtipo", "Codigo", solicitud.IdSubtipo); // NUEVO
+            ViewBag.Subtipos = new SelectList(subtiposDesdeBD, "IdSubtipo", "Codigo", solicitud.IdSubtipo);
 
             var idCodigoActual = solicitud.detalles?.IdCodigoDePago;
             ViewBag.CodigosPago = new SelectList(codigosDesdeBD, "IdCodigoDePago", "Codigo", idCodigoActual);
 
             await CargarBloqueosHorasAsync(subtiposDesdeBD, codigosDesdeBD);
 
+            // --- VALIDACIONES AL CARGAR LA PÁGINA ---
+
+            // 1. Validación Local C# (Fechas, Horas)
             var errores = await _validator.ValidarAsync(solicitud);
-            ViewBag.Warnings = errores.Where(e => e.Severidad == "WARNING").ToList();
-            ViewBag.Errores = errores.Where(e => e.Severidad == "ERROR").ToList();
+
+            // 2. Validación IA (Individual y directa)
+            var erroresIA = await _validator.ValidarComentarioIndividualAsync(solicitud);
+            errores.AddRange(erroresIA);
+
+            // 3. Pasarlos a la vista (usando ToUpper() por si hay diferencias de mayúsculas/minúsculas en BD)
+            ViewBag.Warnings = errores.Where(e => e.Severidad?.Trim().ToUpper() == "WARNING").ToList();
+            ViewBag.Errores = errores.Where(e => e.Severidad?.Trim().ToUpper() == "ERROR").ToList();
 
             return View(solicitud);
         }
@@ -171,22 +190,27 @@ namespace ProyectoExcel.Controllers
         {
             if (id != solicitud.IdSolicitud) return NotFound();
 
-            // Parsear HoraInicio desde los campos del formulario en formato 12h (AM/PM)
             if (solicitud.detalles != null)
             {
                 var horaStr = Request.Form["HoraInicioHora"].ToString();
                 var minStr = Request.Form["HoraInicioMin"].ToString();
                 var ampmStr = Request.Form["HoraInicioAmPm"].ToString();
 
-                if (int.TryParse(horaStr, out int hora12) &&
-                    int.TryParse(minStr, out int minuto) &&
-                    !string.IsNullOrEmpty(ampmStr))
+                if (Request.Form["HoraInicioActiva"].ToString().Contains("true"))
                 {
-                    int hora24 = hora12 == 12 ? 0 : hora12;
-                    if (ampmStr.Equals("PM", StringComparison.OrdinalIgnoreCase)) hora24 += 12;
-                    solicitud.detalles.HoraInicio = new TimeSpan(hora24, minuto, 0);
+                    if (int.TryParse(horaStr, out int hora12) &&
+                        int.TryParse(minStr, out int minuto) &&
+                        !string.IsNullOrEmpty(ampmStr))
+                    {
+                        int hora24 = hora12 == 12 ? 0 : hora12;
+                        if (ampmStr.Equals("PM", StringComparison.OrdinalIgnoreCase)) hora24 += 12;
+                        solicitud.detalles.HoraInicio = new TimeSpan(hora24, minuto, 0);
+                    }
                 }
-                // Si no se puede parsear, dejamos HoraInicio como vino del binding (TimeSpan.Zero por defecto)
+                else
+                {
+                    solicitud.detalles.HoraInicio = null;
+                }
             }
 
             try
@@ -210,10 +234,18 @@ namespace ProyectoExcel.Controllers
 
                 await CargarBloqueosHorasAsync(subtiposDesdeBD, codigosDesdeBD);
 
+                // --- RECARGAR VALIDACIONES SI HAY ERROR AL GUARDAR ---
+                var errores = await _validator.ValidarAsync(solicitud);
+
+                var erroresIA = await _validator.ValidarComentarioIndividualAsync(solicitud);
+                errores.AddRange(erroresIA);
+
+                ViewBag.Warnings = errores.Where(e => e.Severidad?.Trim().ToUpper() == "WARNING").ToList();
+                ViewBag.Errores = errores.Where(e => e.Severidad?.Trim().ToUpper() == "ERROR").ToList();
+
                 return View(solicitud);
             }
         }
-
         [HttpPost]
         public async Task<IActionResult> Validar(int id)
         {
@@ -240,11 +272,22 @@ namespace ProyectoExcel.Controllers
             {
                 var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
                 var idsValidas = new List<int>();
+
+                // 1. Validar TODOS los comentarios en lote usando la IA (Igual que en el Index)
+                var erroresIALote = await _validator.ValidarComentariosLoteAsync(solicitudes);
+
                 foreach (var s in solicitudes)
                 {
+                    // 2. Validaciones locales (Fechas, Formatos, etc.)
                     var errores = await _validator.ValidarAsync(s);
-                    // Solo se considera valida si NO tiene ningun error (de
-                    // cualquier severidad: ERROR, WARNING, INFO...).
+
+                    // 3. Juntar con los errores de comentarios de la IA
+                    if (erroresIALote.TryGetValue(s.IdSolicitud, out var erroresIA))
+                    {
+                        errores.AddRange(erroresIA);
+                    }
+
+                    // Solo se considera valida si NO tiene NINGÚN error (ni local, ni de IA)
                     if (!errores.Any())
                     {
                         idsValidas.Add(s.IdSolicitud);
@@ -267,7 +310,6 @@ namespace ProyectoExcel.Controllers
                 return RedirectToAction(nameof(Index));
             }
         }
-
         [HttpGet]
         public async Task<IActionResult> DescargarConErrores()
         {
@@ -275,12 +317,22 @@ namespace ProyectoExcel.Controllers
             {
                 var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
                 var idsConErrores = new List<int>();
+
+                // 1. Validar TODOS los comentarios en lote usando la IA
+                var erroresIALote = await _validator.ValidarComentariosLoteAsync(solicitudes);
+
                 foreach (var s in solicitudes)
                 {
+                    // 2. Validaciones locales
                     var errores = await _validator.ValidarAsync(s);
-                    // Se incluye en "con errores" si hay CUALQUIER error,
-                    // incluidos warnings, para mantener consistencia con la
-                    // particion mostrada en Index.
+
+                    // 3. Juntar con los errores de la IA
+                    if (erroresIALote.TryGetValue(s.IdSolicitud, out var erroresIA))
+                    {
+                        errores.AddRange(erroresIA);
+                    }
+
+                    // Se incluye en "con errores" si hay CUALQUIER error (local o de IA)
                     if (errores.Any())
                     {
                         idsConErrores.Add(s.IdSolicitud);
@@ -303,6 +355,30 @@ namespace ProyectoExcel.Controllers
                 TempData["Error"] = $"Error al generar el Excel: {ex.Message}";
                 return RedirectToAction(nameof(Index));
             }
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> ValidarTodas(List<int> ids)
+        {
+            if (ids != null && ids.Any())
+            {
+                foreach (var id in ids)
+                {
+                    var solicitud = await _solicitudDAO.ObtenerPorIdAsync(id);
+
+                    // Lógica original de validación: si está en SUBMITTED, pasa a APPROVED
+                    if (solicitud?.CurrentRequestStatusObj?.Nombre?.Equals("SUBMITTED", StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        await _solicitudDAO.ActualizarEstadoAsync(id, "APPROVED");
+                    }
+
+                    // Validamos la solicitud individual
+                    await _solicitudDAO.ValidarSolicitudAsync(id);
+                }
+            }
+
+            // Recargamos la vista
+            return RedirectToAction(nameof(Index));
         }
     }
 }

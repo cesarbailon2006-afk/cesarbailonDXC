@@ -116,14 +116,7 @@ public class Validador_solicitud
             }
         }
 
-        try
-        {
-            errores.AddRange(await ValidarAsync_Comment(s));
-        }
-        catch
-        {
-            // Silenciar caídas del motor Python
-        }
+       
 
         return errores;
     }
@@ -514,14 +507,14 @@ public class Validador_solicitud
     {
         if (s.detalles == null)
             return true;
-        return s.detalles.HoraInicio == TimeSpan.Zero;
+        return (s.detalles.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero;
     }
 
     private bool EvalCatHoraInicioNoRequerida(Solicitud s)
     {
         if (s.detalles == null)
             return false;
-        return s.detalles.HoraInicio != TimeSpan.Zero;
+        return (s.detalles.HoraInicio ?? TimeSpan.Zero) != TimeSpan.Zero;
     }
 
     private bool EvalCatAmountMaxHoras(ReglaCategoria regla, Solicitud s)
@@ -535,10 +528,10 @@ public class Validador_solicitud
 
     private bool EvalCatHoraEnRango(ReglaCategoria regla, Solicitud s)
     {
-        if (s.detalles == null || s.detalles.HoraInicio == TimeSpan.Zero)
-            return false; 
+        if (s.detalles == null || (s.detalles.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero)
+            return false;
 
-        var hora = s.detalles.HoraInicio;
+        var hora = s.detalles.HoraInicio!.Value;
 
         if (!TimeSpan.TryParse(regla.Parametro1, out var inicio) ||
             !TimeSpan.TryParse(regla.Parametro2, out var fin))
@@ -549,10 +542,10 @@ public class Validador_solicitud
 
     private bool EvalCatHoraEnRangoNocturno(ReglaCategoria regla, Solicitud s)
     {
-        if (s.detalles == null || s.detalles.HoraInicio == TimeSpan.Zero)
+        if (s.detalles == null || (s.detalles.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero)
             return false;
 
-        var hora = s.detalles.HoraInicio;
+        var hora = s.detalles.HoraInicio!.Value;
 
         if (!TimeSpan.TryParse(regla.Parametro1, out var inicioNoche) ||
             !TimeSpan.TryParse(regla.Parametro2, out var finNoche))
@@ -646,29 +639,77 @@ public class Validador_solicitud
     /// dependen del resultado de CMT-001/CMT-002), pero los codigos, mensajes,
     /// severidades y prefijos de codigo se externalizan a la BD.
     /// </summary>
-    public async Task<List<ValidationError>> ValidarAsync_Comment(Solicitud s)
+    public async Task<Dictionary<int, List<ValidationError>>> ValidarComentariosLoteAsync(List<Solicitud> solicitudes)
     {
-        var errores = new List<ValidationError>();
-        var textoComentario = s.detalles?.CommentsNotes ?? string.Empty;
+        var resultados = new Dictionary<int, List<ValidationError>>();
+        var listaComentarios = new List<string>();
 
+        // 1. Extraemos los comentarios manteniendo el orden exacto de las solicitudes
+        foreach (var s in solicitudes)
+        {
+            resultados[s.IdSolicitud] = new List<ValidationError>();
+            listaComentarios.Add(s.detalles?.CommentsNotes ?? string.Empty);
+        }
+
+        // 2. LLAMADA HTTP MASIVA A LA API DE PYTHON
         try
         {
-            var response = await _httpClient.PostAsJsonAsync("/validar-comentario", new { texto = textoComentario });
+            var requestPayload = new { comentarios = listaComentarios };
+            var response = await _httpClient.PostAsJsonAsync("/validar-comentarios-lote", requestPayload);
 
             if (response.IsSuccessStatusCode)
             {
-                var erroresIA = await response.Content.ReadFromJsonAsync<List<ValidationError>>();
-                if (erroresIA != null && erroresIA.Any())
+                // Recibimos una lista de listas de errores (ej: [[error1], [], [error2, error3]])
+                var erroresIA = await response.Content.ReadFromJsonAsync<List<List<ValidationError>>>();
+
+                if (erroresIA != null && erroresIA.Count == solicitudes.Count)
                 {
-                    errores.AddRange(erroresIA);
+                    // Asignamos los errores devueltos a la solicitud correspondiente
+                    for (int i = 0; i < solicitudes.Count; i++)
+                    {
+                        var idSolicitud = solicitudes[i].IdSolicitud;
+                        if (erroresIA[i] != null && erroresIA[i].Any())
+                        {
+                            resultados[idSolicitud].AddRange(erroresIA[i]);
+                        }
+                    }
                 }
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            // Silenciado intencionadamente si falla
+            // Se silencia intencionadamente si el servidor de Python está caído
         }
 
-        return errores;
+        return resultados;
+    }
+    /// <summary>
+    /// Valida un único comentario directamente contra el endpoint original.
+    /// Ideal para usar en la vista de Edición (Edit) donde solo hay 1 solicitud.
+    /// </summary>
+    public async Task<List<ValidationError>> ValidarComentarioIndividualAsync(Solicitud s)
+    {
+        var textoComentario = s.detalles?.CommentsNotes ?? string.Empty;
+
+        var cacheKey = "CmtApi_" + textoComentario.GetHashCode().ToString("X");
+        var cached = await _cache.GetOrCreateAsync(cacheKey, async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            try
+            {
+                var response = await _httpClient.PostAsJsonAsync("/validar-comentario", new { texto = textoComentario });
+                if (response.IsSuccessStatusCode)
+                {
+                    return await response.Content.ReadFromJsonAsync<List<ValidationError>>() ?? new List<ValidationError>();
+                }
+            }
+            catch
+            {
+                // Silenciado intencionadamente si falla (timeout, red, etc.)
+            }
+            return new List<ValidationError>();
+        });
+
+        return cached ?? new List<ValidationError>();
     }
 }

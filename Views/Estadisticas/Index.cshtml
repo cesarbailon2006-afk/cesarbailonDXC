@@ -1,7 +1,10 @@
 ﻿@model List<ProyectoExcel.Models.Empleado>
 
 @{
-    ViewData["Title"] = "Estadísticas de Trabajadores";
+    ViewData["Title"] = "Estadísticas";
+    var empresas = ViewBag.Empresas as List<string> ?? new List<string>();
+    var tabActiva = Context.Request.Query["tab"].ToString();
+    var esEmpresa = tabActiva == "empresas";
 }
 
 <div class="container-fluid mt-4">
@@ -11,52 +14,153 @@
                 <i class="bi bi-bar-chart-fill text-white" style="font-size: 1.1rem;"></i>
             </div>
             <div>
-                <h4 class="mb-0">Estadísticas por Trabajador</h4>
-                <small class="text-muted">Seleccione un empleado para ver sus analíticas</small>
+                <h4 class="mb-0">Estadísticas</h4>
+                <small class="text-muted">Consulte analíticas por trabajador o por empresa</small>
             </div>
         </div>
     </div>
 
-    <div class="card shadow-sm">
-        <div class="card-body p-0">
-            <div class="table-container" style="max-height: 600px; overflow-y: auto;">
-                <table class="table table-hover mb-0">
-                    <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
-                        <tr>
-                            <th>ID</th>
-                            <th>Nombre del Empleado</th>
-                            <th>Email</th>
-                            <th>Empresa (Payrule)</th>
-                            <th class="text-center">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @if (Model != null && Model.Any())
-                        {
-                            foreach (var emp in Model)
-                            {
+    <ul class="nav nav-tabs mb-3" id="tabEstadisticas" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(esEmpresa ? "" : "active") fw-bold" id="tab-trabajadores" data-bs-toggle="tab" data-bs-target="#panel-trabajadores" type="button" role="tab">
+                <i class="bi bi-people-fill me-1"></i> Por Trabajador
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(esEmpresa ? "active" : "") fw-bold" id="tab-empresas" data-bs-toggle="tab" data-bs-target="#panel-empresas" type="button" role="tab">
+                <i class="bi bi-building me-1"></i> Por Empresa
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="tabEstadisticasContent">
+        @* ===== TAB TRABAJADORES ===== *@
+        <div class="tab-pane fade @(esEmpresa ? "" : "show active")" id="panel-trabajadores" role="tabpanel">
+            <div class="card shadow-sm">
+                <div class="card-body pb-0">
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                <input type="text" id="buscadorEmpleado" class="form-control" placeholder="Buscar por nombre de empleado..." />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-container" style="max-height: 600px; overflow-y: auto;">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                                 <tr>
-                                    <td>@emp.IdEmpleado</td>
-                                    <td class="fw-bold">@emp.NombreEmpleado</td>
-                                    <td>@emp.EmployeeEmail</td>
-                                    <td><span class="badge bg-light text-dark border">@emp.CurrentEmployeePayrule</span></td>
-                                    <td class="text-center">
-                                        <a asp-action="Detalle" asp-route-id="@emp.IdEmpleado" class="btn btn-primary btn-sm rounded-pill px-3">
-                                            <i class="bi bi-graph-up me-1"></i> Ver Estadísticas
-                                        </a>
-                                    </td>
+                                    <th>ID</th>
+                                    <th>Nombre del Empleado</th>
+                                    <th>Email</th>
+                                    <th class="text-center">Acciones</th>
                                 </tr>
-                            }
-                        }
-                        else
-                        {
-                            <tr>
-                                <td colspan="5" class="text-center py-4 text-muted">No se encontraron empleados en la base de datos.</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+                            </thead>
+                            <tbody id="tablaEmpleados">
+                                @if (Model != null && Model.Any())
+                                {
+                                    foreach (var emp in Model)
+                                    {
+                                        <tr style="cursor: pointer;" onclick="window.location.href='@Url.Action("Detalle", new { id = emp.IdEmpleado })'">
+                                            <td>@emp.IdEmpleado</td>
+                                            <td class="fw-bold nombre-empleado">@emp.NombreEmpleado</td>
+                                            <td>@emp.EmployeeEmail</td>
+                                            <td class="text-center">
+                                                <a asp-action="Detalle" asp-route-id="@emp.IdEmpleado" class="btn btn-primary btn-sm rounded-pill px-3" onclick="event.stopPropagation();">
+                                                    <i class="bi bi-graph-up me-1"></i> Ver Estadísticas
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="4" class="text-center py-4 text-muted">No se encontraron empleados en la base de datos.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* ===== TAB EMPRESAS ===== *@
+        <div class="tab-pane fade @(esEmpresa ? "show active" : "")" id="panel-empresas" role="tabpanel">
+            <div class="card shadow-sm">
+                <div class="card-body pb-0">
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                <input type="text" id="buscadorEmpresa" class="form-control" placeholder="Buscar por nombre de empresa..." />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-container" style="max-height: 600px; overflow-y: auto;">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                                <tr>
+                                    <th>Nombre de la Empresa</th>
+                                    <th class="text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaEmpresas">
+                                @if (empresas.Any())
+                                {
+                                    foreach (var empresa in empresas.OrderBy(e => e))
+                                    {
+                                        <tr style="cursor: pointer;" onclick="window.location.href='@Url.Action("DetalleEmpresa", new { nombre = empresa })'">
+                                            <td class="fw-bold nombre-empresa">@empresa</td>
+                                            <td class="text-center">
+                                                <a asp-action="DetalleEmpresa" asp-route-nombre="@empresa" class="btn btn-primary btn-sm rounded-pill px-3" onclick="event.stopPropagation();">
+                                                    <i class="bi bi-graph-up me-1"></i> Ver Estadísticas
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="2" class="text-center py-4 text-muted">No se encontraron empresas en la base de datos.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.getElementById('buscadorEmpleado').addEventListener('input', function () {
+            var filtro = this.value.toLowerCase();
+            var filas = document.querySelectorAll('#tablaEmpleados tr');
+            filas.forEach(function (fila) {
+                var nombre = fila.querySelector('.nombre-empleado');
+                if (nombre) {
+                    fila.style.display = nombre.textContent.toLowerCase().includes(filtro) ? '' : 'none';
+                }
+            });
+        });
+        document.getElementById('buscadorEmpresa').addEventListener('input', function () {
+            var filtro = this.value.toLowerCase();
+            var filas = document.querySelectorAll('#tablaEmpresas tr');
+            filas.forEach(function (fila) {
+                var nombre = fila.querySelector('.nombre-empresa');
+                if (nombre) {
+                    fila.style.display = nombre.textContent.toLowerCase().includes(filtro) ? '' : 'none';
+                }
+            });
+        });
+    </script>
+}
