@@ -1,0 +1,80 @@
+@model ProyectoExcel.Models.ReglasAdminViewModel
+
+@{
+    var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
+}
+
+<div class="modal fade" id="modalCrearComentario" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form asp-action="CrearComentario" method="post" class="form-ajax form-crear" data-tipo="comentario">
+                @Html.AntiForgeryToken()
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Nueva regla de comentarios</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Codigo <span class="text-danger">*</span></label>
+                            <input type="text" name="Codigo" class="form-control" placeholder="CMT-050" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Severidad <span class="text-danger">*</span></label>
+                            <select name="Severidad" class="form-select" required>
+                                @foreach (var sev in severidades)
+                                {
+                                    <option value="@sev">@sev</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Orden <small class="text-muted">(0 = al final)</small></label>
+                            <input type="number" name="Orden" class="form-control" value="0" min="0" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Campo <span class="text-danger">*</span></label>
+                            <input type="text" name="Campo" class="form-control" value="CommentsNotes" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Tabla logica <span class="text-danger">*</span></label>
+                            <input type="text" name="Tabla" class="form-control" value="DetalleSolicitud" required />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Tipo de validacion <span class="text-danger">*</span></label>
+                            <select name="TipoValidacion" class="form-select tipo-selector" required>
+                                <option value="">-- elegir --</option>
+                                @foreach (var tipo in Model.TiposComentario)
+                                {
+                                    <option value="@tipo">@tipo</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Descripcion <span class="text-danger">*</span></label>
+                            <input type="text" name="Descripcion" class="form-control" placeholder="Mensaje al manager cuando esta regla falla" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Parametro 1</label>
+                            <input type="text" name="Parametro1" class="form-control parametro1-input" placeholder="(vacio = sin parametro)" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Parametro 2</label>
+                            <input type="text" name="Parametro2" class="form-control parametro2-input" placeholder="(vacio = sin parametro)" />
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="crear-cmt-activa" name="Activa" value="true" checked />
+                                <label class="form-check-label" for="crear-cmt-activa">Activa al crear</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i>Crear regla</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

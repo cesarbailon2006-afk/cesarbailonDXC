@@ -242,6 +242,27 @@ public static class TipoReglaMetadata
     };
 
     // =========================================================
+    // REGLAS DE COMENTARIOS (tabla ReglasComentario)
+    // =========================================================
+
+    private static readonly Dictionary<string, TipoReglaInfo> Comentarios = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["COMMENT_OBLIGATORIO"] = new() { TipoValidacion = "COMMENT_OBLIGATORIO" },
+        ["COMMENT_EMPRESA_VALIDA"] = new() { TipoValidacion = "COMMENT_EMPRESA_VALIDA" },
+        ["COMMENT_DESCRIPCION_REQUERIDA"] = new() { TipoValidacion = "COMMENT_DESCRIPCION_REQUERIDA" },
+
+        ["COMMENT_PREFIJO_CODIGO"] = new()
+        {
+            TipoValidacion = "COMMENT_PREFIJO_CODIGO",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Prefijos validos (separados por | )",
+            PlaceholderP1 = "ES1-|PT1",
+            Nivel = NivelSeguridadEdicion.Precaucion,
+            Advertencia = "Los prefijos se comparan al inicio de cada token. Espacios o caracteres extra los invalidan."
+        }
+    };
+
+    // =========================================================
     // CODIGOS BLOQUEADOS (inmutables aunque su tipo sea editable)
     //
     // Anadir aqui los codigos especificos (tabla ReglasValidacion.Codigo o
@@ -269,6 +290,18 @@ public static class TipoReglaMetadata
 
     public static TipoReglaInfo InfoCategoria(string tipo) =>
         Categorias.TryGetValue(tipo ?? string.Empty, out var info) ? info : Vacio;
+
+    public static TipoReglaInfo InfoComentario(string tipo) =>
+        Comentarios.TryGetValue(tipo ?? string.Empty, out var info) ? info : Vacio;
+
+    /// <summary>Nombres de todos los tipos conocidos para reglas generales.</summary>
+    public static IEnumerable<string> TiposGenerales => Generales.Keys.OrderBy(k => k);
+
+    /// <summary>Nombres de todos los tipos conocidos para reglas de categoria.</summary>
+    public static IEnumerable<string> TiposCategoria => Categorias.Keys.OrderBy(k => k);
+
+    /// <summary>Nombres de todos los tipos conocidos para reglas de comentarios.</summary>
+    public static IEnumerable<string> TiposComentario => Comentarios.Keys.OrderBy(k => k);
 
     /// <summary>
     /// Devuelve true si la regla esta bloqueada para edicion por cualquiera

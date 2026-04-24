@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using ProyectoExcel.Filters;
 using ProyectoExcel.Models;
@@ -7,42 +8,34 @@ using ProyectoExcel.Services;
 namespace ProyectoExcel.Controllers
 {
     /// <summary>
-    /// Administracion de las reglas de validacion.
-    /// Permite activar/desactivar, cambiar severidad y editar parametros
-    /// tanto de las reglas genericas (ReglasValidacion) como de las reglas
-    /// por categoria (ReglasCategoria). El filtro [Autenticado] asegura que
-    /// solo managers con sesion valida puedan entrar.
-    ///
-    /// Cada accion POST admite dos modos:
-    ///  - Envio normal (form post)  -> redirect a Index con TempData (fallback sin JS).
-    ///  - Envio AJAX (fetch)        -> JSON con { ok, mensaje, tipo }
-    ///                                  para que la vista actualice in-place
-    ///                                  sin recargar ni perder el scroll o la pestana.
-    ///
-    /// Antes de cualquier UPDATE se consulta TipoReglaMetadata.EsBloqueada(...)
-    /// y si la regla esta bloqueada por tipo (SoloLectura) o por codigo
-    /// (CodigosBloqueados) se rechaza con 200 OK + { ok: false, ... }.
+    /// Administracion CRUD de las reglas de validacion (generales, por categoria y de comentarios).
+    /// Cada cambio se registra en ReglasAuditoria con ManagerID, JSON antes/despues y accion.
     /// </summary>
     [Autenticado]
     public class ReglasController : Controller
     {
+        private const string TablaGeneral = "GENERAL";
+        private const string TablaCategoria = "CATEGORIA";
+        private const string TablaComentario = "COMENTARIO";
+
         private readonly ReglaValidacionDAO _reglaDAO;
         private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
         private readonly ReglaComentarioDAO _reglaComentarioDAO;
+        private readonly ReglaAuditoriaDAO _auditoriaDAO;
 
-        // Lista blanca para evitar que alguien mande un valor arbitrario
-        // al endpoint de severidad (aunque el select lo limita, el POST no).
         private static readonly HashSet<string> SeveridadesValidas =
             new(ReglasAdminViewModel.SeveridadesDisponibles, StringComparer.OrdinalIgnoreCase);
 
         public ReglasController(
             ReglaValidacionDAO reglaDAO,
             ReglaCategoriaDAO reglaCategoriaDAO,
-            ReglaComentarioDAO reglaComentarioDAO)
+            ReglaComentarioDAO reglaComentarioDAO,
+            ReglaAuditoriaDAO auditoriaDAO)
         {
             _reglaDAO = reglaDAO;
             _reglaCategoriaDAO = reglaCategoriaDAO;
             _reglaComentarioDAO = reglaComentarioDAO;
+            _auditoriaDAO = auditoriaDAO;
         }
 
         public async Task<IActionResult> Index()
@@ -51,13 +44,14 @@ namespace ProyectoExcel.Controllers
             {
                 Generales = await _reglaDAO.ObtenerTodasAsync(),
                 Categoria = await _reglaCategoriaDAO.ObtenerTodasAsync(),
-                Comentarios = await _reglaComentarioDAO.ObtenerTodasAsync()
+                Comentarios = await _reglaComentarioDAO.ObtenerTodasAsync(),
+                Auditoria = await _auditoriaDAO.ObtenerRecientesAsync(50)
             };
             return View(vm);
         }
 
         // =========================================================
-        // REGLAS GENERALES (ReglasValidacion)
+        // REGLAS GENERALES
         // =========================================================
 
         [HttpPost]
@@ -67,7 +61,13 @@ namespace ProyectoExcel.Controllers
             var (regla, error) = await CargarGeneralSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
+            var antes = Serializar(regla);
             var ok = await _reglaDAO.ActualizarActivaAsync(id, activa);
+            if (ok)
+            {
+                regla.Activa = activa;
+                await Auditar(TablaGeneral, id, regla.Codigo, "TOGGLE", antes, Serializar(regla));
+            }
             return Resultado(ok,
                 activa ? $"Regla #{id} activada." : $"Regla #{id} desactivada.",
                 $"No se pudo actualizar la regla #{id}.");
@@ -83,9 +83,16 @@ namespace ProyectoExcel.Controllers
             var (regla, error) = await CargarGeneralSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
-            var ok = await _reglaDAO.ActualizarSeveridadAsync(id, severidad.ToUpperInvariant());
+            var antes = Serializar(regla);
+            var nuevaSeveridad = severidad!.ToUpperInvariant();
+            var ok = await _reglaDAO.ActualizarSeveridadAsync(id, nuevaSeveridad);
+            if (ok)
+            {
+                regla.Severidad = nuevaSeveridad;
+                await Auditar(TablaGeneral, id, regla.Codigo, "SEVERIDAD", antes, Serializar(regla));
+            }
             return Resultado(ok,
-                $"Severidad de regla #{id} cambiada a {severidad.ToUpperInvariant()}.",
+                $"Severidad de regla #{id} cambiada a {nuevaSeveridad}.",
                 $"No se pudo actualizar la severidad de la regla #{id}.");
         }
 
@@ -98,20 +105,111 @@ namespace ProyectoExcel.Controllers
 
             var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
             if (!info.UsaAlgunParametro)
-                return Resultado(false, "",
-                    $"La regla '{regla.TipoValidacion}' no admite parametros.");
+                return Resultado(false, "", $"La regla '{regla.TipoValidacion}' no admite parametros.");
 
+            var antes = Serializar(regla);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, parametro1, parametro2);
             var ok = await _reglaDAO.ActualizarParametrosAsync(id, p1, p2);
             var display = TipoReglaMetadata.FormatearParametros(info, p1, p2);
+            if (ok)
+            {
+                regla.Parametro1 = p1;
+                regla.Parametro2 = p2;
+                await Auditar(TablaGeneral, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla));
+            }
             return ResultadoConDisplay(ok,
                 $"Parametros de regla #{id} actualizados.",
                 $"No se pudo actualizar los parametros de la regla #{id}.",
                 display);
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CrearGeneral(ReglaValidacion regla)
+        {
+            var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
+            if (errorValidacion != null) return Resultado(false, "", errorValidacion);
+
+            var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
+            var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
+            regla.Parametro1 = p1;
+            regla.Parametro2 = p2;
+            regla.Severidad = regla.Severidad.ToUpperInvariant();
+
+            var idNuevo = await _reglaDAO.CrearAsync(regla);
+            if (idNuevo > 0)
+            {
+                regla.IdRegla = idNuevo;
+                await Auditar(TablaGeneral, idNuevo, regla.Codigo, "CREAR", null, Serializar(regla));
+                return Resultado(true, $"Regla general creada con id #{idNuevo}.", "");
+            }
+            return Resultado(false, "", "No se pudo crear la regla.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EliminarGeneral(int id)
+        {
+            var (regla, error) = await CargarGeneralSiEditable(id);
+            if (regla == null) return Resultado(false, "", error!);
+
+            var antes = Serializar(regla);
+            var eliminada = await _reglaDAO.EliminarAsync(id);
+            if (eliminada != null)
+            {
+                await Auditar(TablaGeneral, null, regla.Codigo, "ELIMINAR", antes, null);
+                return Resultado(true, $"Regla #{id} eliminada.", "");
+            }
+            return Resultado(false, "", $"No se pudo eliminar la regla #{id}.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DuplicarGeneral(int id)
+        {
+            var original = await _reglaDAO.ObtenerPorIdAsync(id);
+            if (original == null) return Resultado(false, "", $"No existe la regla #{id}.");
+
+            var copia = new ReglaValidacion
+            {
+                Codigo = GenerarCodigoDuplicado(original.Codigo),
+                Campo = original.Campo,
+                Tabla = original.Tabla,
+                Severidad = original.Severidad,
+                Descripcion = $"[Copia] {original.Descripcion}",
+                TipoValidacion = original.TipoValidacion,
+                CampoRuta = original.CampoRuta,
+                Parametro1 = original.Parametro1,
+                Parametro2 = original.Parametro2,
+                Activa = false, // la copia se crea desactivada para forzar revision
+                Orden = 0       // se recalcula al final
+            };
+
+            var idNuevo = await _reglaDAO.CrearAsync(copia);
+            if (idNuevo > 0)
+            {
+                copia.IdRegla = idNuevo;
+                await Auditar(TablaGeneral, idNuevo, copia.Codigo, "DUPLICAR", Serializar(original), Serializar(copia));
+                return Resultado(true, $"Regla duplicada como #{idNuevo} (desactivada).", "");
+            }
+            return Resultado(false, "", "No se pudo duplicar la regla.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ReordenarGenerales([FromBody] List<OrdenItem> items)
+        {
+            if (items == null || items.Count == 0) return Resultado(false, "", "Sin datos para reordenar.");
+
+            var mapa = items.ToDictionary(i => i.Id, i => i.Orden);
+            var filas = await _reglaDAO.ActualizarOrdenBatchAsync(mapa);
+            if (filas > 0)
+                await Auditar(TablaGeneral, null, null, "REORDENAR", null, Serializar(items));
+            return Resultado(filas > 0, $"Orden actualizado ({filas} reglas).", "No se pudo actualizar el orden.");
+        }
+
         // =========================================================
-        // REGLAS DE CATEGORIA (ReglasCategoria)
+        // REGLAS DE CATEGORIA
         // =========================================================
 
         [HttpPost]
@@ -121,7 +219,13 @@ namespace ProyectoExcel.Controllers
             var (regla, error) = await CargarCategoriaSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
+            var antes = Serializar(regla);
             var ok = await _reglaCategoriaDAO.ActualizarActivaAsync(id, activa, categoria ?? string.Empty);
+            if (ok)
+            {
+                regla.Activa = activa;
+                await Auditar(TablaCategoria, id, regla.Codigo, "TOGGLE", antes, Serializar(regla));
+            }
             return Resultado(ok,
                 activa ? $"Regla de categoria #{id} activada." : $"Regla de categoria #{id} desactivada.",
                 $"No se pudo actualizar la regla de categoria #{id}.");
@@ -137,9 +241,16 @@ namespace ProyectoExcel.Controllers
             var (regla, error) = await CargarCategoriaSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
-            var ok = await _reglaCategoriaDAO.ActualizarSeveridadAsync(id, severidad.ToUpperInvariant(), categoria ?? string.Empty);
+            var antes = Serializar(regla);
+            var nuevaSeveridad = severidad!.ToUpperInvariant();
+            var ok = await _reglaCategoriaDAO.ActualizarSeveridadAsync(id, nuevaSeveridad, categoria ?? string.Empty);
+            if (ok)
+            {
+                regla.Severidad = nuevaSeveridad;
+                await Auditar(TablaCategoria, id, regla.Codigo, "SEVERIDAD", antes, Serializar(regla));
+            }
             return Resultado(ok,
-                $"Severidad de regla de categoria #{id} cambiada a {severidad.ToUpperInvariant()}.",
+                $"Severidad de regla de categoria #{id} cambiada a {nuevaSeveridad}.",
                 $"No se pudo actualizar la severidad de la regla de categoria #{id}.");
         }
 
@@ -152,46 +263,276 @@ namespace ProyectoExcel.Controllers
 
             var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
             if (!info.UsaAlgunParametro)
-                return Resultado(false, "",
-                    $"La regla '{regla.TipoValidacion}' no admite parametros.");
+                return Resultado(false, "", $"La regla '{regla.TipoValidacion}' no admite parametros.");
 
+            var antes = Serializar(regla);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, parametro1, parametro2);
             var ok = await _reglaCategoriaDAO.ActualizarParametrosAsync(id, p1, p2, categoria ?? string.Empty);
             var display = TipoReglaMetadata.FormatearParametros(info, p1, p2);
+            if (ok)
+            {
+                regla.Parametro1 = p1;
+                regla.Parametro2 = p2;
+                await Auditar(TablaCategoria, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla));
+            }
             return ResultadoConDisplay(ok,
                 $"Parametros de regla de categoria #{id} actualizados.",
                 $"No se pudo actualizar los parametros de la regla de categoria #{id}.",
                 display);
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CrearCategoria(ReglaCategoria regla)
+        {
+            var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
+            if (errorValidacion != null) return Resultado(false, "", errorValidacion);
+            if (string.IsNullOrWhiteSpace(regla.Categoria))
+                return Resultado(false, "", "La categoria es obligatoria.");
+
+            var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
+            var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
+            regla.Parametro1 = p1;
+            regla.Parametro2 = p2;
+            regla.Severidad = regla.Severidad.ToUpperInvariant();
+            if (regla.AplicaATurno == "") regla.AplicaATurno = null;
+
+            var idNuevo = await _reglaCategoriaDAO.CrearAsync(regla);
+            if (idNuevo > 0)
+            {
+                regla.IdReglaCategoria = idNuevo;
+                await Auditar(TablaCategoria, idNuevo, regla.Codigo, "CREAR", null, Serializar(regla));
+                return Resultado(true, $"Regla de categoria creada con id #{idNuevo}.", "");
+            }
+            return Resultado(false, "", "No se pudo crear la regla.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EliminarCategoria(int id)
+        {
+            var (regla, error) = await CargarCategoriaSiEditable(id);
+            if (regla == null) return Resultado(false, "", error!);
+
+            var antes = Serializar(regla);
+            var eliminada = await _reglaCategoriaDAO.EliminarAsync(id);
+            if (eliminada != null)
+            {
+                await Auditar(TablaCategoria, null, regla.Codigo, "ELIMINAR", antes, null);
+                return Resultado(true, $"Regla de categoria #{id} eliminada.", "");
+            }
+            return Resultado(false, "", $"No se pudo eliminar la regla de categoria #{id}.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DuplicarCategoria(int id)
+        {
+            var original = await _reglaCategoriaDAO.ObtenerPorIdAsync(id);
+            if (original == null) return Resultado(false, "", $"No existe la regla de categoria #{id}.");
+
+            var copia = new ReglaCategoria
+            {
+                Codigo = GenerarCodigoDuplicado(original.Codigo),
+                Categoria = original.Categoria,
+                TipoValidacion = original.TipoValidacion,
+                Severidad = original.Severidad,
+                Descripcion = $"[Copia] {original.Descripcion}",
+                Parametro1 = original.Parametro1,
+                Parametro2 = original.Parametro2,
+                AplicaATurno = original.AplicaATurno,
+                Activa = false,
+                Orden = 0
+            };
+
+            var idNuevo = await _reglaCategoriaDAO.CrearAsync(copia);
+            if (idNuevo > 0)
+            {
+                copia.IdReglaCategoria = idNuevo;
+                await Auditar(TablaCategoria, idNuevo, copia.Codigo, "DUPLICAR", Serializar(original), Serializar(copia));
+                return Resultado(true, $"Regla duplicada como #{idNuevo} (desactivada).", "");
+            }
+            return Resultado(false, "", "No se pudo duplicar la regla.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ReordenarCategorias([FromBody] List<OrdenItem> items)
+        {
+            if (items == null || items.Count == 0) return Resultado(false, "", "Sin datos para reordenar.");
+
+            var mapa = items.ToDictionary(i => i.Id, i => i.Orden);
+            var filas = await _reglaCategoriaDAO.ActualizarOrdenBatchAsync(mapa);
+            if (filas > 0)
+                await Auditar(TablaCategoria, null, null, "REORDENAR", null, Serializar(items));
+            return Resultado(filas > 0, $"Orden actualizado ({filas} reglas).", "No se pudo actualizar el orden.");
+        }
+
         // =========================================================
-        // REGLAS DE COMENTARIOS (ReglasComentario)
+        // REGLAS DE COMENTARIOS
         // =========================================================
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleComentario(int id, bool activa)
         {
+            var regla = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
+            if (regla == null) return Resultado(false, "", $"No existe la regla de comentario #{id}.");
+
+            var antes = Serializar(regla);
             var ok = await _reglaComentarioDAO.ActualizarActivaAsync(id, activa);
+            if (ok)
+            {
+                regla.Activa = activa;
+                await Auditar(TablaComentario, id, regla.Codigo, "TOGGLE", antes, Serializar(regla));
+            }
             return Resultado(ok,
                 activa ? $"Regla de comentario #{id} activada." : $"Regla de comentario #{id} desactivada.",
                 $"No se pudo actualizar la regla de comentario #{id}.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SeveridadComentario(int id, string severidad)
+        {
+            if (!SeveridadesValidas.Contains(severidad ?? string.Empty))
+                return Resultado(false, "", "Severidad no valida.");
+
+            var regla = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
+            if (regla == null) return Resultado(false, "", $"No existe la regla de comentario #{id}.");
+
+            var antes = Serializar(regla);
+            var nuevaSeveridad = severidad!.ToUpperInvariant();
+            var ok = await _reglaComentarioDAO.ActualizarSeveridadAsync(id, nuevaSeveridad);
+            if (ok)
+            {
+                regla.Severidad = nuevaSeveridad;
+                await Auditar(TablaComentario, id, regla.Codigo, "SEVERIDAD", antes, Serializar(regla));
+            }
+            return Resultado(ok,
+                $"Severidad de regla de comentario #{id} cambiada a {nuevaSeveridad}.",
+                $"No se pudo actualizar la severidad de la regla de comentario #{id}.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2)
+        {
+            var regla = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
+            if (regla == null) return Resultado(false, "", $"No existe la regla de comentario #{id}.");
+
+            var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
+            if (!info.UsaAlgunParametro)
+                return Resultado(false, "", $"La regla '{regla.TipoValidacion}' no admite parametros.");
+
+            var antes = Serializar(regla);
+            var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, parametro1, parametro2);
+            var ok = await _reglaComentarioDAO.ActualizarParametrosAsync(id, p1, p2);
+            var display = TipoReglaMetadata.FormatearParametros(info, p1, p2);
+            if (ok)
+            {
+                regla.Parametro1 = p1;
+                regla.Parametro2 = p2;
+                await Auditar(TablaComentario, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla));
+            }
+            return ResultadoConDisplay(ok,
+                $"Parametros de regla de comentario #{id} actualizados.",
+                $"No se pudo actualizar los parametros de la regla de comentario #{id}.",
+                display);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CrearComentario(ReglaComentario regla)
+        {
+            var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
+            if (errorValidacion != null) return Resultado(false, "", errorValidacion);
+
+            var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
+            var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
+            regla.Parametro1 = p1;
+            regla.Parametro2 = p2;
+            regla.Severidad = regla.Severidad.ToUpperInvariant();
+
+            var idNuevo = await _reglaComentarioDAO.CrearAsync(regla);
+            if (idNuevo > 0)
+            {
+                regla.IdReglaComentario = idNuevo;
+                await Auditar(TablaComentario, idNuevo, regla.Codigo, "CREAR", null, Serializar(regla));
+                return Resultado(true, $"Regla de comentario creada con id #{idNuevo}.", "");
+            }
+            return Resultado(false, "", "No se pudo crear la regla.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EliminarComentario(int id)
+        {
+            var regla = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
+            if (regla == null) return Resultado(false, "", $"No existe la regla de comentario #{id}.");
+
+            var antes = Serializar(regla);
+            var eliminada = await _reglaComentarioDAO.EliminarAsync(id);
+            if (eliminada != null)
+            {
+                await Auditar(TablaComentario, null, regla.Codigo, "ELIMINAR", antes, null);
+                return Resultado(true, $"Regla de comentario #{id} eliminada.", "");
+            }
+            return Resultado(false, "", $"No se pudo eliminar la regla de comentario #{id}.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DuplicarComentario(int id)
+        {
+            var original = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
+            if (original == null) return Resultado(false, "", $"No existe la regla de comentario #{id}.");
+
+            var copia = new ReglaComentario
+            {
+                Codigo = GenerarCodigoDuplicado(original.Codigo),
+                Campo = original.Campo,
+                Tabla = original.Tabla,
+                Severidad = original.Severidad,
+                Descripcion = $"[Copia] {original.Descripcion}",
+                TipoValidacion = original.TipoValidacion,
+                Parametro1 = original.Parametro1,
+                Parametro2 = original.Parametro2,
+                Activa = false,
+                Orden = 0
+            };
+
+            var idNuevo = await _reglaComentarioDAO.CrearAsync(copia);
+            if (idNuevo > 0)
+            {
+                copia.IdReglaComentario = idNuevo;
+                await Auditar(TablaComentario, idNuevo, copia.Codigo, "DUPLICAR", Serializar(original), Serializar(copia));
+                return Resultado(true, $"Regla duplicada como #{idNuevo} (desactivada).", "");
+            }
+            return Resultado(false, "", "No se pudo duplicar la regla.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ReordenarComentarios([FromBody] List<OrdenItem> items)
+        {
+            if (items == null || items.Count == 0) return Resultado(false, "", "Sin datos para reordenar.");
+
+            var mapa = items.ToDictionary(i => i.Id, i => i.Orden);
+            var filas = await _reglaComentarioDAO.ActualizarOrdenBatchAsync(mapa);
+            if (filas > 0)
+                await Auditar(TablaComentario, null, null, "REORDENAR", null, Serializar(items));
+            return Resultado(filas > 0, $"Orden actualizado ({filas} reglas).", "No se pudo actualizar el orden.");
         }
 
         // =========================================================
         // Helpers
         // =========================================================
 
-        /// <summary>
-        /// Busca una regla general por id y la devuelve solo si no esta
-        /// bloqueada para edicion. Si no existe o esta bloqueada, devuelve
-        /// null + mensaje de error apto para el usuario.
-        /// </summary>
         private async Task<(ReglaValidacion? Regla, string? Error)> CargarGeneralSiEditable(int id)
         {
-            var regla = (await _reglaDAO.ObtenerTodasAsync()).FirstOrDefault(r => r.IdRegla == id);
-            if (regla == null)
-                return (null, $"No existe la regla #{id}.");
+            var regla = await _reglaDAO.ObtenerPorIdAsync(id);
+            if (regla == null) return (null, $"No existe la regla #{id}.");
 
             var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
             if (TipoReglaMetadata.EsBloqueada(regla.Codigo, info))
@@ -200,12 +541,10 @@ namespace ProyectoExcel.Controllers
             return (regla, null);
         }
 
-        /// <summary>Version para reglas de categoria.</summary>
         private async Task<(ReglaCategoria? Regla, string? Error)> CargarCategoriaSiEditable(int id)
         {
-            var regla = (await _reglaCategoriaDAO.ObtenerTodasAsync()).FirstOrDefault(r => r.IdReglaCategoria == id);
-            if (regla == null)
-                return (null, $"No existe la regla de categoria #{id}.");
+            var regla = await _reglaCategoriaDAO.ObtenerPorIdAsync(id);
+            if (regla == null) return (null, $"No existe la regla de categoria #{id}.");
 
             var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
             if (TipoReglaMetadata.EsBloqueada(regla.Codigo, info))
@@ -214,11 +553,39 @@ namespace ProyectoExcel.Controllers
             return (regla, null);
         }
 
-        /// <summary>
-        /// Decide la respuesta segun sea AJAX o submit clasico.
-        /// AJAX: JSON con { ok, mensaje, tipo }.
-        /// Clasico: redirect a Index con TempData.
-        /// </summary>
+        private string? ValidarReglaComun(string? codigo, string? severidad, string? tipo)
+        {
+            if (string.IsNullOrWhiteSpace(codigo)) return "El codigo es obligatorio.";
+            if (string.IsNullOrWhiteSpace(tipo)) return "El tipo de validacion es obligatorio.";
+            if (!SeveridadesValidas.Contains(severidad ?? string.Empty)) return "Severidad no valida.";
+            return null;
+        }
+
+        private static string GenerarCodigoDuplicado(string original)
+        {
+            // Anadir sufijo -COPY para evitar colision de codigos. Si ya tiene
+            // -COPY, se va sumando -COPY2, -COPY3, etc. en ejecuciones sucesivas.
+            if (string.IsNullOrWhiteSpace(original)) return $"COPY-{Guid.NewGuid():N}".Substring(0, 10);
+            if (!original.Contains("-COPY", StringComparison.OrdinalIgnoreCase)) return $"{original}-COPY";
+            return $"{original}2";
+        }
+
+        private async Task Auditar(string tablaRegla, int? idRegla, string? codigo, string accion, string? antes, string? despues)
+        {
+            var managerId = HttpContext.Session.GetInt32("ManagerID");
+            var managerName = HttpContext.Session.GetString("ManagerName");
+            await _auditoriaDAO.RegistrarAsync(tablaRegla, idRegla, codigo, accion, managerId, managerName, antes, despues);
+        }
+
+        private static readonly JsonSerializerOptions JsonOpts = new()
+        {
+            WriteIndented = false,
+            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+        };
+
+        private static string? Serializar<T>(T? obj) where T : class =>
+            obj == null ? null : JsonSerializer.Serialize(obj, JsonOpts);
+
         private IActionResult Resultado(bool ok, string mensajeExito, string mensajeError)
         {
             var mensaje = ok ? mensajeExito : mensajeError;
@@ -232,11 +599,6 @@ namespace ProyectoExcel.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        /// <summary>
-        /// Variante que incluye el texto ya formateado de la celda "Parametros"
-        /// para que el JS pueda pintar la etiqueta bonita (ej. "Lunes (Monday)")
-        /// sin tener que conocer la metadata.
-        /// </summary>
         private IActionResult ResultadoConDisplay(bool ok, string mensajeExito, string mensajeError, string parametrosDisplay)
         {
             var mensaje = ok ? mensajeExito : mensajeError;
@@ -251,7 +613,13 @@ namespace ProyectoExcel.Controllers
         }
 
         private bool EsAjax() =>
-            string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest",
-                          StringComparison.OrdinalIgnoreCase);
+            string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Payload del endpoint de reordenar: lista de (IdRegla, Orden).</summary>
+        public class OrdenItem
+        {
+            public int Id { get; set; }
+            public int Orden { get; set; }
+        }
     }
 }

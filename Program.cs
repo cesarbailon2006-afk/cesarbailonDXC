@@ -37,6 +37,13 @@ if (!string.IsNullOrWhiteSpace(keyVaultUri))
 builder.Services.AddControllersWithViews()
     .AddMicrosoftIdentityUI();
 
+// Permitir que el token antiforgery venga por header cuando el request es JSON
+// (los endpoints de reorder envian application/json, no form-data).
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "RequestVerificationToken";
+});
+
 // Cache en memoria para datos de referencia (reglas, subtipos, empresas)
 builder.Services.AddMemoryCache();
 
@@ -154,6 +161,7 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.EstadisticasDAO>();
 
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpresaValidaDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaComentarioDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaAuditoriaDAO>();
 
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
