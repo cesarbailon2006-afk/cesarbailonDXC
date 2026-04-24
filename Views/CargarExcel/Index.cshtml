@@ -183,7 +183,7 @@
         </div>
 
         <div class="upload-body">
-            <form asp-controller="CargarExcel" asp-action="ProcesarArchivo" method="post" enctype="multipart/form-data">
+            <form id="formProcesarExcel" asp-controller="CargarExcel" asp-action="ProcesarArchivo" method="post" enctype="multipart/form-data">
 
                 <div id="dropZone" class="drop-zone">
                     <!-- Estado: sin archivo -->
@@ -229,6 +229,13 @@
             }
         </div>
     </div>
+</div>
+
+<!-- Overlay que se activa mientras procesamos el Excel en el servidor -->
+<div id="loadingOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <div class="spinner-text">Procesando Excel<span id="dots">...</span></div>
+    <small style="color: rgba(255,255,255,0.7);">Esto puede tardar unos segundos segun el tamano del archivo.</small>
 </div>
 
 @if (ViewBag.Mensaje != null)
@@ -293,5 +300,25 @@
         setTimeout(function () { toast.style.transform = 'translateX(0)'; }, 100);
         setTimeout(function () { toast.style.transform = 'translateX(120%)'; }, 4000);
     }
+
+    // Overlay al enviar el formulario: si no hay archivo, ni lo mostramos.
+    (function () {
+        var form = document.getElementById('formProcesarExcel');
+        var overlay = document.getElementById('loadingOverlay');
+        var fileInput = document.getElementById('excelFileInput');
+        var dots = document.getElementById('dots');
+        if (!form || !overlay) return;
+
+        form.addEventListener('submit', function () {
+            if (!fileInput.files || fileInput.files.length === 0) return;
+            overlay.classList.add('active');
+            // Animacion simple de puntos suspensivos.
+            var step = 0;
+            setInterval(function () {
+                step = (step + 1) % 4;
+                dots.textContent = '.'.repeat(step);
+            }, 400);
+        });
+    })();
 </script>
 }

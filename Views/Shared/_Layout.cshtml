@@ -4,6 +4,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Verificacion de datos de Excels</title>
+    <script>
+        // Aplicar tema antes de renderizar para evitar flash-of-unstyled-content.
+        (function () {
+            try {
+                var saved = localStorage.getItem('dxc-theme');
+                if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+            } catch (e) { }
+        })();
+    </script>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
@@ -15,7 +24,7 @@
     <header>
         <nav class="navbar navbar-expand-sm navbar-dark navbar-custom">
             <div class="container-fluid">
-                <a class="navbar-brand d-flex align-items-center gap-2" asp-area="" asp-controller="CargarExcel" asp-action="Index">
+                <a class="navbar-brand d-flex align-items-center gap-2" asp-area="" asp-controller="Home" asp-action="Index">
                     <div style="width:32px; height:32px; background:rgba(255,255,255,0.2); border-radius:8px; display:flex; align-items:center; justify-content:center;">
                         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M9 12l2 2 4-4" />
@@ -32,6 +41,11 @@
                     @if (Context.User?.Identity?.IsAuthenticated == true && Context.Session.GetInt32("ManagerID") != null)
                     {
                         <ul class="navbar-nav flex-grow-1">
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">
+                                    <i class="bi bi-house-door me-1"></i>Inicio
+                                </a>
+                            </li>
                             <li class="nav-item">
                                 <a class="nav-link" asp-area="" asp-controller="CargarExcel" asp-action="Index">
                                     <i class="bi bi-file-earmark-arrow-up me-1"></i>Cargar Excel
@@ -54,12 +68,16 @@
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link" asp-area="" asp-controller="Estadisticas" asp-action="Index">
-                                    <i class="bi bi-graph-up me-1"></i>Estadísticas
+                                    <i class="bi bi-graph-up me-1"></i>Estadisticas
                                 </a>
                             </li>
                         </ul>
                         <ul class="navbar-nav">
                             <li class="nav-item d-flex align-items-center gap-2">
+                                <button type="button" id="themeToggle" class="btn btn-sm theme-toggle" title="Cambiar tema">
+                                    <i class="bi bi-moon-stars" id="themeIconDark"></i>
+                                    <i class="bi bi-sun" id="themeIconLight"></i>
+                                </button>
                                 <span class="navbar-text">
                                     <i class="bi bi-person-circle me-1"></i>@Context.Session.GetString("ManagerName")
                                 </span>
@@ -86,17 +104,58 @@
             &copy; 2026 <span>DXC Technology</span> - Verificacion de datos
         </div>
     </footer>
+
+    <!-- Toast container global (cualquier vista puede usar window.mostrarToast) -->
+    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1090;" id="globalToasts"></div>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    
+
     <script>
-    document.addEventListener('DOMContentLoaded', function () {
-    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    tooltipTriggerList.map(function (tooltipTriggerEl) {
-    return new bootstrap.Tooltip(tooltipTriggerEl);
-    });
-    });
-</script>
+        // Toasts globales accesibles desde cualquier vista.
+        window.mostrarToast = function (mensaje, tipo) {
+            var cont = document.getElementById('globalToasts');
+            if (!cont) return;
+            var clase = (tipo === 'success') ? 'text-bg-success'
+                      : (tipo === 'danger')  ? 'text-bg-danger'
+                      : (tipo === 'warning') ? 'text-bg-warning'
+                                             : 'text-bg-secondary';
+            var t = document.createElement('div');
+            t.className = 'toast align-items-center ' + clase + ' border-0 shadow';
+            t.setAttribute('role', 'alert');
+            t.innerHTML =
+                '<div class="d-flex">' +
+                    '<div class="toast-body"><i class="bi bi-info-circle me-2"></i>' + mensaje + '</div>' +
+                    '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>' +
+                '</div>';
+            cont.appendChild(t);
+            new bootstrap.Toast(t, { delay: 3500 }).show();
+            t.addEventListener('hidden.bs.toast', function () { t.remove(); });
+        };
+
+        // Toggle de modo oscuro: persiste en localStorage bajo "dxc-theme".
+        (function () {
+            var btn = document.getElementById('themeToggle');
+            if (!btn) return;
+            function aplicar(tema) {
+                if (tema === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+                else document.documentElement.removeAttribute('data-theme');
+                try { localStorage.setItem('dxc-theme', tema); } catch (e) { }
+            }
+            btn.addEventListener('click', function () {
+                var actual = document.documentElement.getAttribute('data-theme');
+                aplicar(actual === 'dark' ? 'light' : 'dark');
+            });
+        })();
+
+        // Tooltips de Bootstrap
+        document.addEventListener('DOMContentLoaded', function () {
+            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+        });
+    </script>
 
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
