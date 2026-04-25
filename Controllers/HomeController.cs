@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using ProyectoExcel.Filters;
@@ -75,6 +76,23 @@ namespace ProyectoExcel.Controllers
             vm.ActividadReciente = await _auditoriaDAO.ObtenerRecientesAsync(8);
 
             return View(vm);
+        }
+
+        /// <summary>
+        /// Pantalla "estamos despertando la BD, espera un momento". El cliente
+        /// recarga sola la pagina origen cada N segundos hasta que la BD responde.
+        /// IMPORTANTE: AllowAnonymous porque puede dispararse durante el flujo
+        /// de login (OnTokenValidated tambien llama al SQL via ManagerDAO).
+        /// </summary>
+        [AllowAnonymous]
+        [HttpGet]
+        public IActionResult DatabaseWakingUp(string? from)
+        {
+            // Solo aceptamos rutas relativas internas para evitar open redirect.
+            if (string.IsNullOrWhiteSpace(from) || !Url.IsLocalUrl(from))
+                from = "/";
+            ViewData["RetornarA"] = from;
+            return View();
         }
     }
 }
