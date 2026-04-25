@@ -17,11 +17,10 @@ az keyvault create \
   --name kv-projectdxc \
   --resource-group Proyecto_Excel \
   --location spaincentral \
-  --sku standard \
-  --enable-rbac-authorization false
+  --sku standard
 ```
 
-> Usamos Access Policies (no RBAC) porque es mas simple anadir nuevas identidades desde portal.
+> Por defecto el Vault se crea con **RBAC** (es lo recomendado por Microsoft). En Portal lo veras como "Control de acceso basado en rol de Azure (recomendado)" en la pestana "Configuracion de acceso". Las casillas de "Acceso a los recursos" (VMs, ARM, Disk Encryption) **NO** las marques: son para casos especificos que no aplican a este proyecto.
 
 ## 2. Subir los secretos
 
@@ -62,24 +61,33 @@ az webapp identity assign --name AplicacionValidacionesOsman --resource-group Pr
 # Devuelve un JSON con "principalId"
 ```
 
-## 4. Autorizar la Managed Identity en el Key Vault
+## 4. Autorizar la Managed Identity en el Key Vault (RBAC)
 
-El Key Vault necesita permitir que esa identidad lea secretos:
+El Key Vault necesita permitir que esa identidad lea secretos. Con RBAC esto se hace asignando un **rol**, no una "Access Policy".
+
+El rol que necesita el App Service es **`Key Vault Secrets User`**: permite `Get` y `List` de secretos, nada mas (no puede crear ni borrar). Es el principio de menor privilegio.
 
 Portal:
-- Key Vault > **Access policies** > **Create**.
-- Permissions > **Secret permissions** > marcar `Get` y `List`.
-- Principal > buscar por el *principal ID* del paso 3 o por el nombre del App Service.
-- Review + Create.
+- Key Vault > **Access control (IAM)** > **+ Add** > **Add role assignment**.
+- Role > selecciona **Key Vault Secrets User**.
+- Members > **Managed identity** > selecciona tu App Service por nombre.
+- Review + assign.
 
 CLI:
 ```bash
-az keyvault set-policy --name kv-projectdxc \
-  --object-id <principalId del App Service> \
-  --secret-permissions get list
+# Conseguir el resource ID del Vault una sola vez
+VAULT_ID=$(az keyvault show --name kv-projectdxc --query id -o tsv)
+
+# Asignar rol a la Managed Identity (repetir con distinto principalId por cada App Service)
+az role assignment create \
+  --role "Key Vault Secrets User" \
+  --assignee <principalId del App Service> \
+  --scope $VAULT_ID
 ```
 
-Puedes autorizar **varias** App Services en el mismo Vault — una por desarrollador — sin que se pisen. El mismo comando se repite con distinto `--object-id`.
+Puedes autorizar **varias** Managed Identities en el mismo Vault — una por desarrollador — sin que se pisen. El mismo comando se repite con distinto `--assignee`.
+
+> **Para tu propio acceso desde Visual Studio o `az login`**: necesitas tambien rol sobre el Vault. Para administrar secretos completos asignate **`Key Vault Secrets Officer`** (Get, List, Set, Delete) a tu cuenta personal con el mismo comando, cambiando `--assignee` por tu user object id (`az ad signed-in-user show --query id -o tsv`).
 
 ## 5. Configurar la URI del Vault en cada App Service
 
@@ -121,7 +129,7 @@ dotnet run
 
 ## 8. Troubleshooting
 
-- **`AccessDenied` al arrancar**: la Managed Identity no tiene `Get/List` en el Vault. Repite paso 4.
+- **`AccessDenied` o `Forbidden` al arrancar**: la Managed Identity no tiene el rol `Key Vault Secrets User` en el Vault. Repite paso 4. Las asignaciones de rol RBAC pueden tardar 1-2 minutos en propagarse.
 - **La app sigue usando el connection string viejo**: el App Service cachea settings; verifica en **Configuration** que `KeyVault__Uri` este guardado y **reinicia** el App Service.
 - **Secretos actualizados y no se ven**: el provider recarga cada 30 minutos (`ReloadInterval`). Reinicia el App Service para forzar recarga inmediata.
 - **`appsettings.Development.json` no existe**: copia `appsettings.Development.example.json` y rellena tus valores.
