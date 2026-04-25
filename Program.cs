@@ -193,6 +193,12 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
+// Captura SqlException de "BD pausada" y redirige a una pantalla de espera
+// con auto-recarga, en vez de mostrar un 500. Va DESPUES de UseRouting para
+// tener context.Request.Path resuelto, y ANTES de Session/Auth porque
+// Microsoft Identity Web tambien ataca SQL en OnTokenValidated.
+app.UseMiddleware<ProyectoExcel.Filters.DatabasePausedMiddleware>();
+
 app.UseSession();
 app.UseAuthentication();
 app.UseAuthorization();
