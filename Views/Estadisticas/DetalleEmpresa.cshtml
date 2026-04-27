@@ -25,17 +25,14 @@
         <div class="card-body">
             <form method="get" asp-action="DetalleEmpresa" class="row g-3 align-items-end">
                 <input type="hidden" name="nombre" value="@Model.NombreEmpresa" />
-            
                 <div class="col-md-4">
                     <label class="form-label fw-bold text-primary mb-1">Mes Desde</label>
                     <input type="month" name="fechaDesde" value="@Model.FechaDesde.ToString("yyyy-MM")" class="form-control" required />
                 </div>
-            
                 <div class="col-md-4">
                     <label class="form-label fw-bold text-primary mb-1">Mes Hasta</label>
                     <input type="month" name="fechaHasta" value="@Model.FechaHasta.ToString("yyyy-MM")" class="form-control" required />
                 </div>
-            
                 <div class="col-md-4">
                     <button type="submit" class="btn btn-primary w-100 fw-bold">
                         <i class="bi bi-funnel-fill me-1"></i> Filtrar
