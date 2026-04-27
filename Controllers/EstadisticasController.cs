@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Globalization; // Asegúrate de tener este using para la manipulación de fechas
 
 namespace ProyectoExcel.Controllers
 {
@@ -36,8 +37,14 @@ namespace ProyectoExcel.Controllers
             var empleado = await _empleadoDAO.ObtenerPorIdAsync(id);
             if (empleado == null) return NotFound();
 
-            DateTime desde = fechaDesde ?? DateTime.Now.AddMonths(-6).Date;
-            DateTime hasta = fechaHasta ?? DateTime.Now.Date;
+            // LÓGICA DE MESES: Si no hay fecha, últimos 6 meses desde el día 1
+            DateTime desde = fechaDesde ?? new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1).AddMonths(-6);
+
+            // LÓGICA DE MESES: Para el hasta, forzamos que sea el último día del mes a las 23:59:59
+            DateTime hastaAux = fechaHasta ?? new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+            DateTime hasta = new DateTime(hastaAux.Year, hastaAux.Month,
+                                         DateTime.DaysInMonth(hastaAux.Year, hastaAux.Month),
+                                         23, 59, 59);
 
             var model = new EstadisticasViewModel
             {
@@ -117,8 +124,12 @@ namespace ProyectoExcel.Controllers
         {
             if (string.IsNullOrWhiteSpace(nombre)) return NotFound();
 
-            DateTime desde = fechaDesde ?? DateTime.Now.AddMonths(-6).Date;
-            DateTime hasta = fechaHasta ?? DateTime.Now.Date;
+            // LÓGICA DE MESES
+            DateTime desde = fechaDesde ?? new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1).AddMonths(-6);
+            DateTime hastaAux = fechaHasta ?? new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+            DateTime hasta = new DateTime(hastaAux.Year, hastaAux.Month,
+                                         DateTime.DaysInMonth(hastaAux.Year, hastaAux.Month),
+                                         23, 59, 59);
 
             var model = new EstadisticasEmpresaViewModel
             {

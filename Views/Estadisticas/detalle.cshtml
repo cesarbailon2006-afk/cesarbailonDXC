@@ -28,12 +28,12 @@
             
                 <div class="col-md-4">
                     <label class="form-label fw-bold text-primary mb-1">Mes Desde</label>
-                    <input type="month" name="fechaDesde" value="@Model.FechaDesde.ToString("yyyy-MM")" class="form-control" required />
+                    <input type="month" id="fechaDesde" name="fechaDesde" value="@Model.FechaDesde.ToString("yyyy-MM")" class="form-control" required />
                 </div>
             
                 <div class="col-md-4">
                     <label class="form-label fw-bold text-primary mb-1">Mes Hasta</label>
-                    <input type="month" name="fechaHasta" value="@Model.FechaHasta.ToString("yyyy-MM")" class="form-control" required />
+                    <input type="month" id="fechaHasta" name="fechaHasta" value="@Model.FechaHasta.ToString("yyyy-MM")" min="@Model.FechaDesde.ToString("yyyy-MM")" class="form-control" required />
                 </div>
             
                 <div class="col-md-4">
@@ -213,31 +213,31 @@
 
         // Barras verticales
         function crearBarra(idCanvas, labelName, datos, colorBg) {
-            if(!document.getElementById(idCanvas)) return;
-            new Chart(document.getElementById(idCanvas).getContext('2d'), {
-                type: 'bar',
-                data: {
-                    labels: Object.keys(datos),
-                    datasets: [{ label: labelName, data: Object.values(datos), backgroundColor: colorBg, borderRadius: 4 }]
-                },
-                options: { responsive: true, maintainAspectRatio: false }
-            });
+        if(!document.getElementById(idCanvas)) return;
+        new Chart(document.getElementById(idCanvas).getContext('2d'), {
+        type: 'bar',
+        data: {
+        labels: Object.keys(datos),
+        datasets: [{ label: labelName, data: Object.values(datos), backgroundColor: colorBg, borderRadius: 4 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+        });
         }
 
         // Barras horizontales (mejor para nombres de empresa largos)
         function crearBarraH(idCanvas, labelName, datos, colorBg) {
-            if(!document.getElementById(idCanvas)) return;
-            var etiquetas = Object.keys(datos);
-            var valores = Object.values(datos);
-            var colores = etiquetas.map(function(e, i) { return e === 'Sin detectar' ? '#cbd5e1' : (colorBg || paleta[i % paleta.length]); });
-            new Chart(document.getElementById(idCanvas).getContext('2d'), {
-                type: 'bar',
-                data: {
-                    labels: etiquetas,
-                    datasets: [{ label: labelName, data: valores, backgroundColor: colores, borderRadius: 4 }]
-                },
-                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false }
-            });
+        if(!document.getElementById(idCanvas)) return;
+        var etiquetas = Object.keys(datos);
+        var valores = Object.values(datos);
+        var colores = etiquetas.map(function(e, i) { return e === 'Sin detectar' ? '#cbd5e1' : (colorBg || paleta[i % paleta.length]); });
+        new Chart(document.getElementById(idCanvas).getContext('2d'), {
+        type: 'bar',
+        data: {
+        labels: etiquetas,
+        datasets: [{ label: labelName, data: valores, backgroundColor: colores, borderRadius: 4 }]
+        },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false }
+        });
         }
 
         // Mensuales
@@ -251,6 +251,23 @@
 
         // Intervenciones por guardia
         crearBarra('graficaIntervPorGuardia', 'Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorGuardia)), '#ec4899');
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+        const fechaDesdeInput = document.getElementById('fechaDesde');
+        const fechaHastaInput = document.getElementById('fechaHasta');
+
+        if (fechaDesdeInput && fechaHastaInput) {
+        fechaDesdeInput.addEventListener('change', function () {
+        // Actualiza el límite mínimo del 'Mes Hasta'
+        fechaHastaInput.min = this.value;
+
+        // Corrige el 'Mes Hasta' si se quedó en una fecha anterior inválida
+        if (fechaHastaInput.value !== "" && fechaHastaInput.value < this.value) {
+        fechaHastaInput.value = this.value;
+        }
+        });
+        }
         });
     </script>
 }
