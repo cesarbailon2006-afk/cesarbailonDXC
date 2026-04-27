@@ -7,7 +7,7 @@
 <div class="container-fluid mt-2">
 
     <!-- Solicitudes Validas -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-0">
         <div class="section-header">
             <div class="icon" style="background: linear-gradient(135deg, #16a34a, #22c55e);">
                 <i class="bi bi-check-circle text-white" style="font-size: 1.1rem;"></i>
@@ -17,7 +17,6 @@
                 <small class="text-muted">@(Model.SolicitudesValidas?.Count ?? 0) registros listos para validar</small>
             </div>
         </div>
-            
         <div class="d-flex gap-2">
             <form asp-controller="SolicitudesPendientes" asp-action="ValidarTodas" method="post" class="m-0 p-0">
                 @if (Model.SolicitudesValidas != null)
@@ -32,7 +31,6 @@
                     <i class="bi bi-check-all me-1"></i> Validar Todas
                 </button>
             </form>
-
             <a asp-action="DescargarValidas" class="btn btn-success btn-sm btn-export">
                 <i class="bi bi-file-earmark-excel me-1"></i> Exportar Validas
             </a>
@@ -208,7 +206,7 @@
 
 <!-- Solicitudes con Errores -->
 <div class="mb-4 mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-0">
         <div class="section-header">
             <div class="icon" style="background: linear-gradient(135deg, #c0392b, #e74c3c);">
                 <i class="bi bi-exclamation-triangle text-white" style="font-size: 1.1rem;"></i>
@@ -223,8 +221,8 @@
         </a>
     </div>
 
-    <div class="table-container" style="max-height: 500px; overflow-y: auto; overflow-x: auto;">
-        <table id="tablaErrores" class="table table-hover mb-0">
+        <div class="table-container" style="max-height: 500px; overflow-y: auto; overflow-x: auto;">
+            <table id="tablaErrores" class="table table-hover mb-0">
             <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                 <tr>
                     <th>Errores</th>
@@ -434,7 +432,7 @@
             </tbody>
         </table>
     </div>
-</div>
+    </div>
 </div>
 
 @section Scripts {
