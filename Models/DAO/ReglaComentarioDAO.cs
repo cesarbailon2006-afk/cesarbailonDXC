@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging;
 
 namespace ProyectoExcel.Models.DAO;
 
@@ -8,10 +9,12 @@ namespace ProyectoExcel.Models.DAO;
 public class ReglaComentarioDAO
 {
     private readonly DbConnection _db;
+    private readonly ILogger<ReglaComentarioDAO> _logger;
 
-    public ReglaComentarioDAO(DbConnection db)
+    public ReglaComentarioDAO(DbConnection db, ILogger<ReglaComentarioDAO> logger)
     {
         _db = db;
+        _logger = logger;
     }
 
     public async Task<List<ReglaComentario>> ObtenerTodasAsync()
@@ -174,8 +177,11 @@ public class ReglaComentarioDAO
             }
             await tx.CommitAsync();
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex,
+                "Fallo en reorden batch de ReglasComentario ({Cantidad} filas); rollback aplicado",
+                nuevosOrdenes.Count);
             await tx.RollbackAsync();
             throw;
         }

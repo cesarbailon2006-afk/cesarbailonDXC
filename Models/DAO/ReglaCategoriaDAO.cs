@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 
 namespace ProyectoExcel.Models.DAO;
 
@@ -10,15 +11,17 @@ public class ReglaCategoriaDAO
 {
     private readonly DbConnection _db;
     private readonly IMemoryCache _cache;
+    private readonly ILogger<ReglaCategoriaDAO> _logger;
     private const string CacheKey = "reglas_categoria_all";
 
     // Prefijo usado por Validador_solicitud para el cache por categoria.
     private const string CacheKeyValidadorPrefijo = "ReglasCat_";
 
-    public ReglaCategoriaDAO(DbConnection db, IMemoryCache cache)
+    public ReglaCategoriaDAO(DbConnection db, IMemoryCache cache, ILogger<ReglaCategoriaDAO> logger)
     {
         _db = db;
         _cache = cache;
+        _logger = logger;
     }
 
     public async Task<List<ReglaCategoria>> ObtenerReglasPorCategoriaAsync(string categoria)
@@ -171,8 +174,11 @@ public class ReglaCategoriaDAO
             }
             await tx.CommitAsync();
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex,
+                "Fallo en reorden batch de ReglasCategoria ({Cantidad} filas, categoria {Categoria}); rollback aplicado",
+                nuevosOrdenes.Count, categoriaAffected);
             await tx.RollbackAsync();
             throw;
         }

@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using ProyectoExcel.Filters;
 using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
@@ -22,20 +24,28 @@ namespace ProyectoExcel.Controllers
         private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
         private readonly ReglaComentarioDAO _reglaComentarioDAO;
         private readonly ReglaAuditoriaDAO _auditoriaDAO;
+        private readonly ILogger<ReglasController> _logger;
 
         private static readonly HashSet<string> SeveridadesValidas =
             new(ReglasAdminViewModel.SeveridadesDisponibles, StringComparer.OrdinalIgnoreCase);
+
+        // Captura "-COPY" o "-COPY-N" al final del codigo. Se usa para incrementar
+        // el contador en duplicaciones sucesivas en lugar de concatenar "2".
+        private static readonly Regex SufijoCopiaRegex =
+            new(@"-COPY(?:-(\d+))?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         public ReglasController(
             ReglaValidacionDAO reglaDAO,
             ReglaCategoriaDAO reglaCategoriaDAO,
             ReglaComentarioDAO reglaComentarioDAO,
-            ReglaAuditoriaDAO auditoriaDAO)
+            ReglaAuditoriaDAO auditoriaDAO,
+            ILogger<ReglasController> logger)
         {
             _reglaDAO = reglaDAO;
             _reglaCategoriaDAO = reglaCategoriaDAO;
             _reglaComentarioDAO = reglaComentarioDAO;
             _auditoriaDAO = auditoriaDAO;
+            _logger = logger;
         }
 
         public async Task<IActionResult> Index()
@@ -376,8 +386,8 @@ namespace ProyectoExcel.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ToggleComentario(int id, bool activa)
         {
-            var regla = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
-            if (regla == null) return Resultado(false, "", $"No existe la regla de comentario #{id}.");
+            var (regla, error) = await CargarComentarioSiEditable(id);
+            if (regla == null) return Resultado(false, "", error!);
 
             var antes = Serializar(regla);
             var ok = await _reglaComentarioDAO.ActualizarActivaAsync(id, activa);
@@ -398,8 +408,8 @@ namespace ProyectoExcel.Controllers
             if (!SeveridadesValidas.Contains(severidad ?? string.Empty))
                 return Resultado(false, "", "Severidad no valida.");
 
-            var regla = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
-            if (regla == null) return Resultado(false, "", $"No existe la regla de comentario #{id}.");
+            var (regla, error) = await CargarComentarioSiEditable(id);
+            if (regla == null) return Resultado(false, "", error!);
 
             var antes = Serializar(regla);
             var nuevaSeveridad = severidad!.ToUpperInvariant();
@@ -418,8 +428,8 @@ namespace ProyectoExcel.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2)
         {
-            var regla = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
-            if (regla == null) return Resultado(false, "", $"No existe la regla de comentario #{id}.");
+            var (regla, error) = await CargarComentarioSiEditable(id);
+            if (regla == null) return Resultado(false, "", error!);
 
             var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
             if (!info.UsaAlgunParametro)
@@ -468,8 +478,8 @@ namespace ProyectoExcel.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EliminarComentario(int id)
         {
-            var regla = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
-            if (regla == null) return Resultado(false, "", $"No existe la regla de comentario #{id}.");
+            var (regla, error) = await CargarComentarioSiEditable(id);
+            if (regla == null) return Resultado(false, "", error!);
 
             var antes = Serializar(regla);
             var eliminada = await _reglaComentarioDAO.EliminarAsync(id);
@@ -553,6 +563,23 @@ namespace ProyectoExcel.Controllers
             return (regla, null);
         }
 
+        // Espejo de los helpers anteriores para reglas de comentario. Aplica la
+        // misma politica de bloqueo: si la regla esta marcada como bloqueada en
+        // BD (segun TipoReglaMetadata.EsBloqueada), no se permite editarla
+        // desde la UI ni desde el endpoint, garantizando consistencia con
+        // generales y categoria.
+        private async Task<(ReglaComentario? Regla, string? Error)> CargarComentarioSiEditable(int id)
+        {
+            var regla = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
+            if (regla == null) return (null, $"No existe la regla de comentario #{id}.");
+
+            var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
+            if (TipoReglaMetadata.EsBloqueada(regla.Codigo, info))
+                return (null, $"La regla {regla.Codigo} esta bloqueada y no puede modificarse desde la UI.");
+
+            return (regla, null);
+        }
+
         private string? ValidarReglaComun(string? codigo, string? severidad, string? tipo)
         {
             if (string.IsNullOrWhiteSpace(codigo)) return "El codigo es obligatorio.";
@@ -561,20 +588,48 @@ namespace ProyectoExcel.Controllers
             return null;
         }
 
+        // Genera un codigo unico para la duplicacion incrementando un contador
+        // en el sufijo "-COPY-N":
+        //   "REG-001"        -> "REG-001-COPY"
+        //   "REG-001-COPY"   -> "REG-001-COPY-2"
+        //   "REG-001-COPY-2" -> "REG-001-COPY-3"
+        // Asi se evita la concatenacion en cadena ("-COPY22") que producia el
+        // formato anterior tras varias duplicaciones.
         private static string GenerarCodigoDuplicado(string original)
         {
-            // Anadir sufijo -COPY para evitar colision de codigos. Si ya tiene
-            // -COPY, se va sumando -COPY2, -COPY3, etc. en ejecuciones sucesivas.
-            if (string.IsNullOrWhiteSpace(original)) return $"COPY-{Guid.NewGuid():N}".Substring(0, 10);
-            if (!original.Contains("-COPY", StringComparison.OrdinalIgnoreCase)) return $"{original}-COPY";
-            return $"{original}2";
+            if (string.IsNullOrWhiteSpace(original))
+                return $"COPY-{Guid.NewGuid():N}".Substring(0, 10);
+
+            var match = SufijoCopiaRegex.Match(original);
+            if (!match.Success)
+                return $"{original}-COPY";
+
+            var prefijo = original.Substring(0, match.Index);
+            var grupoNumero = match.Groups[1];
+            var siguiente = grupoNumero.Success && int.TryParse(grupoNumero.Value, out var n)
+                ? n + 1
+                : 2;
+            return $"{prefijo}-COPY-{siguiente}";
         }
 
+        // Auditoria envuelta en try/catch: un fallo al registrar la auditoria
+        // NO debe revertir la accion ya aplicada en BD (el cambio ya esta
+        // commiteado por el DAO correspondiente). Solo dejamos rastro en log
+        // para que un admin lo investigue.
         private async Task Auditar(string tablaRegla, int? idRegla, string? codigo, string accion, string? antes, string? despues)
         {
             var managerId = HttpContext.Session.GetInt32("ManagerID");
             var managerName = HttpContext.Session.GetString("ManagerName");
-            await _auditoriaDAO.RegistrarAsync(tablaRegla, idRegla, codigo, accion, managerId, managerName, antes, despues);
+            try
+            {
+                await _auditoriaDAO.RegistrarAsync(tablaRegla, idRegla, codigo, accion, managerId, managerName, antes, despues);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Fallo registrando auditoria para {TablaRegla} #{IdRegla} accion {Accion} (ManagerID={ManagerID})",
+                    tablaRegla, idRegla, accion, managerId);
+            }
         }
 
         private static readonly JsonSerializerOptions JsonOpts = new()

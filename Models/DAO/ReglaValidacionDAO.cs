@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 
 namespace ProyectoExcel.Models.DAO;
 
@@ -11,16 +12,18 @@ public class ReglaValidacionDAO
 {
     private readonly DbConnection _db;
     private readonly IMemoryCache _cache;
+    private readonly ILogger<ReglaValidacionDAO> _logger;
     private const string CacheKey = "reglas_validacion";
 
     // Clave usada por Validador_solicitud para su cache de reglas genericas.
     // Debe invalidarse a la par cuando se activa/desactiva una regla.
     private const string CacheKeyValidador = "ReglasGenericas";
 
-    public ReglaValidacionDAO(DbConnection db, IMemoryCache cache)
+    public ReglaValidacionDAO(DbConnection db, IMemoryCache cache, ILogger<ReglaValidacionDAO> logger)
     {
         _db = db;
         _cache = cache;
+        _logger = logger;
     }
 
     /// <summary>
@@ -211,8 +214,11 @@ public class ReglaValidacionDAO
             }
             await tx.CommitAsync();
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex,
+                "Fallo en reorden batch de ReglasValidacion ({Cantidad} filas); rollback aplicado",
+                nuevosOrdenes.Count);
             await tx.RollbackAsync();
             throw;
         }
