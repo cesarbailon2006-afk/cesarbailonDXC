@@ -176,8 +176,15 @@ var apiComentarioBaseUrl = builder.Configuration["ApiComentario:BaseUrl"]
 
 builder.Services.AddHttpClient<Validador_solicitud>(client =>
 {
-    client.BaseAddress = new Uri("http://127.0.0.1:8000/docs#/default/detectar_empresas_lote_detectar_empresas_lote"); // URL del servidor Uvicorn (Python)
-    client.Timeout = TimeSpan.FromSeconds(5); // evita que un cuelgue de la API Python bloquee la pantalla
+    // Usar la variable apiComentarioBaseUrl (KeyVault/appsettings/env var con
+    // fallback a Azure productivo). NO hardcodear localhost aqui; tumba la
+    // validacion de comentarios para todos los entornos.
+    client.BaseAddress = new Uri(apiComentarioBaseUrl);
+    // 30s soporta el cold-start del Azure App Service (la primera llamada tras
+    // inactividad puede tardar varios segundos). El validador hace 1 reintento
+    // si el primero timeoutea, asi que en la peor situacion el usuario espera
+    // hasta ~60s antes de que la pagina cargue sin errores de comentario.
+    client.Timeout = TimeSpan.FromSeconds(30);
 });
 
 var app = builder.Build();
