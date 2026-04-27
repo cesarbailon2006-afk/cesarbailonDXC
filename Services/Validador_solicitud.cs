@@ -2,9 +2,10 @@ using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
 using System.Globalization;
 using System.Text.RegularExpressions;
-using System.Net.Http; 
-using System.Net.Http.Json; 
+using System.Net.Http;
+using System.Net.Http.Json;
 using Microsoft.Extensions.Caching.Memory; // NUEVO: Para la caché
+using Microsoft.Extensions.Logging;
 
 namespace ProyectoExcel.Services;
 
@@ -16,6 +17,7 @@ public class Validador_solicitud
     private readonly EmpresaValidaDAO _empresaDAO;
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache; // NUEVO: Motor de Caché
+    private readonly ILogger<Validador_solicitud> _logger;
 
     private static readonly Regex EmailRegex = new(
         @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -29,14 +31,16 @@ public class Validador_solicitud
         ReglaCategoriaDAO reglaCategoriaDAO,
         EmpresaValidaDAO empresaDAO,
         HttpClient httpClient,
-        IMemoryCache cache) // NUEVO: Inyectar la Caché
+        IMemoryCache cache,
+        ILogger<Validador_solicitud> logger)
     {
         _reglaDAO = reglaDAO;
         _subtipoDAO = subtipoDAO;
         _reglaCategoriaDAO = reglaCategoriaDAO;
         _empresaDAO = empresaDAO;
         _httpClient = httpClient;
-        _cache = cache; // Asignarlo
+        _cache = cache;
+        _logger = logger;
     }
 
     public async Task<List<ValidationError>> ValidarAsync(Solicitud s)
@@ -155,8 +159,11 @@ public class Validador_solicitud
                 _ => false
             };
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex,
+                "Fallo evaluando regla {Codigo} ({Tipo}) para solicitud {IdSolicitud}",
+                regla.Codigo, regla.TipoValidacion, s.IdSolicitud);
             return false;
         }
     }
@@ -651,34 +658,80 @@ public class Validador_solicitud
             listaComentarios.Add(s.detalles?.CommentsNotes ?? string.Empty);
         }
 
-        // 2. LLAMADA HTTP MASIVA A LA API DE PYTHON
-        try
+        // 2. LLAMADA HTTP MASIVA A LA API DE PYTHON con 1 reintento en caso de
+        //    cold-start del Azure App Service (suele tardar mas la 1a llamada
+        //    tras inactividad). Si tras los 2 intentos sigue fallando, dejamos
+        //    el log y devolvemos el diccionario vacio (mismo comportamiento
+        //    que antes, pero ahora visible en consola).
+        var requestPayload = new { comentarios = listaComentarios };
+        const int maxIntentos = 2;
+        for (int intento = 1; intento <= maxIntentos; intento++)
         {
-            var requestPayload = new { comentarios = listaComentarios };
-            var response = await _httpClient.PostAsJsonAsync("/validar-comentarios-lote", requestPayload);
-
-            if (response.IsSuccessStatusCode)
+            try
             {
+                var response = await _httpClient.PostAsJsonAsync("/validar-comentarios-lote", requestPayload);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning(
+                        "API comentarios devolvio {StatusCode} en intento {Intento}/{Max} (lote de {N} solicitudes)",
+                        (int)response.StatusCode, intento, maxIntentos, solicitudes.Count);
+
+                    if (intento < maxIntentos) continue;
+                    break;
+                }
+
                 // Recibimos una lista de listas de errores (ej: [[error1], [], [error2, error3]])
                 var erroresIA = await response.Content.ReadFromJsonAsync<List<List<ValidationError>>>();
 
-                if (erroresIA != null && erroresIA.Count == solicitudes.Count)
+                if (erroresIA == null)
                 {
-                    // Asignamos los errores devueltos a la solicitud correspondiente
-                    for (int i = 0; i < solicitudes.Count; i++)
+                    _logger.LogWarning(
+                        "API comentarios devolvio JSON nulo/vacio (lote de {N} solicitudes)",
+                        solicitudes.Count);
+                    break;
+                }
+
+                if (erroresIA.Count != solicitudes.Count)
+                {
+                    _logger.LogWarning(
+                        "API comentarios devolvio {DevueltosN} listas pero se esperaban {EsperadosN}; se descartan",
+                        erroresIA.Count, solicitudes.Count);
+                    break;
+                }
+
+                // Asignamos los errores devueltos a la solicitud correspondiente
+                for (int i = 0; i < solicitudes.Count; i++)
+                {
+                    var idSolicitud = solicitudes[i].IdSolicitud;
+                    if (erroresIA[i] != null && erroresIA[i].Any())
                     {
-                        var idSolicitud = solicitudes[i].IdSolicitud;
-                        if (erroresIA[i] != null && erroresIA[i].Any())
-                        {
-                            resultados[idSolicitud].AddRange(erroresIA[i]);
-                        }
+                        resultados[idSolicitud].AddRange(erroresIA[i]);
                     }
                 }
+                break; // exito, salimos del bucle de reintentos
             }
-        }
-        catch (Exception)
-        {
-            // Se silencia intencionadamente si el servidor de Python está caído
+            catch (TaskCanceledException ex)
+            {
+                _logger.LogWarning(ex,
+                    "Timeout llamando a la API de comentarios en intento {Intento}/{Max} (lote de {N} solicitudes)",
+                    intento, maxIntentos, solicitudes.Count);
+                if (intento >= maxIntentos) break;
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning(ex,
+                    "Error de red llamando a la API de comentarios en intento {Intento}/{Max} (lote de {N} solicitudes)",
+                    intento, maxIntentos, solicitudes.Count);
+                if (intento >= maxIntentos) break;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error inesperado llamando a la API de comentarios (lote de {N} solicitudes)",
+                    solicitudes.Count);
+                break; // sin reintento ante errores no transitorios
+            }
         }
 
         return resultados;
@@ -702,10 +755,27 @@ public class Validador_solicitud
                 {
                     return await response.Content.ReadFromJsonAsync<List<ValidationError>>() ?? new List<ValidationError>();
                 }
+                _logger.LogWarning(
+                    "API comentarios devolvio {StatusCode} validando solicitud {IdSolicitud}",
+                    (int)response.StatusCode, s.IdSolicitud);
             }
-            catch
+            catch (TaskCanceledException ex)
             {
-                // Silenciado intencionadamente si falla (timeout, red, etc.)
+                _logger.LogWarning(ex,
+                    "Timeout llamando a la API de comentarios para solicitud {IdSolicitud}",
+                    s.IdSolicitud);
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning(ex,
+                    "Error de red llamando a la API de comentarios para solicitud {IdSolicitud}",
+                    s.IdSolicitud);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error inesperado llamando a la API de comentarios para solicitud {IdSolicitud}",
+                    s.IdSolicitud);
             }
             return new List<ValidationError>();
         });
