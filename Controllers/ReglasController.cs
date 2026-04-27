@@ -140,6 +140,9 @@ namespace ProyectoExcel.Controllers
             var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
             if (errorValidacion != null) return Resultado(false, "", errorValidacion);
 
+            var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.General);
+            if (errorTipo != null) return Resultado(false, "", errorTipo);
+
             var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
             regla.Parametro1 = p1;
@@ -300,6 +303,9 @@ namespace ProyectoExcel.Controllers
             if (string.IsNullOrWhiteSpace(regla.Categoria))
                 return Resultado(false, "", "La categoria es obligatoria.");
 
+            var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.Categoria);
+            if (errorTipo != null) return Resultado(false, "", errorTipo);
+
             var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
             regla.Parametro1 = p1;
@@ -458,6 +464,9 @@ namespace ProyectoExcel.Controllers
             var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
             if (errorValidacion != null) return Resultado(false, "", errorValidacion);
 
+            var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.Comentario);
+            if (errorTipo != null) return Resultado(false, "", errorTipo);
+
             var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
             regla.Parametro1 = p1;
@@ -580,12 +589,34 @@ namespace ProyectoExcel.Controllers
             return (regla, null);
         }
 
+        // Validaciones comunes a las 3 familias de reglas (codigo, severidad,
+        // tipo no vacio). El chequeo "tipo registrado" se hace aparte en
+        // ValidarTipoConocido segun el ambito.
         private string? ValidarReglaComun(string? codigo, string? severidad, string? tipo)
         {
             if (string.IsNullOrWhiteSpace(codigo)) return "El codigo es obligatorio.";
             if (string.IsNullOrWhiteSpace(tipo)) return "El tipo de validacion es obligatorio.";
             if (!SeveridadesValidas.Contains(severidad ?? string.Empty)) return "Severidad no valida.";
             return null;
+        }
+
+        // ANTI-ZOMBIE: rechaza reglas con TipoValidacion no registrado en
+        // TipoReglaMetadata. Sin esto, una regla con tipo desconocido se
+        // guarda en BD pero el switch del Validador la ignora (regla zombie:
+        // visible en admin pero sin efecto en runtime).
+        private enum AmbitoRegla { General, Categoria, Comentario }
+
+        private string? ValidarTipoConocido(string? tipo, AmbitoRegla ambito)
+        {
+            var (esValido, tiposDisponibles) = ambito switch
+            {
+                AmbitoRegla.General => (TipoReglaMetadata.EsTipoGeneralValido(tipo), TipoReglaMetadata.TiposGenerales),
+                AmbitoRegla.Categoria => (TipoReglaMetadata.EsTipoCategoriaValido(tipo), TipoReglaMetadata.TiposCategoria),
+                AmbitoRegla.Comentario => (TipoReglaMetadata.EsTipoComentarioValido(tipo), TipoReglaMetadata.TiposComentario),
+                _ => (false, Enumerable.Empty<string>())
+            };
+            if (esValido) return null;
+            return $"Tipo de validacion '{tipo}' no esta registrado. Tipos disponibles: {string.Join(", ", tiposDisponibles)}.";
         }
 
         // Genera un codigo unico para la duplicacion incrementando un contador

@@ -156,6 +156,7 @@ public class Validador_solicitud
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
                 "SUBTIPO_VALIDO" => EvalSubtipoValido(regla, s, subtiposValidos),
                 "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
+                "COMPARAR_CAMPO" => EvalCompararCampo(regla, s),
                 _ => false
             };
         }
@@ -273,6 +274,88 @@ public class Validador_solicitud
         if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
             return false;
         return string.Equals(valor.Trim(), regla.Parametro1.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Tipo generico parametrizable. Lee el valor del campo apuntado por
+    /// CampoRuta y lo compara contra Parametro2 usando el operador en
+    /// Parametro1 (IGUAL, DISTINTO, MAYOR, MENOR, MAYOR_IGUAL, MENOR_IGUAL,
+    /// EN_LISTA, EMPIEZA_CON, CONTIENE). La regla DISPARA si la condicion se
+    /// cumple (es decir, el manager describe el caso de error).
+    /// Si CampoRuta no existe o el operador no se reconoce, retorna false
+    /// (regla silenciosamente desactivada). El catch del evaluador padre
+    /// loggea cualquier excepcion subyacente.
+    /// </summary>
+    private bool EvalCompararCampo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        var operador = (regla.Parametro1 ?? string.Empty).Trim().ToUpperInvariant();
+        var valorComparar = regla.Parametro2 ?? string.Empty;
+
+        if (string.IsNullOrEmpty(operador)) return false;
+
+        var valorStr = valor?.ToString() ?? string.Empty;
+
+        return operador switch
+        {
+            "IGUAL"        => CompararIgualdad(valor, valorComparar, esIgual: true),
+            "DISTINTO"     => CompararIgualdad(valor, valorComparar, esIgual: false),
+            "MAYOR"        => CompararNumerico(valor, valorComparar, (a, b) => a > b),
+            "MENOR"        => CompararNumerico(valor, valorComparar, (a, b) => a < b),
+            "MAYOR_IGUAL"  => CompararNumerico(valor, valorComparar, (a, b) => a >= b),
+            "MENOR_IGUAL"  => CompararNumerico(valor, valorComparar, (a, b) => a <= b),
+            "EN_LISTA"     => valorComparar
+                .Split('|', StringSplitOptions.RemoveEmptyEntries)
+                .Any(v => string.Equals(v.Trim(), valorStr, StringComparison.OrdinalIgnoreCase)),
+            "EMPIEZA_CON"  => valorStr.StartsWith(valorComparar, StringComparison.OrdinalIgnoreCase),
+            "CONTIENE"     => valorStr.Contains(valorComparar, StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
+    }
+
+    private static bool CompararIgualdad(object? valor, string valorComparar, bool esIgual)
+    {
+        if (valor == null)
+            return esIgual ? string.IsNullOrEmpty(valorComparar) : !string.IsNullOrEmpty(valorComparar);
+
+        var izquierdo = valor.ToString() ?? string.Empty;
+        var iguales = string.Equals(izquierdo, valorComparar, StringComparison.OrdinalIgnoreCase);
+        return esIgual ? iguales : !iguales;
+    }
+
+    private static bool CompararNumerico(object? valor, string valorComparar, Func<decimal, decimal, bool> op)
+    {
+        if (valor == null) return false;
+
+        // Caso especial: comparar fechas como numero usando Ticks. Permite
+        // expresar reglas tipo "FechaInicio > 2026-01-01".
+        if (valor is DateTime dt)
+        {
+            if (!DateTime.TryParse(valorComparar, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fechaB))
+                return false;
+            return op(dt.Ticks, fechaB.Ticks);
+        }
+
+        if (!IntentarConvertirADecimal(valor, out var a)) return false;
+        if (!decimal.TryParse(valorComparar, NumberStyles.Any, CultureInfo.InvariantCulture, out var b)) return false;
+        return op(a, b);
+    }
+
+    private static bool IntentarConvertirADecimal(object valor, out decimal resultado)
+    {
+        switch (valor)
+        {
+            case decimal d: resultado = d; return true;
+            case int i: resultado = i; return true;
+            case long l: resultado = l; return true;
+            case double dbl: resultado = (decimal)dbl; return true;
+            case float f: resultado = (decimal)f; return true;
+            case string str:
+                return decimal.TryParse(str, NumberStyles.Any, CultureInfo.InvariantCulture, out resultado);
+            default:
+                resultado = 0;
+                return false;
+        }
     }
 
     private bool EvalSoloDigitos(ReglaValidacion regla, Solicitud s)

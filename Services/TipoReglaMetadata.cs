@@ -168,6 +168,39 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "^[A-Z]{3}-\\d+$",
             Nivel = NivelSeguridadEdicion.Peligroso,
             Advertencia = "Una regex mal formada puede dejar pasar datos invalidos o bloquear entradas validas. Prueba el patron en regex101 antes de guardar."
+        },
+
+        // Tipo generico parametrizable. Cubre la mayoria de los casos nuevos
+        // (=, !=, >, <, >=, <=, IN, STARTSWITH, CONTAINS) sin requerir un tipo
+        // dedicado nuevo y un cambio en el switch del Validador. La regla
+        // DISPARA cuando la condicion se cumple: describe el caso de error.
+        // Ej: para "AmountInHours no debe superar 12", configurar:
+        //   CampoRuta  = detalles.AmountInHours
+        //   Operador   = MAYOR
+        //   Valor      = 12
+        ["COMPARAR_CAMPO"] = new()
+        {
+            TipoValidacion = "COMPARAR_CAMPO",
+            UsaParametro1 = true,
+            UsaParametro2 = true,
+            EtiquetaP1 = "Operador",
+            EtiquetaP2 = "Valor a comparar",
+            PlaceholderP1 = "Selecciona operador",
+            PlaceholderP2 = "Ej: 12  o  APPROVED|REJECTED  para EN_LISTA",
+            OpcionesP1 = new[]
+            {
+                new OpcionParametro("IGUAL",       "= (igual)"),
+                new OpcionParametro("DISTINTO",    "!= (distinto)"),
+                new OpcionParametro("MAYOR",       "> (mayor)"),
+                new OpcionParametro("MENOR",       "< (menor)"),
+                new OpcionParametro("MAYOR_IGUAL", ">= (mayor o igual)"),
+                new OpcionParametro("MENOR_IGUAL", "<= (menor o igual)"),
+                new OpcionParametro("EN_LISTA",    "IN (en lista, separar con |)"),
+                new OpcionParametro("EMPIEZA_CON", "STARTSWITH (empieza con)"),
+                new OpcionParametro("CONTIENE",    "CONTAINS (contiene)")
+            },
+            Nivel = NivelSeguridadEdicion.Precaucion,
+            Advertencia = "Compara el valor de CampoRuta contra Valor usando el operador elegido. La regla DISPARA cuando la condicion se cumple (describe el caso de error). Si CampoRuta apunta a un campo inexistente, la regla queda silenciosamente desactivada."
         }
     };
 
@@ -302,6 +335,22 @@ public static class TipoReglaMetadata
 
     /// <summary>Nombres de todos los tipos conocidos para reglas de comentarios.</summary>
     public static IEnumerable<string> TiposComentario => Comentarios.Keys.OrderBy(k => k);
+
+    // =========================================================
+    // VALIDACION DE TIPO (anti-zombie)
+    // Antes de insertar una regla nueva en BD, verificar que el TipoValidacion
+    // este registrado aqui. Sino la regla nunca disparara errores en runtime
+    // (el switch del Validador la ignora) -> "regla zombie".
+    // =========================================================
+
+    public static bool EsTipoGeneralValido(string? tipo) =>
+        !string.IsNullOrWhiteSpace(tipo) && Generales.ContainsKey(tipo);
+
+    public static bool EsTipoCategoriaValido(string? tipo) =>
+        !string.IsNullOrWhiteSpace(tipo) && Categorias.ContainsKey(tipo);
+
+    public static bool EsTipoComentarioValido(string? tipo) =>
+        !string.IsNullOrWhiteSpace(tipo) && Comentarios.ContainsKey(tipo);
 
     /// <summary>
     /// Devuelve true si la regla esta bloqueada para edicion por cualquiera
