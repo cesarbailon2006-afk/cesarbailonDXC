@@ -795,6 +795,31 @@
                 });
             });
 
+            // --- Ayuda dinamica del select de "Tipo de validacion" ----------
+            // Cuando el manager elige un tipo en cualquiera de los 3 modales
+            // de creacion, se rellena el div de ayuda con la descripcion y
+            // el ejemplo guardados como data-* attributes en el <option>.
+            // Hace mas claro que hace cada tipo sin abrir documentacion.
+            document.querySelectorAll('select.tipo-selector[data-help-target]').forEach(function (sel) {
+                const helpId = sel.dataset.helpTarget;
+                const helpBox = document.querySelector(helpId);
+                if (!helpBox) return;
+                const refresh = function () {
+                    const opt = sel.options[sel.selectedIndex];
+                    const desc = opt ? opt.dataset.descripcion : '';
+                    const ej = opt ? opt.dataset.ejemplo : '';
+                    if (!desc && !ej) {
+                        helpBox.classList.add('d-none');
+                        return;
+                    }
+                    helpBox.querySelector('.tipo-help-descripcion').textContent = desc || '';
+                    helpBox.querySelector('.tipo-help-ejemplo').textContent = ej || '';
+                    helpBox.classList.remove('d-none');
+                };
+                sel.addEventListener('change', refresh);
+                // Estado inicial: oculto hasta que el usuario elija un tipo.
+            });
+
             // --- Auditoria manual de reglas zombie ---------------------------
             // Vuelve a ejecutar el chequeo en el servidor, refresca el banner
             // y abre el modal con el listado actualizado.

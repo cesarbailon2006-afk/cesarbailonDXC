@@ -16,11 +16,6 @@ public enum NivelSeguridadEdicion
 }
 
 /// <summary>
-/// Describe como interpretar los parametros de un tipo de regla concreto:
-/// si los usa, que significan, que placeholder sugerir, y que tan riesgoso
-/// es editarlos desde la UI.
-/// </summary>
-/// <summary>
 /// Opcion predefinida para un parametro. Cuando un tipo de regla tiene
 /// opciones cerradas (ej. dias de la semana), la UI renderiza un
 /// <c>&lt;select&gt;</c> con estas opciones en lugar de un input libre.
@@ -29,9 +24,42 @@ public enum NivelSeguridadEdicion
 /// <param name="Etiqueta">Lo que ve el usuario (ej. "Lunes (Monday)").</param>
 public record OpcionParametro(string Valor, string Etiqueta);
 
+/// <summary>
+/// Describe como interpretar los parametros de un tipo de regla concreto:
+/// si los usa, que significan, que placeholder sugerir, y que tan riesgoso
+/// es editarlos desde la UI. Tambien guarda metadatos para presentacion en
+/// los modales de creacion (etiqueta humana, categoria, descripcion, ejemplo).
+/// </summary>
 public class TipoReglaInfo
 {
     public string TipoValidacion { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Nombre legible para humanos. Se muestra en el dropdown de seleccion
+    /// en lugar del identificador tecnico (ej. "Texto obligatorio" en vez
+    /// de "OBLIGATORIO_TEXTO"). Si esta vacio se muestra el identificador.
+    /// </summary>
+    public string EtiquetaHumana { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Categoria amplia para agrupar el tipo en el dropdown via
+    /// &lt;optgroup&gt;. Ejemplos: "Obligatoriedad", "Formato numerico",
+    /// "Fechas", "Comparaciones".
+    /// </summary>
+    public string Categoria { get; init; } = "Otros";
+
+    /// <summary>
+    /// Frase corta que explica cuando dispara la regla. Se muestra debajo
+    /// del select en los modales de creacion para guiar al manager.
+    /// </summary>
+    public string DescripcionAyuda { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Ejemplo de uso real, mostrado junto a la descripcion. Util para que
+    /// el manager visualice como configurar la regla.
+    /// </summary>
+    public string Ejemplo { get; init; } = string.Empty;
+
     public bool UsaParametro1 { get; init; }
     public bool UsaParametro2 { get; init; }
     public string EtiquetaP1 { get; init; } = "Parametro 1";
@@ -62,6 +90,13 @@ public class TipoReglaInfo
     public bool EsEdicionRiesgosa => Nivel != NivelSeguridadEdicion.Seguro;
     public bool TieneOpcionesP1 => OpcionesP1 != null && OpcionesP1.Count > 0;
     public bool TieneOpcionesP2 => OpcionesP2 != null && OpcionesP2.Count > 0;
+
+    /// <summary>
+    /// Etiqueta que se muestra en la UI: prefiere EtiquetaHumana, cae al
+    /// identificador tecnico si la primera no se ha definido.
+    /// </summary>
+    public string EtiquetaParaUI =>
+        string.IsNullOrWhiteSpace(EtiquetaHumana) ? TipoValidacion : EtiquetaHumana;
 }
 
 /// <summary>
@@ -75,26 +110,122 @@ public static class TipoReglaMetadata
     private static readonly TipoReglaInfo Vacio = new();
 
     // =========================================================
+    // CATEGORIAS para agrupar en el dropdown de creacion
+    // =========================================================
+    private const string GrupoObligatoriedad = "Obligatoriedad";
+    private const string GrupoFormatoTexto = "Formato de texto";
+    private const string GrupoFormatoNumerico = "Formato numerico";
+    private const string GrupoFechas = "Fechas";
+    private const string GrupoComparacion = "Comparaciones";
+    private const string GrupoSubtipo = "Subtipo";
+    private const string GrupoCategoriaFecha = "Fechas y dias";
+    private const string GrupoCategoriaHora = "Horas";
+    private const string GrupoCategoriaImporte = "Importes";
+    private const string GrupoComentarioContenido = "Contenido del comentario";
+    private const string GrupoComentarioFormato = "Formato del comentario";
+
+    // =========================================================
     // REGLAS GENERALES (tabla ReglasValidacion)
     // =========================================================
 
     private static readonly Dictionary<string, TipoReglaInfo> Generales = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["OBLIGATORIO_ENTERO"] = new() { TipoValidacion = "OBLIGATORIO_ENTERO" },
-        ["OBLIGATORIO_TEXTO"] = new() { TipoValidacion = "OBLIGATORIO_TEXTO" },
-        ["OBLIGATORIO_FECHA"] = new() { TipoValidacion = "OBLIGATORIO_FECHA" },
-        ["FORMATO_EMAIL"] = new() { TipoValidacion = "FORMATO_EMAIL" },
-        ["FORMATO_ENTERO_POSITIVO"] = new() { TipoValidacion = "FORMATO_ENTERO_POSITIVO" },
-        ["FORMATO_DECIMAL_NEGATIVO"] = new() { TipoValidacion = "FORMATO_DECIMAL_NEGATIVO" },
-        ["FORMATO_DECIMAL_POSITIVO"] = new() { TipoValidacion = "FORMATO_DECIMAL_POSITIVO" },
-        ["FORMATO_SOLO_DIGITOS"] = new() { TipoValidacion = "FORMATO_SOLO_DIGITOS" },
-        ["FORMATO_CONTIENE_ESPACIO"] = new() { TipoValidacion = "FORMATO_CONTIENE_ESPACIO" },
-        ["FORMATO_FECHA_FUTURA"] = new() { TipoValidacion = "FORMATO_FECHA_FUTURA" },
-        ["SUBTIPO_VALIDO"] = new() { TipoValidacion = "SUBTIPO_VALIDO" },
+        ["OBLIGATORIO_ENTERO"] = new()
+        {
+            TipoValidacion = "OBLIGATORIO_ENTERO",
+            EtiquetaHumana = "Numero entero obligatorio",
+            Categoria = GrupoObligatoriedad,
+            DescripcionAyuda = "Dispara si el numero entero es 0 o nulo.",
+            Ejemplo = "Ej: ManagerID no puede ser 0."
+        },
+        ["OBLIGATORIO_TEXTO"] = new()
+        {
+            TipoValidacion = "OBLIGATORIO_TEXTO",
+            EtiquetaHumana = "Texto obligatorio",
+            Categoria = GrupoObligatoriedad,
+            DescripcionAyuda = "Dispara si el texto esta vacio o es nulo.",
+            Ejemplo = "Ej: NombreEmpleado obligatorio."
+        },
+        ["OBLIGATORIO_FECHA"] = new()
+        {
+            TipoValidacion = "OBLIGATORIO_FECHA",
+            EtiquetaHumana = "Fecha obligatoria",
+            Categoria = GrupoObligatoriedad,
+            DescripcionAyuda = "Dispara si la fecha es nula o el valor minimo.",
+            Ejemplo = "Ej: DateCreated debe estar."
+        },
+        ["FORMATO_EMAIL"] = new()
+        {
+            TipoValidacion = "FORMATO_EMAIL",
+            EtiquetaHumana = "Email valido",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el texto no parece un email valido.",
+            Ejemplo = "Ej: empleado@dxc.com."
+        },
+        ["FORMATO_ENTERO_POSITIVO"] = new()
+        {
+            TipoValidacion = "FORMATO_ENTERO_POSITIVO",
+            EtiquetaHumana = "Entero positivo (>0)",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el entero es <= 0.",
+            Ejemplo = "Ej: IdSolicitud > 0."
+        },
+        ["FORMATO_DECIMAL_NEGATIVO"] = new()
+        {
+            TipoValidacion = "FORMATO_DECIMAL_NEGATIVO",
+            EtiquetaHumana = "Decimal no negativo",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el decimal es negativo.",
+            Ejemplo = "Ej: HorasPagadas no puede ser negativo."
+        },
+        ["FORMATO_DECIMAL_POSITIVO"] = new()
+        {
+            TipoValidacion = "FORMATO_DECIMAL_POSITIVO",
+            EtiquetaHumana = "Decimal positivo (>0)",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el decimal es <= 0.",
+            Ejemplo = "Ej: AmountInHours debe ser > 0."
+        },
+        ["FORMATO_SOLO_DIGITOS"] = new()
+        {
+            TipoValidacion = "FORMATO_SOLO_DIGITOS",
+            EtiquetaHumana = "Solo digitos numericos",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el texto contiene caracteres no numericos.",
+            Ejemplo = "Ej: ID empleado solo digitos."
+        },
+        ["FORMATO_CONTIENE_ESPACIO"] = new()
+        {
+            TipoValidacion = "FORMATO_CONTIENE_ESPACIO",
+            EtiquetaHumana = "Debe contener espacio",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el texto NO contiene un espacio.",
+            Ejemplo = "Ej: Nombre completo (al menos 2 palabras)."
+        },
+        ["FORMATO_FECHA_FUTURA"] = new()
+        {
+            TipoValidacion = "FORMATO_FECHA_FUTURA",
+            EtiquetaHumana = "Fecha NO en futuro",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha esta en el futuro.",
+            Ejemplo = "Ej: FechaInicio no puede ser despues de hoy."
+        },
+        ["SUBTIPO_VALIDO"] = new()
+        {
+            TipoValidacion = "SUBTIPO_VALIDO",
+            EtiquetaHumana = "Subtipo registrado",
+            Categoria = GrupoSubtipo,
+            DescripcionAyuda = "Dispara si el subtipo no esta en la lista de SubtiposValidos.",
+            Ejemplo = "Ej: el codigo del subtipo debe estar en BD."
+        },
 
         ["FORMATO_RANGO_MAX"] = new()
         {
             TipoValidacion = "FORMATO_RANGO_MAX",
+            EtiquetaHumana = "Valor maximo",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el valor supera el maximo configurado.",
+            Ejemplo = "Ej: AmountInHours maximo 24.",
             UsaParametro1 = true,
             EtiquetaP1 = "Valor maximo",
             PlaceholderP1 = "Ej: 24"
@@ -103,6 +234,10 @@ public static class TipoReglaMetadata
         ["FORMATO_LONGITUD_MAX"] = new()
         {
             TipoValidacion = "FORMATO_LONGITUD_MAX",
+            EtiquetaHumana = "Longitud maxima de texto",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el texto supera la longitud maxima.",
+            Ejemplo = "Ej: Descripcion maximo 250 caracteres.",
             UsaParametro1 = true,
             EtiquetaP1 = "Longitud maxima (caracteres)",
             PlaceholderP1 = "Ej: 250"
@@ -111,6 +246,10 @@ public static class TipoReglaMetadata
         ["FORMATO_FECHA_FUTURA_DIAS"] = new()
         {
             TipoValidacion = "FORMATO_FECHA_FUTURA_DIAS",
+            EtiquetaHumana = "Fecha futura limitada a N dias",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha esta a mas de N dias en el futuro.",
+            Ejemplo = "Ej: solicitud no mas de 30 dias en el futuro.",
             UsaParametro1 = true,
             EtiquetaP1 = "Dias maximos en el futuro",
             PlaceholderP1 = "Ej: 30"
@@ -119,6 +258,10 @@ public static class TipoReglaMetadata
         ["FORMATO_FECHA_MINIMA"] = new()
         {
             TipoValidacion = "FORMATO_FECHA_MINIMA",
+            EtiquetaHumana = "Fecha minima permitida",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha es anterior a la fecha indicada.",
+            Ejemplo = "Ej: no se aceptan fechas antes de 2024-01-01.",
             UsaParametro1 = true,
             EtiquetaP1 = "Fecha minima",
             PlaceholderP1 = "YYYY-MM-DD",
@@ -129,6 +272,10 @@ public static class TipoReglaMetadata
         ["FORMATO_MULTIPLO"] = new()
         {
             TipoValidacion = "FORMATO_MULTIPLO",
+            EtiquetaHumana = "Multiplo de un numero",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el numero no es multiplo del valor indicado.",
+            Ejemplo = "Ej: horas en multiplos de 0.5.",
             UsaParametro1 = true,
             EtiquetaP1 = "Multiplo",
             PlaceholderP1 = "Ej: 0.5"
@@ -137,6 +284,10 @@ public static class TipoReglaMetadata
         ["FORMATO_ESTADO_VALIDO"] = new()
         {
             TipoValidacion = "FORMATO_ESTADO_VALIDO",
+            EtiquetaHumana = "Estado dentro de lista permitida",
+            Categoria = GrupoComparacion,
+            DescripcionAyuda = "Dispara si el valor no esta en la lista permitida.",
+            Ejemplo = "Ej: estado debe ser APPROVED, REJECTED o PENDING.",
             UsaParametro1 = true,
             EtiquetaP1 = "Valores validos (separados por | )",
             PlaceholderP1 = "APPROVED|REJECTED|PENDING"
@@ -145,6 +296,10 @@ public static class TipoReglaMetadata
         ["FORMATO_VALOR_IGUAL"] = new()
         {
             TipoValidacion = "FORMATO_VALOR_IGUAL",
+            EtiquetaHumana = "Valor igual a un texto",
+            Categoria = GrupoComparacion,
+            DescripcionAyuda = "Dispara si el valor es IGUAL al texto indicado (lo contrario de lo que parece).",
+            Ejemplo = "Ej: estado distinto de SUBMITTED (dispara cuando es SUBMITTED).",
             UsaParametro1 = true,
             EtiquetaP1 = "Valor a comparar",
             PlaceholderP1 = "Ej: SUBMITTED"
@@ -153,6 +308,10 @@ public static class TipoReglaMetadata
         ["FORMATO_FECHA_ANTERIOR_A_CAMPO"] = new()
         {
             TipoValidacion = "FORMATO_FECHA_ANTERIOR_A_CAMPO",
+            EtiquetaHumana = "Fecha anterior a otro campo del modelo",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha del campo es anterior a la del campo de referencia.",
+            Ejemplo = "Ej: FechaInicio antes de FechaFin.",
             UsaParametro1 = true,
             EtiquetaP1 = "Campo de referencia (CampoRuta exacto)",
             PlaceholderP1 = "detalles.FechaFin",
@@ -163,6 +322,10 @@ public static class TipoReglaMetadata
         ["FORMATO_REGEX"] = new()
         {
             TipoValidacion = "FORMATO_REGEX",
+            EtiquetaHumana = "Patron regex",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el texto NO encaja con la expresion regular.",
+            Ejemplo = "Ej: codigo tipo ABC-123 con patron ^[A-Z]{3}-\\d+$.",
             UsaParametro1 = true,
             EtiquetaP1 = "Patron (regex)",
             PlaceholderP1 = "^[A-Z]{3}-\\d+$",
@@ -170,17 +333,13 @@ public static class TipoReglaMetadata
             Advertencia = "Una regex mal formada puede dejar pasar datos invalidos o bloquear entradas validas. Prueba el patron en regex101 antes de guardar."
         },
 
-        // Tipo generico parametrizable. Cubre la mayoria de los casos nuevos
-        // (=, !=, >, <, >=, <=, IN, STARTSWITH, CONTAINS) sin requerir un tipo
-        // dedicado nuevo y un cambio en el switch del Validador. La regla
-        // DISPARA cuando la condicion se cumple: describe el caso de error.
-        // Ej: para "AmountInHours no debe superar 12", configurar:
-        //   CampoRuta  = detalles.AmountInHours
-        //   Operador   = MAYOR
-        //   Valor      = 12
         ["COMPARAR_CAMPO"] = new()
         {
             TipoValidacion = "COMPARAR_CAMPO",
+            EtiquetaHumana = "Comparacion generica (>, <, =, IN, etc.)",
+            Categoria = GrupoComparacion,
+            DescripcionAyuda = "Compara CampoRuta contra un valor con el operador elegido. Dispara cuando la condicion se cumple.",
+            Ejemplo = "Ej: AmountInHours > 12.",
             UsaParametro1 = true,
             UsaParametro2 = true,
             EtiquetaP1 = "Operador",
@@ -210,29 +369,74 @@ public static class TipoReglaMetadata
 
     private static readonly Dictionary<string, TipoReglaInfo> Categorias = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["FECHA_INICIO_IGUAL_FIN"] = new() { TipoValidacion = "FECHA_INICIO_IGUAL_FIN" },
-        ["AMOUNT_DEBE_SER_CERO"] = new() { TipoValidacion = "AMOUNT_DEBE_SER_CERO" },
-        ["HORA_INICIO_OBLIGATORIA"] = new() { TipoValidacion = "HORA_INICIO_OBLIGATORIA" },
-        ["HORA_INICIO_NO_REQUERIDA"] = new() { TipoValidacion = "HORA_INICIO_NO_REQUERIDA" },
-        ["FIN_SEMANA_REQUIERE_FESTIVO"] = new() { TipoValidacion = "FIN_SEMANA_REQUIERE_FESTIVO" },
-        ["FESTIVO_EN_DIA_LABORAL"] = new() { TipoValidacion = "FESTIVO_EN_DIA_LABORAL" },
+        ["FECHA_INICIO_IGUAL_FIN"] = new()
+        {
+            TipoValidacion = "FECHA_INICIO_IGUAL_FIN",
+            EtiquetaHumana = "Fecha inicio igual a fecha fin (1 dia)",
+            Categoria = GrupoCategoriaFecha,
+            DescripcionAyuda = "Dispara si las fechas no coinciden (la solicitud cubre mas de un dia).",
+            Ejemplo = "Ej: ON_CALL siempre cubre un solo dia."
+        },
+        ["AMOUNT_DEBE_SER_CERO"] = new()
+        {
+            TipoValidacion = "AMOUNT_DEBE_SER_CERO",
+            EtiquetaHumana = "Importe debe ser 0",
+            Categoria = GrupoCategoriaImporte,
+            DescripcionAyuda = "Dispara si el importe no es 0.",
+            Ejemplo = "Ej: ON_CALL: amount = 0 horas (no se computa)."
+        },
+        ["HORA_INICIO_OBLIGATORIA"] = new()
+        {
+            TipoValidacion = "HORA_INICIO_OBLIGATORIA",
+            EtiquetaHumana = "Hora inicio obligatoria",
+            Categoria = GrupoCategoriaHora,
+            DescripcionAyuda = "Dispara si la hora de inicio esta vacia.",
+            Ejemplo = "Ej: INTERVENCION requiere hora especifica."
+        },
+        ["HORA_INICIO_NO_REQUERIDA"] = new()
+        {
+            TipoValidacion = "HORA_INICIO_NO_REQUERIDA",
+            EtiquetaHumana = "Hora inicio NO requerida",
+            Categoria = GrupoCategoriaHora,
+            DescripcionAyuda = "Dispara si se especifica hora cuando no debe haberla.",
+            Ejemplo = "Ej: AUSENCIA: solicitud de dia completo, sin hora."
+        },
+        ["FIN_SEMANA_REQUIERE_FESTIVO"] = new()
+        {
+            TipoValidacion = "FIN_SEMANA_REQUIERE_FESTIVO",
+            EtiquetaHumana = "Fin de semana requiere subtipo festivo",
+            Categoria = GrupoCategoriaFecha,
+            DescripcionAyuda = "Dispara si la fecha cae en sabado o domingo y el subtipo no esta marcado como festivo.",
+            Ejemplo = "Ej: trabajo en sabado debe usar subtipo HOLIDAY."
+        },
+        ["FESTIVO_EN_DIA_LABORAL"] = new()
+        {
+            TipoValidacion = "FESTIVO_EN_DIA_LABORAL",
+            EtiquetaHumana = "Subtipo festivo cae en dia laboral",
+            Categoria = GrupoCategoriaFecha,
+            DescripcionAyuda = "Dispara si la fecha cae lunes-viernes y el subtipo es festivo.",
+            Ejemplo = "Ej: HOLIDAY usado en miercoles (incoherente)."
+        },
 
         ["AMOUNT_MAX_HORAS"] = new()
         {
             TipoValidacion = "AMOUNT_MAX_HORAS",
+            EtiquetaHumana = "Importe maximo de horas",
+            Categoria = GrupoCategoriaImporte,
+            DescripcionAyuda = "Dispara si el importe supera las horas maximas configuradas.",
+            Ejemplo = "Ej: una intervencion no debe superar 12 horas.",
             UsaParametro1 = true,
             EtiquetaP1 = "Horas maximas",
             PlaceholderP1 = "Ej: 12"
         },
 
-        // Se guarda como numero (0..6) que mapea a System.DayOfWeek en .NET.
-        // El validador usa Enum.TryParse, asi que tambien acepta nombres en
-        // ingles (Monday, Tuesday...). Usamos numeros para consistencia con
-        // los datos ya existentes en la BD y mostramos etiqueta bilingue en
-        // la UI para que sea inequivoca.
         ["FECHA_DIA_SEMANA"] = new()
         {
             TipoValidacion = "FECHA_DIA_SEMANA",
+            EtiquetaHumana = "Solo en un dia de la semana",
+            Categoria = GrupoCategoriaFecha,
+            DescripcionAyuda = "Dispara si la fecha NO cae en el dia indicado.",
+            Ejemplo = "Ej: GUARDIA semanal solo se acepta en lunes.",
             UsaParametro1 = true,
             EtiquetaP1 = "Dia de la semana esperado",
             OpcionesP1 = new[]
@@ -250,6 +454,10 @@ public static class TipoReglaMetadata
         ["HORA_EN_RANGO"] = new()
         {
             TipoValidacion = "HORA_EN_RANGO",
+            EtiquetaHumana = "Hora dentro de rango (diurno)",
+            Categoria = GrupoCategoriaHora,
+            DescripcionAyuda = "Dispara si la hora de inicio esta fuera del rango horario indicado.",
+            Ejemplo = "Ej: SERV TIME diurno entre 06:00 y 18:00.",
             UsaParametro1 = true,
             UsaParametro2 = true,
             EtiquetaP1 = "Hora inicio (HH:mm:ss)",
@@ -263,6 +471,10 @@ public static class TipoReglaMetadata
         ["HORA_EN_RANGO_NOCTURNO"] = new()
         {
             TipoValidacion = "HORA_EN_RANGO_NOCTURNO",
+            EtiquetaHumana = "Hora dentro de rango nocturno (cruza medianoche)",
+            Categoria = GrupoCategoriaHora,
+            DescripcionAyuda = "Dispara si la hora de inicio esta fuera del rango nocturno (cruza la medianoche).",
+            Ejemplo = "Ej: NIGHT entre 22:00 y 06:00.",
             UsaParametro1 = true,
             UsaParametro2 = true,
             EtiquetaP1 = "Inicio de noche (HH:mm:ss)",
@@ -280,13 +492,38 @@ public static class TipoReglaMetadata
 
     private static readonly Dictionary<string, TipoReglaInfo> Comentarios = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["COMMENT_OBLIGATORIO"] = new() { TipoValidacion = "COMMENT_OBLIGATORIO" },
-        ["COMMENT_EMPRESA_VALIDA"] = new() { TipoValidacion = "COMMENT_EMPRESA_VALIDA" },
-        ["COMMENT_DESCRIPCION_REQUERIDA"] = new() { TipoValidacion = "COMMENT_DESCRIPCION_REQUERIDA" },
+        ["COMMENT_OBLIGATORIO"] = new()
+        {
+            TipoValidacion = "COMMENT_OBLIGATORIO",
+            EtiquetaHumana = "Comentario obligatorio",
+            Categoria = GrupoComentarioContenido,
+            DescripcionAyuda = "Dispara si el campo Comments/Notes esta vacio.",
+            Ejemplo = "Ej: la solicitud requiere texto en Comments/Notes."
+        },
+        ["COMMENT_EMPRESA_VALIDA"] = new()
+        {
+            TipoValidacion = "COMMENT_EMPRESA_VALIDA",
+            EtiquetaHumana = "Empresa reconocida en el texto",
+            Categoria = GrupoComentarioContenido,
+            DescripcionAyuda = "Dispara si el comentario no menciona ninguna empresa de EmpresasValidas.",
+            Ejemplo = "Ej: el comentario debe nombrar BBVA, Mapfre, etc."
+        },
+        ["COMMENT_DESCRIPCION_REQUERIDA"] = new()
+        {
+            TipoValidacion = "COMMENT_DESCRIPCION_REQUERIDA",
+            EtiquetaHumana = "Descripcion (no solo codigo y empresa)",
+            Categoria = GrupoComentarioContenido,
+            DescripcionAyuda = "Dispara si tras quitar el codigo y la empresa no queda nada descriptivo.",
+            Ejemplo = "Ej: Solo 'ES1-1AB BBVA' no basta; falta motivo del trabajo."
+        },
 
         ["COMMENT_PREFIJO_CODIGO"] = new()
         {
             TipoValidacion = "COMMENT_PREFIJO_CODIGO",
+            EtiquetaHumana = "Codigo con prefijo permitido",
+            Categoria = GrupoComentarioFormato,
+            DescripcionAyuda = "Dispara si el comentario no contiene un token con uno de los prefijos validos.",
+            Ejemplo = "Ej: el comentario debe llevar ES1- o PT1.",
             UsaParametro1 = true,
             EtiquetaP1 = "Prefijos validos (separados por | )",
             PlaceholderP1 = "ES1-|PT1",
@@ -297,20 +534,10 @@ public static class TipoReglaMetadata
 
     // =========================================================
     // CODIGOS BLOQUEADOS (inmutables aunque su tipo sea editable)
-    //
-    // Anadir aqui los codigos especificos (tabla ReglasValidacion.Codigo o
-    // ReglasCategoria.Codigo) que NO deben modificarse desde la UI. El resto
-    // de reglas del mismo tipo siguen editables con normalidad.
-    //
-    // Ejemplos tipicos que podrian bloquearse:
-    //   "CAT-001", // AMOUNT_DEBE_SER_CERO para ON_CALL (invariante de negocio)
-    //   "CAT-041", // FIN_SEMANA_REQUIERE_FESTIVO (politica fija)
-    //   "FMT-023", // Decimal positivo para AmountInHours con el fix activo
     // =========================================================
 
     private static readonly HashSet<string> CodigosBloqueados = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Dejar vacio hasta que negocio decida que reglas son intocables.
         "CAT-040"
     };
 
@@ -336,11 +563,30 @@ public static class TipoReglaMetadata
     /// <summary>Nombres de todos los tipos conocidos para reglas de comentarios.</summary>
     public static IEnumerable<string> TiposComentario => Comentarios.Keys.OrderBy(k => k);
 
+    /// <summary>
+    /// Tipos generales agrupados por categoria, listos para renderizar en
+    /// un dropdown con &lt;optgroup&gt;. Cada grupo viene ordenado por etiqueta.
+    /// </summary>
+    public static IEnumerable<IGrouping<string, TipoReglaInfo>> TiposGeneralesAgrupados =>
+        Generales.Values
+            .OrderBy(i => i.Categoria)
+            .ThenBy(i => i.EtiquetaParaUI)
+            .GroupBy(i => i.Categoria);
+
+    public static IEnumerable<IGrouping<string, TipoReglaInfo>> TiposCategoriaAgrupados =>
+        Categorias.Values
+            .OrderBy(i => i.Categoria)
+            .ThenBy(i => i.EtiquetaParaUI)
+            .GroupBy(i => i.Categoria);
+
+    public static IEnumerable<IGrouping<string, TipoReglaInfo>> TiposComentarioAgrupados =>
+        Comentarios.Values
+            .OrderBy(i => i.Categoria)
+            .ThenBy(i => i.EtiquetaParaUI)
+            .GroupBy(i => i.Categoria);
+
     // =========================================================
     // VALIDACION DE TIPO (anti-zombie)
-    // Antes de insertar una regla nueva en BD, verificar que el TipoValidacion
-    // este registrado aqui. Sino la regla nunca disparara errores en runtime
-    // (el switch del Validador la ignora) -> "regla zombie".
     // =========================================================
 
     public static bool EsTipoGeneralValido(string? tipo) =>

@@ -34,6 +34,26 @@ public class ReglasAdminViewModel
     /// <summary>Tipos de validacion disponibles para reglas de comentarios.</summary>
     public IEnumerable<string> TiposComentario => TipoReglaMetadata.TiposComentario;
 
+    /// <summary>
+    /// Tipos generales agrupados por categoria, listos para renderizar el
+    /// dropdown del modal con &lt;optgroup&gt; (mas amigable para el manager).
+    /// </summary>
+    public IEnumerable<IGrouping<string, TipoReglaInfo>> TiposGeneralesAgrupados =>
+        TipoReglaMetadata.TiposGeneralesAgrupados;
+
+    public IEnumerable<IGrouping<string, TipoReglaInfo>> TiposCategoriaAgrupados =>
+        TipoReglaMetadata.TiposCategoriaAgrupados;
+
+    public IEnumerable<IGrouping<string, TipoReglaInfo>> TiposComentarioAgrupados =>
+        TipoReglaMetadata.TiposComentarioAgrupados;
+
+    /// <summary>
+    /// Lista de CampoRuta validos del modelo Solicitud, para el datalist
+    /// del campo CampoRuta en el modal de creacion de reglas generales.
+    /// Espejo de Validador_solicitud.ObtenerValor.
+    /// </summary>
+    public IReadOnlyList<CampoRutaInfo> CamposRutaDisponibles => CampoRutaCatalog.Disponibles;
+
     /// <summary>Categorias ya existentes, extraidas de las reglas cargadas (para el autocompletado al crear).</summary>
     public IEnumerable<string> CategoriasExistentes =>
         Categoria.Select(c => c.Categoria).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c);

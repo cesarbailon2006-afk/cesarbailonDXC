@@ -42,17 +42,43 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Tipo de validacion <span class="text-danger">*</span></label>
-                            <select name="TipoValidacion" class="form-select tipo-selector" required>
+                            <select name="TipoValidacion" class="form-select tipo-selector" required
+                                    data-help-target="#tipo-help-general">
                                 <option value="">-- elegir --</option>
-                                @foreach (var tipo in Model.TiposGenerales)
+                                @foreach (var grupo in Model.TiposGeneralesAgrupados)
                                 {
-                                    <option value="@tipo">@tipo</option>
+                                    <optgroup label="@grupo.Key">
+                                        @foreach (var info in grupo)
+                                        {
+                                            <option value="@info.TipoValidacion"
+                                                    data-descripcion="@info.DescripcionAyuda"
+                                                    data-ejemplo="@info.Ejemplo">
+                                                @info.EtiquetaParaUI
+                                            </option>
+                                        }
+                                    </optgroup>
                                 }
                             </select>
+                            <div id="tipo-help-general" class="form-text mt-1 d-none">
+                                <i class="bi bi-info-circle me-1"></i>
+                                <span class="tipo-help-descripcion fw-semibold"></span>
+                                <span class="tipo-help-ejemplo text-muted ms-1"></span>
+                            </div>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label">CampoRuta <span class="text-danger">*</span></label>
-                            <input type="text" name="CampoRuta" class="form-control" placeholder="Empleado.NombreEmpleado" required />
+                            <label class="form-label">
+                                CampoRuta <span class="text-danger">*</span>
+                                <small class="text-muted">(elige uno o teclea libre)</small>
+                            </label>
+                            <input type="text" name="CampoRuta" class="form-control"
+                                   list="campos-ruta-list"
+                                   placeholder="Empleado.NombreEmpleado" required />
+                            <datalist id="campos-ruta-list">
+                                @foreach (var campo in Model.CamposRutaDisponibles)
+                                {
+                                    <option value="@campo.Ruta" label="@campo.Etiqueta (@campo.Tipo)"></option>
+                                }
+                            </datalist>
                         </div>
                         <div class="col-12">
                             <label class="form-label">Descripcion <span class="text-danger">*</span></label>
