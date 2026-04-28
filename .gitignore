@@ -3,3 +3,10 @@
 [Oo]bj/
 *.user
 *.suo
+ReglasValidacion_Azure.sql
+ReglasValidacion_Referencia.docx
+appsettings.Development.json
+
+# Proyecto de pruebas local XUnit
+Funcionamiento de reglas/
+ProyectoExcel.Local.slnx

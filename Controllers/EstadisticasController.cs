@@ -1,0 +1,214 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using ProyectoExcel.Filters;
+using ProyectoExcel.Models;
+using ProyectoExcel.Models.DAO;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Globalization; // Asegúrate de tener este using para la manipulación de fechas
+
+namespace ProyectoExcel.Controllers
+{
+    [Autenticado]
+    public class EstadisticasController : Controller
+    {
+        private readonly EmpleadoDAO _empleadoDAO;
+        private readonly EstadisticasDAO _estadisticasDAO;
+        private readonly EmpresaValidaDAO _empresaDAO;
+
+        public EstadisticasController(EmpleadoDAO empleadoDAO, EstadisticasDAO estadisticasDAO, EmpresaValidaDAO empresaDAO)
+        {
+            _empleadoDAO = empleadoDAO;
+            _estadisticasDAO = estadisticasDAO;
+            _empresaDAO = empresaDAO;
+        }
+
+        public async Task<IActionResult> Index()
+        {
+            var empleados = await _empleadoDAO.ObtenerAprobados();
+            var empresas = await _empresaDAO.ObtenerTodasAsync();
+            ViewBag.Empresas = empresas;
+            return View(empleados);
+        }
+
+        public async Task<IActionResult> Detalle(int id, DateTime? fechaDesde, DateTime? fechaHasta)
+        {
+            var empleado = await _empleadoDAO.ObtenerPorIdAsync(id);
+            if (empleado == null) return NotFound();
+
+            // LÓGICA DE MESES: Si no hay fecha, últimos 6 meses desde el día 1
+            DateTime desde = fechaDesde ?? new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1).AddMonths(-6);
+
+            // LÓGICA DE MESES: Para el hasta, forzamos que sea el último día del mes a las 23:59:59
+            DateTime hastaAux = fechaHasta ?? new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+            DateTime hasta = new DateTime(hastaAux.Year, hastaAux.Month,
+                                         DateTime.DaysInMonth(hastaAux.Year, hastaAux.Month),
+                                         23, 59, 59);
+
+            var model = new EstadisticasViewModel
+            {
+                Empleado = empleado,
+                FechaDesde = desde,
+                FechaHasta = hasta
+            };
+
+            // 1. KPIs
+            model.TotalGuardias = await _estadisticasDAO.ObtenerTotalPorCategoriaAsync(id, desde, hasta, "ON_CALL");
+            model.TotalIntervenciones = await _estadisticasDAO.ObtenerTotalNoGuardiasAsync(id, desde, hasta);
+            model.TotalHoras = await _estadisticasDAO.ObtenerTotalHorasAsync(id, desde, hasta);
+            model.MediaIntervencionesPorGuardia = model.TotalGuardias > 0
+                ? Math.Round((decimal)model.TotalIntervenciones / model.TotalGuardias, 2)
+                : 0;
+
+            // 2. Gráficas de barras mensuales
+            model.GuardiasPorMes = await _estadisticasDAO.ObtenerEvolucionMensualAsync(id, desde, hasta, "ON_CALL");
+            model.IntervencionesPorMes = await _estadisticasDAO.ObtenerEvolucionMensualNoGuardiasAsync(id, desde, hasta);
+
+            // 3. Intervenciones por guardia (fecha)
+            model.IntervencionesPorGuardia = await _estadisticasDAO.ObtenerIntervencionesPorGuardiaAsync(id, desde, hasta);
+
+            // 4. Gráficas de Empresas — misma base que los KPIs
+            var comentariosGuardia = await _estadisticasDAO.ObtenerComentariosPorCategoriaAsync(id, desde, hasta, "ON_CALL");
+            var comentariosInterv = await _estadisticasDAO.ObtenerComentariosNoGuardiasAsync(id, desde, hasta);
+            if (comentariosInterv.Any())
+            {
+                var empresas = await _empresaDAO.ObtenerEmpresasEnLoteAsync(comentariosInterv);
+                model.IntervencionesPorEmpresa = empresas
+                    .GroupBy(e => string.IsNullOrWhiteSpace(e) ? "Sin detectar" : e)
+                    .ToDictionary(g => g.Key, g => g.Count());
+            }
+
+            if (comentariosGuardia.Any())
+            {
+                var empresas = await _empresaDAO.ObtenerEmpresasEnLoteAsync(comentariosGuardia);
+                model.GuardiasPorEmpresa = empresas
+                    .GroupBy(e => string.IsNullOrWhiteSpace(e) ? "Sin detectar" : e)
+                    .ToDictionary(g => g.Key, g => g.Count());
+            }
+
+            // 5. Horas por empresa — usando TODAS las solicitudes validadas
+            var comentariosConHoras = await _estadisticasDAO.ObtenerTodosComentariosConHorasAsync(id, desde, hasta);
+            if (comentariosConHoras.Any())
+            {
+                var soloComentarios = comentariosConHoras.Select(c => c.Comentario).ToList();
+                var empresasDetectadas = await _empresaDAO.ObtenerEmpresasEnLoteAsync(soloComentarios);
+
+                var horasPorEmpresa = new Dictionary<string, decimal>();
+                for (int i = 0; i < comentariosConHoras.Count; i++)
+                {
+                    var empresa = (i < empresasDetectadas.Count && !string.IsNullOrWhiteSpace(empresasDetectadas[i]))
+                        ? empresasDetectadas[i] : "Sin detectar";
+                    if (!horasPorEmpresa.ContainsKey(empresa))
+                        horasPorEmpresa[empresa] = 0;
+                    horasPorEmpresa[empresa] += comentariosConHoras[i].Horas;
+                }
+                model.HorasPorEmpresa = horasPorEmpresa;
+            }
+
+            // 6. Total empresas distintas (excluyendo "Sin detectar")
+            var todasEmpresas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var k in model.IntervencionesPorEmpresa.Keys.Where(k => k != "Sin detectar")) todasEmpresas.Add(k);
+            foreach (var k in model.GuardiasPorEmpresa.Keys.Where(k => k != "Sin detectar")) todasEmpresas.Add(k);
+            foreach (var k in model.HorasPorEmpresa.Keys.Where(k => k != "Sin detectar")) todasEmpresas.Add(k);
+            model.TotalEmpresas = todasEmpresas.Count;
+
+            return View(model);
+        }
+
+        // =========================================================================
+        // REGION: Estadísticas por Empresa
+        // =========================================================================
+
+        public async Task<IActionResult> DetalleEmpresa(string nombre, DateTime? fechaDesde, DateTime? fechaHasta)
+        {
+            if (string.IsNullOrWhiteSpace(nombre)) return NotFound();
+
+            // LÓGICA DE MESES
+            DateTime desde = fechaDesde ?? new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1).AddMonths(-6);
+            DateTime hastaAux = fechaHasta ?? new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+            DateTime hasta = new DateTime(hastaAux.Year, hastaAux.Month,
+                                         DateTime.DaysInMonth(hastaAux.Year, hastaAux.Month),
+                                         23, 59, 59);
+
+            var model = new EstadisticasEmpresaViewModel
+            {
+                NombreEmpresa = nombre,
+                FechaDesde = desde,
+                FechaHasta = hasta
+            };
+
+            // KPIs
+            model.TotalGuardias = await _estadisticasDAO.ObtenerTotalPorEmpresaYCategoriaAsync(nombre, desde, hasta, "ON_CALL");
+            model.TotalIntervenciones = await _estadisticasDAO.ObtenerTotalPorEmpresaYCategoriaAsync(nombre, desde, hasta, "INTERVENCION");
+            model.TotalHoras = await _estadisticasDAO.ObtenerTotalHorasEmpresaAsync(nombre, desde, hasta);
+            model.MediaIntervencionesPorGuardia = model.TotalGuardias > 0
+                ? Math.Round((decimal)model.TotalIntervenciones / model.TotalGuardias, 2)
+                : 0;
+
+            // Evolución mensual
+            model.GuardiasPorMes = await _estadisticasDAO.ObtenerEvolucionMensualEmpresaAsync(nombre, desde, hasta, "ON_CALL");
+            model.IntervencionesPorMes = await _estadisticasDAO.ObtenerEvolucionMensualEmpresaAsync(nombre, desde, hasta, "INTERVENCION");
+
+            // Trabajadores
+            var trabajadores = await _estadisticasDAO.ObtenerTrabajadoresPorEmpresaAsync(nombre, desde, hasta);
+            model.Trabajadores = trabajadores.Select(t => new TrabajadorEmpresaInfo
+            {
+                IdEmpleado = t.IdEmpleado,
+                Nombre = t.Nombre,
+                Guardias = t.Guardias,
+                Intervenciones = t.Intervenciones,
+                Horas = t.Horas
+            }).ToList();
+            model.TotalTrabajadores = model.Trabajadores.Count;
+
+            return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AgregarCliente(string nombreCliente)
+        {
+            nombreCliente = nombreCliente?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrEmpty(nombreCliente))
+            {
+                TempData["ErrorCliente"] = "El nombre del cliente no puede estar vacío.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            if (await _empresaDAO.ExisteAsync(nombreCliente))
+            {
+                TempData["ErrorCliente"] = $"El cliente \"{nombreCliente}\" ya existe en la lista.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            await _empresaDAO.InsertarAsync(nombreCliente);
+            TempData["OkCliente"] = $"Cliente \"{nombreCliente}\" añadido correctamente.";
+            return RedirectToAction("Index", new { tab = "empresas" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EliminarCliente(string nombreCliente)
+        {
+            nombreCliente = nombreCliente?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrEmpty(nombreCliente))
+            {
+                TempData["ErrorCliente"] = "No se pudo identificar el cliente a eliminar.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            if (!await _empresaDAO.ExisteAsync(nombreCliente))
+            {
+                TempData["ErrorCliente"] = $"El cliente \"{nombreCliente}\" no existe en la lista.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            await _empresaDAO.EliminarAsync(nombreCliente);
+            TempData["OkCliente"] = $"Cliente \"{nombreCliente}\" eliminado correctamente.";
+            return RedirectToAction("Index", new { tab = "empresas" });
+        }
+    }
+}

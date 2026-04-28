@@ -16,6 +16,7 @@ public class HistoricoViewModel
     // Solicitud
     public int IdSolicitud { get; set; }
     public string RequestSubtype { get; set; }
+    public bool Validada { get; set; }
 
     // Opcional
     public DateTime? DateCreated { get; set; }          

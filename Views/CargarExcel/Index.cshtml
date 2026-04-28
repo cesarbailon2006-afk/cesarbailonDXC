@@ -1,50 +1,297 @@
-﻿@{
-    ViewData["Title"] = "App Excel";
+@{
+    ViewData["Title"] = "Subir Excel";
 }
 
-<div class="container mt-5">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow">
-                <div class="card-header bg-dark text-white">
-                    <h5 class="mb-0">Sube el archivo (.xlsx)</h5>
+@section Styles {
+    <style>
+        .upload-card {
+            background: #fff;
+            border-radius: 18px;
+            box-shadow: 0 8px 32px rgba(82, 0, 179, 0.08);
+            overflow: hidden;
+            max-width: 520px;
+            margin: 0 auto;
+        }
+
+        .upload-header {
+            background: linear-gradient(135deg, #2d0066, #5200b3);
+            padding: 2rem 2.2rem;
+            color: #fff;
+        }
+
+        .upload-header h1 {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin: 0 0 0.3rem 0;
+            letter-spacing: -0.3px;
+        }
+
+        .upload-header p {
+            font-size: 0.8rem;
+            opacity: 0.7;
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .upload-body {
+            padding: 2.2rem;
+        }
+
+        .drop-zone {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px dashed #d4c8e6;
+            background: #faf8fd;
+            border-radius: 14px;
+            padding: 3rem 2rem;
+            transition: all 0.25s ease;
+            cursor: pointer;
+        }
+
+        .drop-zone:hover {
+            border-color: #7b2ff2;
+            background: #f3edfc;
+        }
+
+        .drop-zone-active {
+            border-color: #7b2ff2 !important;
+            background: #ede5fa !important;
+        }
+
+        .drop-zone-loaded {
+            border-color: #22c55e !important;
+            border-style: solid !important;
+            background: #f0fdf4 !important;
+        }
+
+        .drop-icon {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, #5200b3, #7b2ff2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1rem;
+            box-shadow: 0 6px 18px rgba(82, 0, 179, 0.2);
+        }
+
+        .drop-icon-success {
+            background: linear-gradient(135deg, #16a34a, #22c55e);
+            box-shadow: 0 6px 18px rgba(22, 163, 74, 0.2);
+        }
+
+        .drop-text {
+            font-weight: 500;
+            color: #444;
+            font-size: 0.95rem;
+        }
+
+        .drop-subtext {
+            font-size: 0.85rem;
+            color: #999;
+            margin-top: 0.3rem;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: #333;
+            font-size: 0.9rem;
+            margin-top: 0.4rem;
+            word-break: break-all;
+            text-align: center;
+        }
+
+        .change-link {
+            font-size: 0.82rem;
+            color: #7b2ff2;
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 0;
+            margin-top: 0.5rem;
+            text-decoration: underline;
+        }
+
+        .change-link:hover {
+            color: #5200b3;
+        }
+
+        .btn-upload {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #5200b3, #7b2ff2);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            box-shadow: 0 4px 16px rgba(82, 0, 179, 0.25);
+            margin-top: 1.8rem;
+        }
+
+        .btn-upload:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(82, 0, 179, 0.35);
+            background: linear-gradient(135deg, #3a0080, #6b1ff0);
+        }
+
+        .error-box {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            border-radius: 12px;
+            padding: 1rem 1.2rem;
+            color: #991b1b;
+            font-size: 0.9rem;
+            margin-top: 1.2rem;
+        }
+
+        .toast-custom {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 9999;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
+            padding: 16px 24px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateX(120%);
+            transition: transform 0.4s ease;
+        }
+    </style>
+}
+
+<div class="d-flex justify-content-center align-items-center" style="min-height: calc(100vh - 200px);">
+    <div class="upload-card">
+        <div class="upload-header">
+            <h1><i class="bi bi-file-earmark-spreadsheet me-2"></i>Subir Excel para Validar</h1>
+            <p>Formatos soportados: .xlsx, .xls</p>
+        </div>
+
+        <div class="upload-body">
+            <form asp-controller="CargarExcel" asp-action="ProcesarArchivo" method="post" enctype="multipart/form-data">
+
+                <div id="dropZone" class="drop-zone">
+                    <!-- Estado: sin archivo -->
+                    <div id="stateEmpty">
+                        <div class="d-flex flex-column align-items-center">
+                            <div class="drop-icon">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                                </svg>
+                            </div>
+                            <span class="drop-text">Arrastra y suelta tu archivo aqui</span>
+                            <span class="drop-subtext">o haz clic para explorar tus carpetas</span>
+                        </div>
+                    </div>
+                    <!-- Estado: archivo cargado -->
+                    <div id="stateLoaded" class="d-none">
+                        <div class="d-flex flex-column align-items-center">
+                            <div class="drop-icon drop-icon-success">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                                </svg>
+                            </div>
+                            <span class="drop-text" style="color: #166534;">Archivo cargado correctamente</span>
+                            <span id="fileName" class="file-name"></span>
+                            <button type="button" id="btnChangeFile" class="change-link">Cambiar archivo</button>
+                        </div>
+                    </div>
+                    <input type="file" name="archivoExcel" id="excelFileInput" accept=".xlsx,.xls"
+                           style="position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer;" />
                 </div>
-                <div class="card-body">
-                    
-                    @if (ViewBag.Mensaje != null)
-                    {
-                        <div class="alert alert-success alert-dismissible fade show" role="alert">
-                            @ViewBag.Mensaje
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    }
-                    @if (ViewBag.Error != null)
-                    {
-                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                            @ViewBag.Error
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    }
 
-                    <form asp-controller="CargarExcel" asp-action="ProcesarArchivo" method="post" enctype="multipart/form-data">
-                        <div class="mb-3 mt-2">
-                            <label for="archivoExcel" class="form-label">Selecciona el archivo Excel a procesar:</label>
+                <button type="submit" class="btn-upload">
+                    <i class="bi bi-check2-circle"></i>
+                    Procesar y Validar
+                </button>
+            </form>
 
-                            <input class="form-control" type="file" id="archivoExcel" name="archivoExcel" accept=".xlsx, .xls" required>
-                        </div>
-                        
-                        <div class="d-grid mt-4">
-                            <button type="submit" class="btn btn-primary">
-                                Procesar y Guardar
-                            </button>
-                        </div>
-                    </form>
-
+            @if (ViewBag.Error != null)
+            {
+                <div class="error-box">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> @ViewBag.Error
                 </div>
-            </div>
+            }
         </div>
     </div>
 </div>
 
+@if (ViewBag.Mensaje != null)
+{
+    <div id="toastSuccess" class="toast-custom">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
+             fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+        <span style="color:#166534; font-size:14px; font-weight:600;">Importacion realizada con exito.</span>
+    </div>
+}
 
+@section Scripts {
+<script>
+    (function () {
+        var dropZone = document.getElementById('dropZone');
+        var fileInput = document.getElementById('excelFileInput');
+        var stateEmpty = document.getElementById('stateEmpty');
+        var stateLoaded = document.getElementById('stateLoaded');
+        var fileNameSpan = document.getElementById('fileName');
+        var btnChange = document.getElementById('btnChangeFile');
 
+        function showLoaded(name) {
+            fileNameSpan.textContent = name;
+            stateEmpty.classList.add('d-none');
+            stateLoaded.classList.remove('d-none');
+            dropZone.classList.add('drop-zone-loaded');
+        }
+
+        function showEmpty() {
+            stateLoaded.classList.add('d-none');
+            stateEmpty.classList.remove('d-none');
+            dropZone.classList.remove('drop-zone-loaded');
+        }
+
+        fileInput.addEventListener('change', function () {
+            if (fileInput.files.length > 0) showLoaded(fileInput.files[0].name);
+            else showEmpty();
+        });
+
+        btnChange.addEventListener('click', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            fileInput.value = '';
+            showEmpty();
+            fileInput.click();
+        });
+
+        ['dragenter', 'dragover'].forEach(function (evt) {
+            dropZone.addEventListener(evt, function (e) { e.preventDefault(); e.stopPropagation(); dropZone.classList.add('drop-zone-active'); });
+        });
+        ['dragleave', 'drop'].forEach(function (evt) {
+            dropZone.addEventListener(evt, function (e) { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('drop-zone-active'); });
+        });
+        dropZone.addEventListener('drop', function (e) {
+            if (e.dataTransfer.files.length > 0) { fileInput.files = e.dataTransfer.files; fileInput.dispatchEvent(new Event('change')); }
+        });
+    })();
+
+    var toast = document.getElementById('toastSuccess');
+    if (toast) {
+        setTimeout(function () { toast.style.transform = 'translateX(0)'; }, 100);
+        setTimeout(function () { toast.style.transform = 'translateX(120%)'; }, 4000);
+    }
+</script>
+}

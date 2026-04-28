@@ -10,25 +10,27 @@ namespace ProyectoExcel.Services
 {
     public class ExcelReaderService
     {
-        public (List<Empleado>, List<Manager>, List<Solicitud>) LeerArchivoExcelRelacional(string rutaArchivo)
+        
+        public (List<Empleado>, List<Manager>, List<CurrentRequestStatus>, List<CodigoDePago>, List<SubtipoValido>, List<Solicitud>) LeerArchivoExcelRelacional(string rutaArchivo)
         {
             var dicEmpleados = new Dictionary<int, Empleado>();
             var dicManagers = new Dictionary<int, Manager>();
+
+            var dicStatus = new Dictionary<string, CurrentRequestStatus>();
+            var dicCodigosPago = new Dictionary<string, CodigoDePago>();
+            var dicSubtipos = new Dictionary<string, SubtipoValido>();
+
             var listaSolicitudes = new List<Solicitud>();
 
-            // para poder leer archivos .xls
             System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
 
             using (var stream = File.Open(rutaArchivo, FileMode.Open, FileAccess.Read))
             {
-                // CreateReader detecta automáticamente si el archivo es .xls o .xlsx
                 using (var reader = ExcelReaderFactory.CreateReader(stream))
                 {
-                    // Convertimos todo a un DataSet para iterarlo fácilmente
                     var result = reader.AsDataSet();
-                    var dataTable = result.Tables[0]; // Nos quedamos con la primera hoja
+                    var dataTable = result.Tables[0];
 
-                    // Busca la fila de cabeceras dinámicamente
                     int headerRowIndex = -1;
                     for (int i = 0; i < dataTable.Rows.Count; i++)
                     {
@@ -42,23 +44,19 @@ namespace ProyectoExcel.Services
 
                     if (headerRowIndex == -1) throw new Exception("Cabecera de datos no encontrada en el documento Excel.");
 
-                    //Iterar sobre las filas de datos 
                     for (int i = headerRowIndex + 1; i < dataTable.Rows.Count; i++)
                     {
                         var row = dataTable.Rows[i];
 
-                        // Evitar procesar filas completamente vacías
                         if (row.IsNull(0) || string.IsNullOrWhiteSpace(row[0].ToString())) continue;
 
-                        // LECTURA DE DATOS BÁSICOS 
-                        // En ExcelDataReader las columnas empiezan en 0 (A=0, B=1, C=2...)
-                        int.TryParse(row[0].ToString(), out int idEmpleado);     
-                        int.TryParse(row[5].ToString(), out int idManager);      
-                        int.TryParse(row[27].ToString(), out int idSolicitud);    
+                        int.TryParse(row[0].ToString(), out int idEmpleado);
+                        int.TryParse(row[5].ToString(), out int idManager);
+                        int.TryParse(row[27].ToString(), out int idSolicitud);
 
                         if (idEmpleado == 0 || idSolicitud == 0) continue;
 
-                        //  1. GESTIONAR EMPLEADO 
+                        // 1. EMPLEADO 
                         if (!dicEmpleados.TryGetValue(idEmpleado, out Empleado empleado))
                         {
                             empleado = new Empleado
@@ -73,7 +71,7 @@ namespace ProyectoExcel.Services
                             dicEmpleados.Add(idEmpleado, empleado);
                         }
 
-                        // 2. GESTIONAR MANAGER 
+                        // 2. MANAGER 
                         if (!dicManagers.TryGetValue(idManager, out Manager manager))
                         {
                             manager = new Manager
@@ -86,7 +84,43 @@ namespace ProyectoExcel.Services
                             dicManagers.Add(idManager, manager);
                         }
 
-                        // 3. CREAR SOLICITUD 
+                        // 3. CURRENT REQUEST ESTATUS
+                        var estatusStr = row[13]?.ToString();
+                        CurrentRequestStatus estatusObj = null;
+                        if (!string.IsNullOrWhiteSpace(estatusStr))
+                        {
+                            if (!dicStatus.TryGetValue(estatusStr, out estatusObj))
+                            {
+                                estatusObj = new CurrentRequestStatus { Nombre = estatusStr };
+                                dicStatus.Add(estatusStr, estatusObj);
+                            }
+                        }
+
+                        // 4. CODIGO DE PAGO
+                        var codPagoStr = row[19]?.ToString();
+                        CodigoDePago codPagoObj = null;
+                        if (!string.IsNullOrWhiteSpace(codPagoStr))
+                        {
+                            if (!dicCodigosPago.TryGetValue(codPagoStr, out codPagoObj))
+                            {
+                                codPagoObj = new CodigoDePago { Codigo = codPagoStr };
+                                dicCodigosPago.Add(codPagoStr, codPagoObj);
+                            }
+                        }
+
+                        //5 SUBTIPO VALIDO 
+                        var subtipoStr = row[9]?.ToString();
+                        SubtipoValido subtipoObj = null;
+                        if (!string.IsNullOrWhiteSpace(subtipoStr))
+                        {
+                            if (!dicSubtipos.TryGetValue(subtipoStr, out subtipoObj))
+                            {
+                                subtipoObj = new SubtipoValido { Codigo = subtipoStr };
+                                dicSubtipos.Add(subtipoStr, subtipoObj);
+                            }
+                        }
+
+                        // 6 SOLICITUD 
                         var solicitud = new Solicitud
                         {
                             IdSolicitud = idSolicitud,
@@ -94,28 +128,34 @@ namespace ProyectoExcel.Services
                             ManagerID = idManager,
 
                             RequestType = row[8]?.ToString(),
-                            RequestSubtype = row[9]?.ToString(),
+
+                           
+                            SubtipoObj = subtipoObj,
+
                             DateCreated = ParseDate(row[10]),
                             DateFirstSubmitted = ParseDate(row[11]),
                             DaysSinceFirstSubmission = ParseInt(row[12]),
-                            CurrentRequestStatus = row[13]?.ToString(),
+
+                            CurrentRequestStatusObj = estatusObj,
+
                             CurrentRequestStatusDate = ParseDate(row[14]),
                             CurrentRequestStatusDesc = row[15]?.ToString(),
                             Validada = false,
 
                             Empleado = empleado,
                             Manager = manager
-
                         };
 
-                        // 4. CREAR DETALLE DE SOLICITUD
+                        // 7. DETALLE DE SOLICITUD
                         solicitud.detalles = new DetalleSolicitud
                         {
-                            IdSolicitud= idSolicitud,
+                            IdSolicitud = idSolicitud,
                             FechaInicio = ParseDate(row[16]),
                             FechaFin = ParseDate(row[17]),
                             HoraInicio = ParseTime(row[18]),
-                            CodigoDePago = row[19]?.ToString(),
+
+                            CodigoDePagoObj = codPagoObj,
+
                             AmountInHours = ParseDecimal(row[20]),
                             SymbolicSourceType = row[21]?.ToString(),
                             SymbolicAmountType = row[22]?.ToString(),
@@ -126,7 +166,6 @@ namespace ProyectoExcel.Services
                             CommentsNotes = row[28]?.ToString()
                         };
 
-                        // Añadir a las listas
                         empleado.Solicitudes.Add(solicitud);
                         manager.Solicitudes.Add(solicitud);
                         listaSolicitudes.Add(solicitud);
@@ -134,17 +173,16 @@ namespace ProyectoExcel.Services
                 }
             }
 
-            return (dicEmpleados.Values.ToList(), dicManagers.Values.ToList(), listaSolicitudes);
+            return (dicEmpleados.Values.ToList(), dicManagers.Values.ToList(), dicStatus.Values.ToList(), dicCodigosPago.Values.ToList(), dicSubtipos.Values.ToList(), listaSolicitudes);
         }
 
-        // MÉTODOS AUXILIARES 
-
-        private DateTime ParseDate(object cell)
+        // --- MÉTODOS AUXILIARES ---
+        private DateTime? ParseDate(object cell)
         {
-            if (cell == null || cell == DBNull.Value) return default;
+            if (cell == null || cell == DBNull.Value || string.IsNullOrWhiteSpace(cell.ToString())) return null;
             if (cell is DateTime date) return date;
             if (DateTime.TryParse(cell.ToString(), out DateTime parsedDate)) return parsedDate;
-            return default;
+            return null;
         }
 
         private int ParseInt(object cell)
@@ -168,12 +206,20 @@ namespace ProyectoExcel.Services
             return text == "yes" || text == "true" || text == "1" || text == "sí" || text == "si";
         }
 
-        private TimeSpan ParseTime(object cell)
-        {
-            if (cell == null || cell == DBNull.Value) return TimeSpan.Zero;
-            if (cell is DateTime date) return date.TimeOfDay;
-            if (DateTime.TryParse(cell.ToString(), out DateTime tempDate)) return tempDate.TimeOfDay;
-            return TimeSpan.Zero;
-        }
+        private TimeSpan? ParseTime(object cell)
+{
+    // Verificamos también que no sea un string vacío o con espacios
+    if (cell == null || cell == DBNull.Value || string.IsNullOrWhiteSpace(cell.ToString())) 
+        return null;
+        
+    if (cell is DateTime date) 
+        return date.TimeOfDay;
+        
+    if (DateTime.TryParse(cell.ToString(), out DateTime tempDate)) 
+        return tempDate.TimeOfDay;
+        
+    // Si no se pudo parsear pero había texto, devolvemos null en vez de TimeSpan.Zero
+    return null; 
+}
     }
 }

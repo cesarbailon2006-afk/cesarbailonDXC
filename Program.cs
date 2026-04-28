@@ -1,13 +1,108 @@
 
 
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Identity.Web;
+using Microsoft.Identity.Web.UI;
+using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews()
+    .AddMicrosoftIdentityUI();
 
-var connectionString = "Server=localhost;Database=GestionSolicitudes;User=root;Password=1234;";
+// Cache en memoria para datos de referencia (reglas, subtipos, empresas)
+builder.Services.AddMemoryCache();
+
+// Configurar sesion para mantener ManagerID/ManagerName
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.IdleTimeout = TimeSpan.FromMinutes(60);
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+});
+
+// Configurar autenticacion con Azure AD (Microsoft Entra ID)
+builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
+
+// PostConfigure garantiza que nuestros handlers se registren DESPUES de los de Microsoft Identity Web,
+// permitiendo encadenarlos en lugar de sobrescribirlos.
+builder.Services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
+{
+    // Guardar los handlers existentes de Microsoft Identity Web para encadenarlos
+    var handlerOriginalRedirect = options.Events.OnRedirectToIdentityProvider;
+    var handlerOriginalTokenValidated = options.Events.OnTokenValidated;
+    var handlerOriginalRemoteFailure = options.Events.OnRemoteFailure;
+
+    // Capturar errores de Azure AD (ej. cuentas personales/externas rechazadas por el tenant)
+    options.Events.OnRemoteFailure = async context =>
+    {
+        if (context.Failure?.Message?.Contains("AADSTS50020") == true
+            || context.Failure?.Message?.Contains("AADSTS50178") == true)
+        {
+            context.Response.Redirect("/Login/AccessDenied?reason=external");
+            context.HandleResponse();
+            return;
+        }
+
+        if (handlerOriginalRemoteFailure != null)
+            await handlerOriginalRemoteFailure(context);
+    };
+
+    options.Events.OnRedirectToIdentityProvider = async context =>
+    {
+        // Ejecutar primero el handler de Microsoft Identity Web (maneja nonce, state, etc.)
+        if (handlerOriginalRedirect != null)
+            await handlerOriginalRedirect(context);
+
+        // Si el Challenge incluye prompt (ej. select_account), forzar selector de cuentas
+        if (context.Properties.Items.TryGetValue("prompt", out var prompt))
+        {
+            context.ProtocolMessage.Prompt = prompt;
+            // Limpiar login_hint para que Microsoft no pre-seleccione la cuenta anterior
+            context.ProtocolMessage.LoginHint = null;
+            context.ProtocolMessage.DomainHint = null;
+        }
+    };
+
+    options.Events.OnTokenValidated = async context =>
+    {
+        // Ejecutar primero el handler de Microsoft Identity Web
+        if (handlerOriginalTokenValidated != null)
+            await handlerOriginalTokenValidated(context);
+
+        var email = context.Principal?.FindFirst("preferred_username")?.Value
+                 ?? context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
+
+        if (string.IsNullOrEmpty(email))
+        {
+            context.Fail("No se encontro el email en el token de Azure AD.");
+            return;
+        }
+
+        var serviceProvider = context.HttpContext.RequestServices;
+        var managerDAO = serviceProvider.GetRequiredService<ManagerDAO>();
+        var manager = await managerDAO.ObtenerPorEmailAsync(email);
+
+        if (manager == null)
+        {
+            // Usuario autenticado en Azure AD pero NO es un manager reconocido
+            var identity = context.Principal?.Identity as System.Security.Claims.ClaimsIdentity;
+            identity?.AddClaim(new System.Security.Claims.Claim("ManagerLookupFailed", "true"));
+        }
+        else
+        {
+            // Popular sesion con los datos del manager
+            context.HttpContext.Session.SetInt32("ManagerID", manager.ManagerID);
+            context.HttpContext.Session.SetString("ManagerName", manager.ManagerName ?? "Manager");
+        }
+    };
+});
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
 
 // Registrar la base de datos
 builder.Services.AddSingleton(new ProyectoExcel.Models.DAO.DbConnection(connectionString));
@@ -16,15 +111,34 @@ builder.Services.AddSingleton(new ProyectoExcel.Models.DAO.DbConnection(connecti
 builder.Services.AddScoped<ExcelReaderService>();
 
 // Registrar servicio para exportar a Excel desde MySQL
-builder.Services.AddScoped<MySqlReaderService>();
+builder.Services.AddScoped<ExportarExcelService>();
+
+// Registrar servicio de validacion de solicitudes
+builder.Services.AddScoped<Validador_solicitud>();
 
 //  DAOs
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaValidacionDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.SubtipoValidoDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaCategoriaDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ManagerDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpleadoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.DetalleSolicitudDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.SolicitudDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.HistoricoDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.EstadisticasDAO>();
 
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpresaValidaDAO>();
+
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
+
+builder.Services.AddHttpClient<Validador_solicitud>(client =>
+{
+    client.BaseAddress = new Uri("https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/"); // URL del servidor Uvicorn (Python)
+    client.Timeout = TimeSpan.FromSeconds(5); // evita que un cuelgue de la API Python bloquee la pantalla
+});
+//http://127.0.0.1:8000/docs#/default/detectar_empresas_lote_detectar_empresas_lote
+//https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/
 
 var app = builder.Build();
 
@@ -39,13 +153,15 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
+app.UseSession();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=CargarExcel}/{action=Index}/{id?}")
+    pattern: "{controller=Login}/{action=Index}/{id?}")
     .WithStaticAssets();
 
 

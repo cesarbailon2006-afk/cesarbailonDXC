@@ -1,0 +1,234 @@
+@{
+    ViewData["Title"] = "Iniciar Sesion";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Verificacion de datos - DXC Technology</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1a0033 0%, #2d0066 30%, #5200b3 60%, #7b2ff2 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Circulos decorativos de fondo */
+        body::before,
+        body::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.07;
+        }
+
+        body::before {
+            width: 600px;
+            height: 600px;
+            background: #fff;
+            top: -200px;
+            right: -100px;
+            animation: float 8s ease-in-out infinite;
+        }
+
+        body::after {
+            width: 400px;
+            height: 400px;
+            background: #fff;
+            bottom: -150px;
+            left: -100px;
+            animation: float 6s ease-in-out infinite reverse;
+        }
+
+        @@keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-30px); }
+        }
+
+        @@keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .login-container {
+            position: relative;
+            z-index: 1;
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        .login-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 3rem 2.5rem;
+            width: 420px;
+            max-width: 90vw;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.3),
+                        0 0 0 1px rgba(255, 255, 255, 0.1);
+        }
+
+        .brand-section {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        .brand-logo {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, #5200b3, #7b2ff2);
+            border-radius: 14px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.2rem;
+            box-shadow: 0 8px 24px rgba(82, 0, 179, 0.3);
+        }
+
+        .brand-logo svg {
+            width: 28px;
+            height: 28px;
+        }
+
+        .brand-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 0.3rem;
+            letter-spacing: -0.5px;
+        }
+
+        .brand-subtitle {
+            font-size: 0.85rem;
+            color: #888;
+            font-weight: 400;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .divider {
+            height: 1px;
+            background: linear-gradient(to right, transparent, #e0d4f0, transparent);
+            margin: 1.8rem 0;
+        }
+
+        .login-message {
+            text-align: center;
+            color: #555;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin-bottom: 2rem;
+        }
+
+        .btn-microsoft {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            width: 100%;
+            padding: 14px 24px;
+            background: linear-gradient(135deg, #2d0066, #5200b3);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            box-shadow: 0 4px 16px rgba(82, 0, 179, 0.3);
+        }
+
+        .btn-microsoft:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 28px rgba(82, 0, 179, 0.45);
+            color: #fff;
+            background: linear-gradient(135deg, #3a0080, #6b1ff0);
+        }
+
+        .btn-microsoft:active {
+            transform: translateY(0);
+        }
+
+        .ms-icon {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 6px;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+        }
+
+        .footer-text {
+            text-align: center;
+            margin-top: 2rem;
+            font-size: 0.78rem;
+            color: #aaa;
+        }
+
+        .footer-text span {
+            color: #7b2ff2;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-card">
+            <div class="brand-section">
+                <div class="brand-logo">
+                    <!-- Icono de verificacion/check -->
+                    <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 12l2 2 4-4" />
+                        <path d="M12 3c-1.2 0-2.4.6-3 1.7A3.5 3.5 0 004.7 9c-1 .8-1.7 2-1.7 3.2 0 1.2.6 2.4 1.7 3 -.1.4-.1.8 0 1.3.3 1.5 1.5 2.7 3 3 .4.1.8.1 1.3 0 .8 1 2 1.7 3.2 1.7 1.2 0 2.4-.6 3-1.7.4.1.8.1 1.3 0 1.5-.3 2.7-1.5 3-3 .1-.4.1-.8 0-1.3 1-1 1.7-2 1.7-3.2 0-1.2-.6-2.4-1.7-3 .1-.4.1-.8 0-1.3-.3-1.5-1.5-2.7-3-3-.4-.1-.8-.1-1.3 0C14.4 3.6 13.2 3 12 3z" />
+                    </svg>
+                </div>
+                <h1 class="brand-title">Verificacion de datos</h1>
+                <p class="brand-subtitle">DXC Technology</p>
+            </div>
+
+            <div class="divider"></div>
+
+            <p class="login-message">
+                Inicie sesion con su cuenta corporativa de Microsoft para acceder al sistema de verificacion.
+            </p>
+
+            <a href="/MicrosoftIdentity/Account/SignIn?redirectUri=@Url.Action("Index", "CargarExcel")"
+               class="btn-microsoft">
+                <span class="ms-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 21 21">
+                        <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
+                        <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
+                        <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
+                        <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+                    </svg>
+                </span>
+                Iniciar sesion con Microsoft
+            </a>
+
+            <p class="footer-text">
+                &copy; 2026 <span>DXC Technology</span>
+            </p>
+        </div>
+    </div>
+</body>
+</html>

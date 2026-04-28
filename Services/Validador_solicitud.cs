@@ -1,0 +1,715 @@
+using ProyectoExcel.Models;
+using ProyectoExcel.Models.DAO;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Net.Http; 
+using System.Net.Http.Json; 
+using Microsoft.Extensions.Caching.Memory; // NUEVO: Para la caché
+
+namespace ProyectoExcel.Services;
+
+public class Validador_solicitud
+{
+    private readonly ReglaValidacionDAO _reglaDAO;
+    private readonly SubtipoValidoDAO _subtipoDAO;
+    private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
+    private readonly EmpresaValidaDAO _empresaDAO;
+    private readonly HttpClient _httpClient;
+    private readonly IMemoryCache _cache; // NUEVO: Motor de Caché
+
+    private static readonly Regex EmailRegex = new(
+        @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    private static readonly Regex HoraRegex = new(
+        @"^(\d{1,2}):(\d{2})\s*(AM|PM)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    public Validador_solicitud(
+        ReglaValidacionDAO reglaDAO,
+        SubtipoValidoDAO subtipoDAO,
+        ReglaCategoriaDAO reglaCategoriaDAO,
+        EmpresaValidaDAO empresaDAO,
+        HttpClient httpClient,
+        IMemoryCache cache) // NUEVO: Inyectar la Caché
+    {
+        _reglaDAO = reglaDAO;
+        _subtipoDAO = subtipoDAO;
+        _reglaCategoriaDAO = reglaCategoriaDAO;
+        _empresaDAO = empresaDAO;
+        _httpClient = httpClient;
+        _cache = cache; // Asignarlo
+    }
+
+    public async Task<List<ValidationError>> ValidarAsync(Solicitud s)
+    {
+        var errores = new List<ValidationError>();
+
+        // =========================================================
+        // CACHÉ: Evita consultar la base de datos 500 veces seguidas
+        // =========================================================
+        var reglas = await _cache.GetOrCreateAsync("ReglasGenericas", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            return await _reglaDAO.ObtenerReglasActivasAsync();
+        }) ?? new List<ReglaValidacion>();
+
+        var subtiposValidos = await _cache.GetOrCreateAsync("SubtiposActivos", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            return await _subtipoDAO.ObtenerSubtiposActivosAsync();
+        }) ?? new HashSet<string>();
+
+        foreach (var regla in reglas)
+        {
+            bool falla = EvaluarRegla(regla, s, subtiposValidos);
+            if (falla)
+            {
+                errores.Add(new ValidationError
+                {
+                    Codigo = regla.Codigo,
+                    Campo = regla.Campo,
+                    Tabla = regla.Tabla,
+                    Severidad = regla.Severidad,
+                    Descripcion = regla.Descripcion
+                });
+            }
+        }
+
+        var codigoSubtipo = s.SubtipoObj?.Codigo;
+
+        if (!string.IsNullOrWhiteSpace(codigoSubtipo))
+        {
+            var subtipo = await _cache.GetOrCreateAsync($"Subtipo_{codigoSubtipo}", async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+                return await _subtipoDAO.ObtenerSubtipoAsync(codigoSubtipo);
+            });
+
+            var categoria = subtipo?.Categoria ?? ParsearCategoriaFallback(codigoSubtipo);
+            var turno = subtipo?.Turno ?? ParsearTurnoFallback(codigoSubtipo);
+
+            if (!string.IsNullOrEmpty(categoria))
+            {
+                var reglasCategoria = await _cache.GetOrCreateAsync($"ReglasCat_{categoria}", async entry =>
+                {
+                    entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+                    return await _reglaCategoriaDAO.ObtenerReglasPorCategoriaAsync(categoria);
+                }) ?? new List<ReglaCategoria>();
+
+                foreach (var regla in reglasCategoria)
+                {
+                    if (!string.IsNullOrEmpty(regla.AplicaATurno) && regla.AplicaATurno != turno)
+                        continue;
+
+                    bool falla = EvaluarReglaCategoria(regla, s, subtipo);
+                    if (falla)
+                    {
+                        errores.Add(new ValidationError
+                        {
+                            Codigo = regla.Codigo,
+                            Campo = regla.TipoValidacion,
+                            Tabla = "Categoria",
+                            Severidad = regla.Severidad,
+                            Descripcion = regla.Descripcion
+                        });
+                    }
+                }
+            }
+        }
+
+       
+
+        return errores;
+    }
+
+    public List<ValidationError> Validar(Solicitud s)
+    {
+        return ValidarAsync(s).GetAwaiter().GetResult();
+    }
+
+    private bool EvaluarRegla(ReglaValidacion regla, Solicitud s, HashSet<string> subtiposValidos)
+    {
+        try
+        {
+            return regla.TipoValidacion switch
+            {
+                "OBLIGATORIO_ENTERO" => EvalObligatorioEntero(regla, s),
+                "OBLIGATORIO_TEXTO" => EvalObligatorioTexto(regla, s),
+                "OBLIGATORIO_FECHA" => EvalObligatorioFecha(regla, s),
+                "FORMATO_EMAIL" => EvalFormatoEmail(regla, s),
+                "FORMATO_ENTERO_POSITIVO" => EvalEnteroPositivo(regla, s),
+                "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
+                "FORMATO_DECIMAL_NEGATIVO" => EvalDecimalNegativo(regla, s),
+                "FORMATO_DECIMAL_POSITIVO" => EvalDecimalPositivo(regla, s),
+                "FORMATO_ESTADO_VALIDO" => EvalEstadoValido(regla, s),
+                "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
+                "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s), 
+                "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
+                "FORMATO_FECHA_FUTURA" => EvalFechaFutura(regla, s),
+                "FORMATO_FECHA_FUTURA_DIAS" => EvalFechaFuturaDias(regla, s),
+                "FORMATO_FECHA_MINIMA" => EvalFechaMinima(regla, s),
+                "FORMATO_REGEX" => EvalRegex(regla, s),
+                "FORMATO_CONTIENE_ESPACIO" => EvalContieneEspacio(regla, s),
+                "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
+                "SUBTIPO_VALIDO" => EvalSubtipoValido(regla, s, subtiposValidos),
+                "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
+                _ => false
+            };
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private bool EvalObligatorioEntero(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is int intVal)
+            return intVal == 0;
+        return true; 
+    }
+
+    private bool EvalObligatorioTexto(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is string strVal)
+            return string.IsNullOrWhiteSpace(strVal);
+        return valor == null; 
+    }
+
+    private bool EvalObligatorioFecha(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is DateTime dt)
+            return dt == default || dt == DateTime.MinValue;
+        if (valor == null)
+            return true; 
+        return true; 
+    }
+
+    private bool EvalFormatoEmail(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false; 
+        return !EmailRegex.IsMatch(valor);
+    }
+
+    private bool EvalEnteroPositivo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is int intVal)
+            return intVal <= 0;
+        return false;
+    }
+
+    private bool EvalRangoMax(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal max))
+            return false;
+
+        if (valor is decimal decVal)
+            return decVal > max;
+        if (valor is int intVal)
+            return intVal > max;
+        return false;
+    }
+
+    private bool EvalDecimalNegativo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is decimal decVal)
+            return decVal < 0;
+        return false;
+    }
+
+    private bool EvalDecimalPositivo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is not decimal decVal)
+            return false;
+
+        // Caso especial para detalles.AmountInHours: si el subtipo no requiere
+        // HoraInicio (p. ej. ON_CALL / AUSENCIA), AmountInHours = 0 es el valor
+        // valido y la regla no debe disparar. Usamos HoraInicio == TimeSpan.Zero
+        // como senal de "no se ha indicado hora", consistente con la regla de
+        // categoria HORA_INICIO_NO_REQUERIDA.
+        if (string.Equals(regla.CampoRuta, "detalles.AmountInHours", StringComparison.OrdinalIgnoreCase)
+            && (s.detalles?.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero)
+        {
+            return false;
+        }
+
+        return decVal <= 0;
+    }
+
+    private bool EvalEstadoValido(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false; 
+
+        if (string.IsNullOrWhiteSpace(regla.Parametro1))
+            return false;
+
+        var valoresValidos = new HashSet<string>(
+            regla.Parametro1.Split('|', StringSplitOptions.RemoveEmptyEntries),
+            StringComparer.OrdinalIgnoreCase);
+
+        return !valoresValidos.Contains(valor.Trim());
+    }
+
+    private bool EvalValorIgual(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
+            return false;
+        return string.Equals(valor.Trim(), regla.Parametro1.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool EvalSoloDigitos(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false;
+        return valor.All(char.IsDigit);
+    }
+
+    private bool EvalLongitudMax(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false;
+        if (!int.TryParse(regla.Parametro1, out int maxLen))
+            return false;
+        return valor.Length > maxLen;
+    }
+
+    private bool EvalFechaAnteriorACampo(ReglaValidacion regla, Solicitud s)
+    {
+        var valorFecha = ObtenerFecha(regla.CampoRuta, s);
+        var valorRef = ObtenerFecha(regla.Parametro1!, s);
+
+        if (valorFecha == null || valorRef == null)
+            return false;
+        if (valorFecha.Value == DateTime.MinValue || valorRef.Value == DateTime.MinValue)
+            return false;
+
+        return valorFecha.Value < valorRef.Value;
+    }
+
+    private bool EvalFechaFutura(ReglaValidacion regla, Solicitud s)
+    {
+        var fecha = ObtenerFecha(regla.CampoRuta, s);
+        if (fecha == null || fecha.Value == DateTime.MinValue)
+            return false;
+        return fecha.Value > DateTime.Now;
+    }
+
+    private bool EvalFechaFuturaDias(ReglaValidacion regla, Solicitud s)
+    {
+        var fecha = ObtenerFecha(regla.CampoRuta, s);
+        if (fecha == null || fecha.Value == DateTime.MinValue)
+            return false;
+        if (!int.TryParse(regla.Parametro1, out int dias))
+            return false;
+        return fecha.Value > DateTime.Now.AddDays(dias);
+    }
+
+    private bool EvalFechaMinima(ReglaValidacion regla, Solicitud s)
+    {
+        var fecha = ObtenerFecha(regla.CampoRuta, s);
+        if (fecha == null || fecha.Value == DateTime.MinValue)
+            return false;
+        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out DateTime fechaMin))
+            return false;
+        return fecha.Value < fechaMin;
+    }
+
+    private bool EvalRegex(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
+            return false;
+        return !Regex.IsMatch(valor.Trim(), regla.Parametro1);
+    }
+
+    private bool EvalContieneEspacio(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false;
+        return !valor.Trim().Contains(' ');
+    }
+
+    private bool EvalMultiplo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is not decimal decVal || decVal <= 0)
+            return false;
+        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal multiplo))
+            return false;
+        return (decVal % multiplo) != 0;
+    }
+
+    private bool EvalSubtipoValido(ReglaValidacion regla, Solicitud s, HashSet<string> subtiposValidos)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false; 
+        return !subtiposValidos.Contains(valor.Trim());
+    }
+
+    private object? ObtenerValor(string campoRuta, Solicitud s)
+    {
+        if (string.IsNullOrWhiteSpace(campoRuta))
+            return null;
+
+        return campoRuta switch
+        {
+            "IdSolicitud" => s.IdSolicitud,
+            "IdEmpleado" => s.IdEmpleado,
+            "ManagerID" => s.ManagerID,
+            "RequestType" => s.RequestType,
+            "RequestSubtype" => s.SubtipoObj.Codigo ,
+            "DateCreated" => s.DateCreated,
+            "DateFirstSubmitted" => s.DateFirstSubmitted,
+            "DaysSinceFirstSubmission" => s.DaysSinceFirstSubmission,
+            "CurrentRequestStatus" => s.CurrentRequestStatusObj?.Nombre,
+            "CurrentRequestStatusDate" => s.CurrentRequestStatusDate,
+            "CurrentRequestStatusDesc" => s.CurrentRequestStatusDesc,
+            "Validada" => s.Validada,
+            "Empleado.NombreEmpleado" => s.Empleado?.NombreEmpleado,
+            "Empleado.EmployeeEmail" => s.Empleado?.EmployeeEmail,
+            "Empleado.CurrentEmployeePayrule" => s.Empleado?.CurrentEmployeePayrule,
+            "Empleado.CurrentEmployeeAccrualProfile" => s.Empleado?.CurrentEmployeeAccrualProfile,
+            "Manager.ManagerName" => s.Manager?.ManagerName,
+            "Manager.ManagerEmail" => s.Manager?.ManagerEmail,
+            "detalles.FechaInicio" => s.detalles?.FechaInicio,
+            "detalles.FechaFin" => s.detalles?.FechaFin,
+            "detalles.HoraInicio" => s.detalles?.HoraInicio,
+            "detalles.CodigoDePago" => s.detalles?.IdCodigoDePago,
+            "detalles.AmountInHours" => s.detalles?.AmountInHours,
+            "detalles.SymbolicSourceType" => s.detalles?.SymbolicSourceType,
+            "detalles.SymbolicAmountType" => s.detalles?.SymbolicAmountType,
+            "detalles.UnavailableAmountHours" => s.detalles?.UnavailableAmountHours,
+            "detalles.OverrideShift" => s.detalles?.OverrideShift,
+            "detalles.CreateOpenShift" => s.detalles?.CreateOpenShift,
+            "detalles.AutomaticApproval" => s.detalles?.AutomaticApproval,
+            "detalles.CommentsNotes" => s.detalles?.CommentsNotes,
+            _ => null
+        };
+    }
+
+    private DateTime? ObtenerFecha(string campoRuta, Solicitud s)
+    {
+        var valor = ObtenerValor(campoRuta, s);
+        if (valor is DateTime dt)
+            return dt;
+        return null;
+    }
+
+    // =========================================================================
+    // EVALUACION DE REGLAS POR CATEGORIA
+    // Cada metodo retorna true si la regla FALLA (se debe agregar error)
+    // =========================================================================
+
+    /// <summary>
+    /// Evalua una regla de categoria sobre una solicitud.
+    /// Retorna true si la regla FALLA (hay error).
+    /// El parametro 'subtipo' es la clasificacion canonica desde BD
+    /// (EsFestivo / EsFinDeSemana) usada cuando aplica.
+    /// </summary>
+    private bool EvaluarReglaCategoria(ReglaCategoria regla, Solicitud s, SubtipoValido? subtipo)
+    {
+        try
+        {
+            return regla.TipoValidacion switch
+            {
+                "FECHA_INICIO_IGUAL_FIN" => EvalCatFechaInicioIgualFin(s),
+                "FECHA_DIA_SEMANA" => EvalCatFechaDiaSemana(regla, s),
+                "AMOUNT_DEBE_SER_CERO" => EvalCatAmountDebeSerCero(s),
+                "HORA_INICIO_OBLIGATORIA" => EvalCatHoraInicioObligatoria(s),
+                "HORA_INICIO_NO_REQUERIDA" => EvalCatHoraInicioNoRequerida(s),
+                "AMOUNT_MAX_HORAS" => EvalCatAmountMaxHoras(regla, s),
+                "HORA_EN_RANGO" => EvalCatHoraEnRango(regla, s),
+                "HORA_EN_RANGO_NOCTURNO" => EvalCatHoraEnRangoNocturno(regla, s),
+                "FIN_SEMANA_REQUIERE_FESTIVO" => EvalCatFinSemanaRequiereFestivo(s, subtipo),
+                "FESTIVO_EN_DIA_LABORAL" => EvalCatFestivoEnDiaLaboral(s, subtipo),
+                _ => false
+            };
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Determina si un subtipo cuenta como "festivo" usando primero el flag
+    /// canonico de BD (EsFestivo) y, si no esta marcado, un fallback textual
+    /// con los tokens que aparecen realmente en los codigos GTOR:
+    /// "FEST" (cubre FEST, FESTIVO, FESTIVA), "HOLIDAY".
+    /// </summary>
+    private static bool SubtipoEsFestivo(SubtipoValido? subtipo, string? codigoSubtipo)
+    {
+        if (subtipo?.EsFestivo == true) return true;
+        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
+        var codigo = codigoSubtipo.ToUpperInvariant();
+        return codigo.Contains("FEST") || codigo.Contains("HOLIDAY");
+    }
+
+    /// <summary>
+    /// Determina si un subtipo cubre fin de semana usando primero el flag
+    /// canonico de BD (EsFinDeSemana) y luego tokens textuales comunes.
+    /// </summary>
+    private static bool SubtipoEsFinDeSemana(SubtipoValido? subtipo, string? codigoSubtipo)
+    {
+        if (subtipo?.EsFinDeSemana == true) return true;
+        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
+        var codigo = codigoSubtipo.ToUpperInvariant();
+        return codigo.Contains("WEEKEND")
+            || codigo.Contains("SATURDAY") || codigo.Contains("SABADO")
+            || codigo.Contains("SUNDAY")   || codigo.Contains("DOMINGO");
+    }
+
+    /// <summary>
+    /// ON_CALL: La fecha de inicio debe ser igual a la fecha de fin.
+    /// </summary>
+    private bool EvalCatFechaInicioIgualFin(Solicitud s)
+    {
+        if (s.detalles?.FechaInicio == null || s.detalles?.FechaFin == null)
+            return false;
+        return s.detalles.FechaInicio.Value.Date != s.detalles.FechaFin.Value.Date;
+    }
+
+    private bool EvalCatFechaDiaSemana(ReglaCategoria regla, Solicitud s)
+    {
+        if (s.detalles?.FechaInicio == null || string.IsNullOrWhiteSpace(regla.Parametro1))
+            return false;
+
+        if (!Enum.TryParse<DayOfWeek>(regla.Parametro1, true, out var diaEsperado))
+            return false;
+
+        return s.detalles.FechaInicio.Value.DayOfWeek != diaEsperado;
+    }
+
+    private bool EvalCatAmountDebeSerCero(Solicitud s)
+    {
+        if (s.detalles == null)
+            return false;
+        return s.detalles.AmountInHours != 0;
+    }
+
+    private bool EvalCatHoraInicioObligatoria(Solicitud s)
+    {
+        if (s.detalles == null)
+            return true;
+        return s.detalles.HoraInicio == TimeSpan.Zero;
+    }
+
+    private bool EvalCatHoraInicioNoRequerida(Solicitud s)
+    {
+        if (s.detalles == null)
+            return false;
+        return s.detalles.HoraInicio.HasValue && s.detalles.HoraInicio.Value != TimeSpan.Zero;
+    }
+
+    private bool EvalCatAmountMaxHoras(ReglaCategoria regla, Solicitud s)
+    {
+        if (s.detalles == null)
+            return false;
+        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal max))
+            return false;
+        return s.detalles.AmountInHours > max;
+    }
+
+    private bool EvalCatHoraEnRango(ReglaCategoria regla, Solicitud s)
+    {
+        if (s.detalles == null || s.detalles.HoraInicio == TimeSpan.Zero)
+            return false; 
+
+        var hora = s.detalles.HoraInicio;
+
+        if (!TimeSpan.TryParse(regla.Parametro1, out var inicio) ||
+            !TimeSpan.TryParse(regla.Parametro2, out var fin))
+            return false;
+
+        return hora < inicio || hora >= fin;
+    }
+
+    private bool EvalCatHoraEnRangoNocturno(ReglaCategoria regla, Solicitud s)
+    {
+        if (s.detalles == null || s.detalles.HoraInicio == TimeSpan.Zero)
+            return false;
+
+        var hora = s.detalles.HoraInicio;
+
+        if (!TimeSpan.TryParse(regla.Parametro1, out var inicioNoche) ||
+            !TimeSpan.TryParse(regla.Parametro2, out var finNoche))
+            return false;
+
+        bool enRango = hora >= inicioNoche || hora < finNoche;
+        return !enRango;
+    }
+
+    /// <summary>
+    /// INTERVENCION: Si la fecha cae en fin de semana, el subtipo debe estar
+    /// marcado como festivo o de fin de semana. Usa EsFestivo/EsFinDeSemana
+    /// como fuente de verdad y cae al fallback textual si no estan marcados.
+    /// </summary>
+    private bool EvalCatFinSemanaRequiereFestivo(Solicitud s, SubtipoValido? subtipo)
+    {
+        if (s.detalles?.FechaInicio == null)
+            return false;
+
+        var dia = s.detalles.FechaInicio.Value.DayOfWeek;
+        bool fechaEsFinDeSemana = dia == DayOfWeek.Saturday || dia == DayOfWeek.Sunday;
+        if (!fechaEsFinDeSemana)
+            return false;
+
+        var codigoSubtipo = s.SubtipoObj?.Codigo;
+        // Aceptable si el subtipo es festivo O si ya esta marcado como de fin de semana
+        if (SubtipoEsFestivo(subtipo, codigoSubtipo)) return false;
+        if (SubtipoEsFinDeSemana(subtipo, codigoSubtipo)) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// SERV_TIME: Si el subtipo indica festivo, la fecha no deberia caer en dia laboral.
+    /// </summary>
+    private bool EvalCatFestivoEnDiaLaboral(Solicitud s, SubtipoValido? subtipo)
+    {
+        if (s.detalles?.FechaInicio == null)
+            return false;
+
+        var codigoSubtipo = s.SubtipoObj?.Codigo;
+        if (!SubtipoEsFestivo(subtipo, codigoSubtipo))
+            return false;
+
+        var dia = s.detalles.FechaInicio.Value.DayOfWeek;
+        return dia >= DayOfWeek.Monday && dia <= DayOfWeek.Friday;
+    }
+    
+    private static string? ParsearCategoriaFallback(string subtipo)
+    {
+        if (string.IsNullOrWhiteSpace(subtipo))
+            return null;
+
+        var upper = subtipo.ToUpperInvariant();
+
+        if (upper.Contains("ON CALL") || upper.Contains("ON-CALL") || upper.Contains("ONCALL"))
+            return "ON_CALL";
+        if (upper.Contains("INTERV"))
+            return "INTERVENCION";
+        if (upper.Contains("SERV") && upper.Contains("TIME"))
+            return "SERV_TIME";
+        if (upper.Contains("EXTRA") || upper.Contains("OVERTIME"))
+            return "HORAS_EXTRA";
+        if (upper.Contains("EXTENSION") || upper.Contains("EXT SERV") || upper.Contains("EXT.SERV"))
+            return "EXTENSION_SERVICIO";
+        if (upper.Contains("NOCTURN"))
+            return "NOCTURNIDAD";
+        if (upper.Contains("AUSENCIA") || upper.Contains("ABSENCE"))
+            return "AUSENCIA";
+
+        return null; 
+    }
+
+    private static string? ParsearTurnoFallback(string subtipo)
+    {
+        if (string.IsNullOrWhiteSpace(subtipo))
+            return null;
+
+        var upper = subtipo.ToUpperInvariant();
+
+        if (upper.Contains("NIGHT") || upper.Contains("NOCHE") || upper.Contains("NOCTUR"))
+            return "NOCHE";
+        if (upper.Contains("DAY") || upper.Contains("DIA"))
+            return "DIA";
+
+        return null; 
+    }
+
+    /// <summary>
+    /// Valida el campo CommentsNotes aplicando las reglas almacenadas en la tabla
+    /// ReglasComentario. La logica del motor sigue siendo conditional (CMT-002..004
+    /// dependen del resultado de CMT-001/CMT-002), pero los codigos, mensajes,
+    /// severidades y prefijos de codigo se externalizan a la BD.
+    /// </summary>
+    public async Task<Dictionary<int, List<ValidationError>>> ValidarComentariosLoteAsync(List<Solicitud> solicitudes)
+    {
+        var resultados = new Dictionary<int, List<ValidationError>>();
+        var listaComentarios = new List<string>();
+
+        // 1. Extraemos los comentarios manteniendo el orden exacto de las solicitudes
+        foreach (var s in solicitudes)
+        {
+            resultados[s.IdSolicitud] = new List<ValidationError>();
+            listaComentarios.Add(s.detalles?.CommentsNotes ?? string.Empty);
+        }
+
+        // 2. LLAMADA HTTP MASIVA A LA API DE PYTHON
+        try
+        {
+            var requestPayload = new { comentarios = listaComentarios };
+            var response = await _httpClient.PostAsJsonAsync("/validar-comentarios-lote", requestPayload);
+
+            if (response.IsSuccessStatusCode)
+            {
+                // Recibimos una lista de listas de errores (ej: [[error1], [], [error2, error3]])
+                var erroresIA = await response.Content.ReadFromJsonAsync<List<List<ValidationError>>>();
+
+                if (erroresIA != null && erroresIA.Count == solicitudes.Count)
+                {
+                    // Asignamos los errores devueltos a la solicitud correspondiente
+                    for (int i = 0; i < solicitudes.Count; i++)
+                    {
+                        var idSolicitud = solicitudes[i].IdSolicitud;
+                        if (erroresIA[i] != null && erroresIA[i].Any())
+                        {
+                            resultados[idSolicitud].AddRange(erroresIA[i]);
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Se silencia intencionadamente si el servidor de Python está caído
+        }
+
+        return resultados;
+    }
+    /// <summary>
+    /// Valida un único comentario directamente contra el endpoint original.
+    /// Ideal para usar en la vista de Edición (Edit) donde solo hay 1 solicitud.
+    /// </summary>
+    public async Task<List<ValidationError>> ValidarComentarioIndividualAsync(Solicitud s)
+    {
+        var textoComentario = s.detalles?.CommentsNotes ?? string.Empty;
+
+        var cacheKey = "CmtApi_" + textoComentario.GetHashCode().ToString("X");
+        var cached = await _cache.GetOrCreateAsync(cacheKey, async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            try
+            {
+                var response = await _httpClient.PostAsJsonAsync("/validar-comentario", new { texto = textoComentario });
+                if (response.IsSuccessStatusCode)
+                {
+                    return await response.Content.ReadFromJsonAsync<List<ValidationError>>() ?? new List<ValidationError>();
+                }
+            }
+            catch
+            {
+                // Silenciado intencionadamente si falla (timeout, red, etc.)
+            }
+            return new List<ValidationError>();
+        });
+
+        return cached ?? new List<ValidationError>();
+    }
+}

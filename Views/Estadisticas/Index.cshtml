@@ -1,0 +1,259 @@
+﻿@model List<ProyectoExcel.Models.Empleado>
+
+@{
+    ViewData["Title"] = "Estadísticas";
+    var empresas = ViewBag.Empresas as List<string> ?? new List<string>();
+    var tabActiva = Context.Request.Query["tab"].ToString();
+    var esEmpresa = tabActiva == "empresas";
+}
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="section-header mb-0">
+            <div class="icon" style="background: linear-gradient(135deg, #0ea5e9, #2563eb);">
+                <i class="bi bi-bar-chart-fill text-white" style="font-size: 1.1rem;"></i>
+            </div>
+            <div>
+                <h4 class="mb-0">Estadísticas</h4>
+                <small class="text-muted">Consulte analíticas por trabajador o por cliente</small>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" id="tabEstadisticas" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(esEmpresa ? "" : "active") fw-bold" id="tab-trabajadores" data-bs-toggle="tab" data-bs-target="#panel-trabajadores" type="button" role="tab">
+                <i class="bi bi-people-fill me-1"></i> Por Trabajador
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(esEmpresa ? "active" : "") fw-bold" id="tab-empresas" data-bs-toggle="tab" data-bs-target="#panel-empresas" type="button" role="tab">
+                <i class="bi bi-building me-1"></i> Por Cliente
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="tabEstadisticasContent">
+        @* ===== TAB TRABAJADORES ===== *@
+        <div class="tab-pane fade @(esEmpresa ? "" : "show active")" id="panel-trabajadores" role="tabpanel">
+            <div class="card shadow-sm">
+                <div class="card-body pb-0">
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                <input type="text" id="buscadorEmpleado" class="form-control" placeholder="Buscar por nombre de empleado..." />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-container" style="max-height: 600px; overflow-y: auto;">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Nombre del Empleado</th>
+                                    <th>Email</th>
+                                    <th class="text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaEmpleados">
+                                @if (Model != null && Model.Any())
+                                {
+                                    foreach (var emp in Model)
+                                    {
+                                        <tr style="cursor: pointer;" onclick="window.location.href='@Url.Action("Detalle", new { id = emp.IdEmpleado })'">
+                                            <td>@emp.IdEmpleado</td>
+                                            <td class="fw-bold nombre-empleado">@emp.NombreEmpleado</td>
+                                            <td>@emp.EmployeeEmail</td>
+                                            <td class="text-center">
+                                                <a asp-action="Detalle" asp-route-id="@emp.IdEmpleado" class="btn btn-primary btn-sm rounded-pill px-3" onclick="event.stopPropagation();">
+                                                    <i class="bi bi-graph-up me-1"></i> Ver Estadísticas
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="4" class="text-center py-4 text-muted">No se encontraron empleados en la base de datos.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* ===== TAB EMPRESAS ===== *@
+        <div class="tab-pane fade @(esEmpresa ? "show active" : "")" id="panel-empresas" role="tabpanel">
+            @if (TempData["OkCliente"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    <i class="bi bi-check-circle-fill me-1"></i> @TempData["OkCliente"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @if (TempData["ErrorCliente"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> @TempData["ErrorCliente"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            <div class="card shadow-sm">
+                <div class="card-body pb-0">
+                    <div class="row mb-3 align-items-center">
+                        <div class="col-md-4">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                <input type="text" id="buscadorEmpresa" class="form-control" placeholder="Buscar por nombre de Cliente..." />
+                            </div>
+                        </div>
+                        <div class="col-md-auto">
+                            <button type="button" class="btn btn-success btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#modalAgregarCliente">
+                                <i class="bi bi-plus-circle me-1"></i> Añadir cliente
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-container" style="max-height: 600px; overflow-y: auto;">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                                <tr>
+                                    <th>Nombre del cliente</th>
+                                    <th class="text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaEmpresas">
+                                @if (empresas.Any())
+                                {
+                                    foreach (var empresa in empresas.OrderBy(e => e))
+                                    {
+                                        <tr style="cursor: pointer;" onclick="window.location.href='@Url.Action("DetalleEmpresa", new { nombre = empresa })'">
+                                            <td class="fw-bold nombre-empresa">@empresa</td>
+                                            <td class="text-center">
+                                                <a asp-action="DetalleEmpresa" asp-route-nombre="@empresa" class="btn btn-primary btn-sm rounded-pill px-3" onclick="event.stopPropagation();">
+                                                    <i class="bi bi-graph-up me-1"></i> Ver Estadísticas
+                                                </a>
+                                                <button type="button" class="btn btn-danger btn-sm rounded-pill px-3 ms-1"
+                                                        onclick="event.stopPropagation(); confirmarEliminarCliente('@Html.Raw(empresa.Replace("'", "\\'"))')">
+                                                    <i class="bi bi-trash me-1"></i> Eliminar
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="2" class="text-center py-4 text-muted">No se encontraron empresas en la base de datos.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Añadir Cliente -->
+<div class="modal fade" id="modalAgregarCliente" tabindex="-1" aria-labelledby="modalAgregarClienteLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="AgregarCliente" asp-controller="Estadisticas" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalAgregarClienteLabel">
+                        <i class="bi bi-building-add me-1"></i> Añadir nuevo cliente
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="nombreCliente" class="form-label fw-bold">Nombre del cliente</label>
+                        <input type="text" class="form-control" id="nombreCliente" name="nombreCliente"
+                               placeholder="Introduce el nombre del cliente..." required maxlength="200" />
+                        <div class="invalid-feedback">El nombre del cliente es obligatorio.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">
+                        <i class="bi bi-x-circle me-1"></i> Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-success rounded-pill px-3">
+                        <i class="bi bi-check-circle me-1"></i> Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Eliminar Cliente -->
+<div class="modal fade" id="modalEliminarCliente" tabindex="-1" aria-labelledby="modalEliminarClienteLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="EliminarCliente" asp-controller="Estadisticas" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="nombreClienteEliminar" name="nombreCliente" />
+                <div class="modal-header">
+                    <h5 class="modal-title text-danger" id="modalEliminarClienteLabel">
+                        <i class="bi bi-trash me-1"></i> Eliminar cliente
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>¿Estás seguro de que deseas eliminar el cliente <strong id="nombreClienteEliminarTexto"></strong>?</p>
+                    <p class="text-muted small mb-0">Esta acción solo elimina el cliente de la lista. No afecta al historial ni a las solicitudes existentes.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">
+                        <i class="bi bi-x-circle me-1"></i> Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-3">
+                        <i class="bi bi-trash me-1"></i> Eliminar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('buscadorEmpleado').addEventListener('input', function () {
+            var filtro = this.value.toLowerCase();
+            var filas = document.querySelectorAll('#tablaEmpleados tr');
+            filas.forEach(function (fila) {
+                var nombre = fila.querySelector('.nombre-empleado');
+                if (nombre) {
+                    fila.style.display = nombre.textContent.toLowerCase().includes(filtro) ? '' : 'none';
+                }
+            });
+        });
+        document.getElementById('buscadorEmpresa').addEventListener('input', function () {
+            var filtro = this.value.toLowerCase();
+            var filas = document.querySelectorAll('#tablaEmpresas tr');
+            filas.forEach(function (fila) {
+                var nombre = fila.querySelector('.nombre-empresa');
+                if (nombre) {
+                    fila.style.display = nombre.textContent.toLowerCase().includes(filtro) ? '' : 'none';
+                }
+            });
+        });
+
+        function confirmarEliminarCliente(nombre) {
+            document.getElementById('nombreClienteEliminar').value = nombre;
+            document.getElementById('nombreClienteEliminarTexto').textContent = nombre;
+            var modal = new bootstrap.Modal(document.getElementById('modalEliminarCliente'));
+            modal.show();
+        }
+    </script>
+}
