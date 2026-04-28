@@ -166,6 +166,10 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaAuditoriaDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
 
+// Servicio que sincroniza los CHECK constraints de las 3 tablas de reglas
+// con la lista actual de tipos en TipoReglaMetadata (al arranque de la app).
+builder.Services.AddScoped<TipoValidacionConstraintSync>();
+
 // URL del servidor Python (API de comentarios/empresas). Se lee de configuracion:
 //   - Key Vault:  ApiComentario--BaseUrl
 //   - appsettings: ApiComentario:BaseUrl
@@ -188,6 +192,20 @@ builder.Services.AddHttpClient<Validador_solicitud>(client =>
 });
 
 var app = builder.Build();
+
+// =========================================================
+// Sync de CHECK constraints al arrancar
+// Reconcilia la lista de TipoValidacion en BD con la registrada en codigo
+// (TipoReglaMetadata). Asi un dev solo edita C# para anadir un tipo nuevo:
+// el ALTER TABLE se aplica solo al desplegar la nueva version.
+// El servicio gestiona errores internamente; nunca crashea la app aunque
+// la BD este caida o falten permisos.
+// =========================================================
+using (var scope = app.Services.CreateScope())
+{
+    var sync = scope.ServiceProvider.GetRequiredService<TipoValidacionConstraintSync>();
+    await sync.SincronizarAsync();
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
