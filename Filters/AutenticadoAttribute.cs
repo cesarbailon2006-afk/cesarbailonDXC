@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -7,6 +8,16 @@ namespace ProyectoExcel.Filters
     {
         public override void OnActionExecuting(ActionExecutingContext context)
         {
+            // Respetar [AllowAnonymous] sobre el action concreto, igual que hace
+            // AuthorizeAttribute. Sin esto, una accion publica dentro de un controller
+            // [Autenticado] se bloquearia y romperia flujos como la pantalla de
+            // espera mientras la BD esta despertando o el login OIDC.
+            if (context.ActionDescriptor.EndpointMetadata.OfType<AllowAnonymousAttribute>().Any())
+            {
+                base.OnActionExecuting(context);
+                return;
+            }
+
             var user = context.HttpContext.User;
 
             // 1. Verificar autenticacion con Azure AD

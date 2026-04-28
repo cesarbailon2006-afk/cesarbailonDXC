@@ -13,7 +13,7 @@
             </div>
             <div>
                 <h4 class="mb-0 fw-bold">@Model.NombreEmpresa</h4>
-                <small class="text-muted">Estadísticas de empresa</small>
+                <small class="text-muted">Estadísticas del cliente</small>
             </div>
         </div>
         <a asp-action="Index" asp-route-tab="empresas" class="btn btn-outline-secondary">
@@ -25,14 +25,17 @@
         <div class="card-body">
             <form method="get" asp-action="DetalleEmpresa" class="row g-3 align-items-end">
                 <input type="hidden" name="nombre" value="@Model.NombreEmpresa" />
+            
                 <div class="col-md-4">
-                    <label class="form-label fw-bold text-primary mb-1">Fecha Desde</label>
-                    <input type="date" name="fechaDesde" value="@Model.FechaDesde.ToString("yyyy-MM-dd")" class="form-control" required />
+                    <label class="form-label fw-bold text-primary mb-1">Mes Desde</label>
+                    <input type="month" id="fechaDesdeEmpresa" name="fechaDesde" value="@Model.FechaDesde.ToString("yyyy-MM")" class="form-control" required />
                 </div>
+            
                 <div class="col-md-4">
-                    <label class="form-label fw-bold text-primary mb-1">Fecha Hasta</label>
-                    <input type="date" name="fechaHasta" value="@Model.FechaHasta.ToString("yyyy-MM-dd")" class="form-control" required />
+                    <label class="form-label fw-bold text-primary mb-1">Mes Hasta</label>
+                    <input type="month" id="fechaHastaEmpresa" name="fechaHasta" value="@Model.FechaHasta.ToString("yyyy-MM")" min="@Model.FechaDesde.ToString("yyyy-MM")" class="form-control" required />
                 </div>
+            
                 <div class="col-md-4">
                     <button type="submit" class="btn btn-primary w-100 fw-bold">
                         <i class="bi bi-funnel-fill me-1"></i> Filtrar
@@ -190,6 +193,23 @@
 
             crearBarra('graficaGuardias', 'Nº Guardias', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GuardiasPorMes)), '#5200b3');
             crearBarra('graficaIntervenciones', 'Nº Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorMes)), '#22c55e');
+        });
+        document.addEventListener('DOMContentLoaded', function () {
+        // Usamos IDs ligeramente distintos por si llegas a cargar ambas vistas en la misma página (aunque no sea lo habitual)
+        const fechaDesdeInput = document.getElementById('fechaDesdeEmpresa');
+        const fechaHastaInput = document.getElementById('fechaHastaEmpresa');
+
+        if (fechaDesdeInput && fechaHastaInput) {
+        fechaDesdeInput.addEventListener('change', function () {
+        // Actualiza el límite mínimo del 'Mes Hasta'
+        fechaHastaInput.min = this.value;
+
+        // Corrige el 'Mes Hasta' si se quedó en una fecha anterior inválida
+        if (fechaHastaInput.value !== "" && fechaHastaInput.value < this.value) {
+        fechaHastaInput.value = this.value;
+        }
+        });
+        }
         });
     </script>
 }

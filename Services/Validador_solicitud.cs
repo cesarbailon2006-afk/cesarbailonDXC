@@ -21,6 +21,7 @@ public class Validador_solicitud
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache; // NUEVO: Motor de Caché
     private readonly ILogger<Validador_solicitud> _logger;
+    private readonly CacheInvalidator _invalidator;
 
     private static readonly Regex EmailRegex = new(
         @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -43,7 +44,8 @@ public class Validador_solicitud
         PrefijoEmpresaDAO prefijoDAO,
         HttpClient httpClient,
         IMemoryCache cache,
-        ILogger<Validador_solicitud> logger)
+        ILogger<Validador_solicitud> logger,
+        CacheInvalidator invalidator)
     {
         _reglaDAO = reglaDAO;
         _subtipoDAO = subtipoDAO;
@@ -54,6 +56,7 @@ public class Validador_solicitud
         _httpClient = httpClient;
         _cache = cache;
         _logger = logger;
+        _invalidator = invalidator;
     }
 
     public async Task<List<ValidationError>> ValidarAsync(Solicitud s)
@@ -169,6 +172,27 @@ public class Validador_solicitud
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
                 "SUBTIPO_VALIDO" => EvalSubtipoValido(regla, s, subtiposValidos),
                 "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
+                "COMPARAR_CAMPO" => EvalCompararCampo(regla, s),
+
+                // === Nuevos metodos de evaluacion (paquete completo) ===
+                "FORMATO_RANGO_MIN" => EvalRangoMin(regla, s),
+                "FORMATO_RANGO" => EvalRango(regla, s),
+                "FORMATO_LONGITUD_MIN" => EvalLongitudMin(regla, s),
+                "FORMATO_LONGITUD_EXACTA" => EvalLongitudExacta(regla, s),
+                "FORMATO_PREFIJO" => EvalPrefijo(regla, s),
+                "FORMATO_SUFIJO" => EvalSufijo(regla, s),
+                "FORMATO_CONTIENE" => EvalContiene(regla, s),
+                "FORMATO_NO_CONTIENE" => EvalNoContiene(regla, s),
+                "FORMATO_MAYUSCULAS" => EvalMayusculas(regla, s),
+                "FORMATO_ALFANUMERICO" => EvalAlfanumerico(regla, s),
+                "FORMATO_SIN_ESPACIOS" => EvalSinEspacios(regla, s),
+                "FORMATO_FECHA_MAXIMA" => EvalFechaMaxima(regla, s),
+                "FORMATO_FECHA_PASADA" => EvalFechaPasada(regla, s),
+                "FORMATO_FECHA_POSTERIOR_A_CAMPO" => EvalFechaPosteriorACampo(regla, s),
+                "FORMATO_VALOR_DISTINTO" => EvalValorDistinto(regla, s),
+                "FORMATO_NO_EN_LISTA" => EvalNoEnLista(regla, s),
+                "COMPARAR_CAMPO_DISTINTO" => EvalCompararCampoDistinto(regla, s),
+
                 _ => false
             };
         }
@@ -288,6 +312,88 @@ public class Validador_solicitud
         return string.Equals(valor.Trim(), regla.Parametro1.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Tipo generico parametrizable. Lee el valor del campo apuntado por
+    /// CampoRuta y lo compara contra Parametro2 usando el operador en
+    /// Parametro1 (IGUAL, DISTINTO, MAYOR, MENOR, MAYOR_IGUAL, MENOR_IGUAL,
+    /// EN_LISTA, EMPIEZA_CON, CONTIENE). La regla DISPARA si la condicion se
+    /// cumple (es decir, el manager describe el caso de error).
+    /// Si CampoRuta no existe o el operador no se reconoce, retorna false
+    /// (regla silenciosamente desactivada). El catch del evaluador padre
+    /// loggea cualquier excepcion subyacente.
+    /// </summary>
+    private bool EvalCompararCampo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        var operador = (regla.Parametro1 ?? string.Empty).Trim().ToUpperInvariant();
+        var valorComparar = regla.Parametro2 ?? string.Empty;
+
+        if (string.IsNullOrEmpty(operador)) return false;
+
+        var valorStr = valor?.ToString() ?? string.Empty;
+
+        return operador switch
+        {
+            "IGUAL"        => CompararIgualdad(valor, valorComparar, esIgual: true),
+            "DISTINTO"     => CompararIgualdad(valor, valorComparar, esIgual: false),
+            "MAYOR"        => CompararNumerico(valor, valorComparar, (a, b) => a > b),
+            "MENOR"        => CompararNumerico(valor, valorComparar, (a, b) => a < b),
+            "MAYOR_IGUAL"  => CompararNumerico(valor, valorComparar, (a, b) => a >= b),
+            "MENOR_IGUAL"  => CompararNumerico(valor, valorComparar, (a, b) => a <= b),
+            "EN_LISTA"     => valorComparar
+                .Split('|', StringSplitOptions.RemoveEmptyEntries)
+                .Any(v => string.Equals(v.Trim(), valorStr, StringComparison.OrdinalIgnoreCase)),
+            "EMPIEZA_CON"  => valorStr.StartsWith(valorComparar, StringComparison.OrdinalIgnoreCase),
+            "CONTIENE"     => valorStr.Contains(valorComparar, StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
+    }
+
+    private static bool CompararIgualdad(object? valor, string valorComparar, bool esIgual)
+    {
+        if (valor == null)
+            return esIgual ? string.IsNullOrEmpty(valorComparar) : !string.IsNullOrEmpty(valorComparar);
+
+        var izquierdo = valor.ToString() ?? string.Empty;
+        var iguales = string.Equals(izquierdo, valorComparar, StringComparison.OrdinalIgnoreCase);
+        return esIgual ? iguales : !iguales;
+    }
+
+    private static bool CompararNumerico(object? valor, string valorComparar, Func<decimal, decimal, bool> op)
+    {
+        if (valor == null) return false;
+
+        // Caso especial: comparar fechas como numero usando Ticks. Permite
+        // expresar reglas tipo "FechaInicio > 2026-01-01".
+        if (valor is DateTime dt)
+        {
+            if (!DateTime.TryParse(valorComparar, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fechaB))
+                return false;
+            return op(dt.Ticks, fechaB.Ticks);
+        }
+
+        if (!IntentarConvertirADecimal(valor, out var a)) return false;
+        if (!decimal.TryParse(valorComparar, NumberStyles.Any, CultureInfo.InvariantCulture, out var b)) return false;
+        return op(a, b);
+    }
+
+    private static bool IntentarConvertirADecimal(object valor, out decimal resultado)
+    {
+        switch (valor)
+        {
+            case decimal d: resultado = d; return true;
+            case int i: resultado = i; return true;
+            case long l: resultado = l; return true;
+            case double dbl: resultado = (decimal)dbl; return true;
+            case float f: resultado = (decimal)f; return true;
+            case string str:
+                return decimal.TryParse(str, NumberStyles.Any, CultureInfo.InvariantCulture, out resultado);
+            default:
+                resultado = 0;
+                return false;
+        }
+    }
+
     private bool EvalSoloDigitos(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s) as string;
@@ -378,8 +484,161 @@ public class Validador_solicitud
     {
         var valor = ObtenerValor(regla.CampoRuta, s) as string;
         if (string.IsNullOrWhiteSpace(valor))
-            return false; 
+            return false;
         return !subtiposValidos.Contains(valor.Trim());
+    }
+
+    // =========================================================================
+    // NUEVOS METODOS DE EVALUACION (paquete completo) - Lira_pruebas
+    // Cada Eval* devuelve true si la regla DISPARA (es decir, hay error).
+    // =========================================================================
+
+    // --- Numerico: complementos de RANGO_MAX ---
+    private bool EvalRangoMin(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor == null) return false;
+        if (!decimal.TryParse(valor.ToString(), System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var num)) return false;
+        if (!decimal.TryParse(regla.Parametro1, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var min)) return false;
+        return num < min;
+    }
+
+    private bool EvalRango(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor == null) return false;
+        if (!decimal.TryParse(valor.ToString(), System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var num)) return false;
+        if (!decimal.TryParse(regla.Parametro1, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var min)) return false;
+        if (!decimal.TryParse(regla.Parametro2, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var max)) return false;
+        return num < min || num > max;
+    }
+
+    // --- Texto: longitud min / exacta ---
+    private bool EvalLongitudMin(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString() ?? string.Empty;
+        if (!int.TryParse(regla.Parametro1, out var min)) return false;
+        return valor.Length < min;
+    }
+
+    private bool EvalLongitudExacta(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString() ?? string.Empty;
+        if (!int.TryParse(regla.Parametro1, out var len)) return false;
+        return valor.Length != len;
+    }
+
+    // --- Texto: prefijo / sufijo / contiene / no contiene ---
+    private bool EvalPrefijo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
+        var prefijo = regla.Parametro1;
+        if (string.IsNullOrEmpty(valor) || string.IsNullOrEmpty(prefijo)) return false;
+        return !valor.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool EvalSufijo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
+        var sufijo = regla.Parametro1;
+        if (string.IsNullOrEmpty(valor) || string.IsNullOrEmpty(sufijo)) return false;
+        return !valor.EndsWith(sufijo, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool EvalContiene(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
+        var sub = regla.Parametro1;
+        if (string.IsNullOrEmpty(valor) || string.IsNullOrEmpty(sub)) return false;
+        return !valor.Contains(sub, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool EvalNoContiene(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
+        var sub = regla.Parametro1;
+        if (string.IsNullOrEmpty(valor) || string.IsNullOrEmpty(sub)) return false;
+        return valor.Contains(sub, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // --- Texto: forma del contenido ---
+    private bool EvalMayusculas(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
+        if (string.IsNullOrEmpty(valor)) return false;
+        // Dispara si alguna letra esta en minuscula
+        return valor.Any(c => char.IsLetter(c) && !char.IsUpper(c));
+    }
+
+    private bool EvalAlfanumerico(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
+        if (string.IsNullOrEmpty(valor)) return false;
+        return valor.Any(c => !char.IsLetterOrDigit(c));
+    }
+
+    private bool EvalSinEspacios(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
+        if (string.IsNullOrEmpty(valor)) return false;
+        return valor.Any(char.IsWhiteSpace);
+    }
+
+    // --- Fechas: complementos ---
+    private bool EvalFechaMaxima(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is not DateTime fecha) return false;
+        if (!DateTime.TryParse(regla.Parametro1, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var topeMax)) return false;
+        return fecha.Date > topeMax.Date;
+    }
+
+    private bool EvalFechaPasada(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is not DateTime fecha) return false;
+        // Dispara si la fecha es hoy o futura (no es estrictamente pasada)
+        return fecha.Date >= DateTime.Today;
+    }
+
+    private bool EvalFechaPosteriorACampo(ReglaValidacion regla, Solicitud s)
+    {
+        var valorThis = ObtenerValor(regla.CampoRuta, s);
+        var valorRef = ObtenerValor(regla.Parametro1 ?? string.Empty, s);
+        if (valorThis is not DateTime f1 || valorRef is not DateTime f2) return false;
+        // Dispara si esta fecha NO es estrictamente posterior a la referencia
+        return f1 <= f2;
+    }
+
+    // --- Comparaciones: complementos ---
+    private bool EvalValorDistinto(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString() ?? string.Empty;
+        var prohibido = regla.Parametro1 ?? string.Empty;
+        return string.Equals(valor.Trim(), prohibido.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool EvalNoEnLista(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString()?.Trim() ?? string.Empty;
+        var listaNegra = (regla.Parametro1 ?? string.Empty)
+            .Split('|', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => x.Trim());
+        return listaNegra.Any(v => string.Equals(v, valor, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private bool EvalCompararCampoDistinto(ReglaValidacion regla, Solicitud s)
+    {
+        var v1 = ObtenerValor(regla.CampoRuta, s)?.ToString() ?? string.Empty;
+        var v2 = ObtenerValor(regla.Parametro1 ?? string.Empty, s)?.ToString() ?? string.Empty;
+        // Dispara si los dos valores SON iguales (la regla pide que sean distintos)
+        return string.Equals(v1.Trim(), v2.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     private object? ObtenerValor(string campoRuta, Solicitud s)
@@ -458,6 +717,15 @@ public class Validador_solicitud
                 "HORA_EN_RANGO_NOCTURNO" => EvalCatHoraEnRangoNocturno(regla, s),
                 "FIN_SEMANA_REQUIERE_FESTIVO" => EvalCatFinSemanaRequiereFestivo(s, subtipo),
                 "FESTIVO_EN_DIA_LABORAL" => EvalCatFestivoEnDiaLaboral(s, subtipo),
+
+                // === Nuevos metodos por categoria (paquete completo) ===
+                "AMOUNT_MIN_HORAS" => EvalCatAmountMinHoras(regla, s),
+                "AMOUNT_RANGO_HORAS" => EvalCatAmountRangoHoras(regla, s),
+                "FECHA_NO_FIN_SEMANA" => EvalCatFechaNoFinSemana(s),
+                "REQUIERE_COMENTARIO" => EvalCatRequiereComentario(s),
+                "REQUIERE_COMENTARIO_LONGITUD" => EvalCatRequiereComentarioLongitud(regla, s),
+                "HORA_FIN_OBLIGATORIA" => EvalCatHoraFinObligatoria(s),
+
                 _ => false
             };
         }
@@ -615,7 +883,60 @@ public class Validador_solicitud
         var dia = s.detalles.FechaInicio.Value.DayOfWeek;
         return dia >= DayOfWeek.Monday && dia <= DayOfWeek.Friday;
     }
-    
+
+    // =========================================================================
+    // NUEVOS METODOS DE EVALUACION POR CATEGORIA - Lira_pruebas
+    // =========================================================================
+
+    private bool EvalCatAmountMinHoras(ReglaCategoria regla, Solicitud s)
+    {
+        var horas = s.detalles?.AmountInHours;
+        if (horas == null) return false;
+        if (!decimal.TryParse(regla.Parametro1, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var min)) return false;
+        return horas.Value < min;
+    }
+
+    private bool EvalCatAmountRangoHoras(ReglaCategoria regla, Solicitud s)
+    {
+        var horas = s.detalles?.AmountInHours;
+        if (horas == null) return false;
+        if (!decimal.TryParse(regla.Parametro1, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var min)) return false;
+        if (!decimal.TryParse(regla.Parametro2, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var max)) return false;
+        return horas.Value < min || horas.Value > max;
+    }
+
+    private bool EvalCatFechaNoFinSemana(Solicitud s)
+    {
+        if (s.detalles?.FechaInicio == null) return false;
+        var dia = s.detalles.FechaInicio.Value.DayOfWeek;
+        return dia == DayOfWeek.Saturday || dia == DayOfWeek.Sunday;
+    }
+
+    private bool EvalCatRequiereComentario(Solicitud s)
+    {
+        var comentario = s.detalles?.CommentsNotes;
+        return string.IsNullOrWhiteSpace(comentario);
+    }
+
+    private bool EvalCatRequiereComentarioLongitud(ReglaCategoria regla, Solicitud s)
+    {
+        var comentario = s.detalles?.CommentsNotes ?? string.Empty;
+        if (!int.TryParse(regla.Parametro1, out var min)) return false;
+        return comentario.Trim().Length < min;
+    }
+
+    private bool EvalCatHoraFinObligatoria(Solicitud s)
+    {
+        // Hora de fin se infiere de HoraInicio + AmountInHours; consideramos
+        // que "tiene hora fin" cuando ambos campos estan presentes.
+        var horaInicio = s.detalles?.HoraInicio;
+        var horas = s.detalles?.AmountInHours;
+        return horaInicio == null || horas == null || horas.Value <= 0;
+    }
+
     private static string? ParsearCategoriaFallback(string subtipo)
     {
         if (string.IsNullOrWhiteSpace(subtipo))
@@ -674,36 +995,80 @@ public class Validador_solicitud
             listaComentarios.Add(s.detalles?.CommentsNotes ?? string.Empty);
         }
 
-        // 2. LLAMADA HTTP MASIVA A LA API DE PYTHON (reglas CMT-001..004)
-        try
+        // 2. LLAMADA HTTP MASIVA A LA API DE PYTHON con 1 reintento en caso de
+        //    cold-start del Azure App Service (suele tardar mas la 1a llamada
+        //    tras inactividad). Si tras los 2 intentos sigue fallando, dejamos
+        //    el log y devolvemos el diccionario vacio (mismo comportamiento
+        //    que antes, pero ahora visible en consola).
+        var requestPayload = new { comentarios = listaComentarios };
+        const int maxIntentos = 2;
+        for (int intento = 1; intento <= maxIntentos; intento++)
         {
-            var requestPayload = new { comentarios = listaComentarios };
-            var response = await _httpClient.PostAsJsonAsync("/validar-comentarios-lote", requestPayload);
-
-            if (response.IsSuccessStatusCode)
+            try
             {
+                var response = await _httpClient.PostAsJsonAsync("/validar-comentarios-lote", requestPayload);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning(
+                        "API comentarios devolvio {StatusCode} en intento {Intento}/{Max} (lote de {N} solicitudes)",
+                        (int)response.StatusCode, intento, maxIntentos, solicitudes.Count);
+
+                    if (intento < maxIntentos) continue;
+                    break;
+                }
+
                 // Recibimos una lista de listas de errores (ej: [[error1], [], [error2, error3]])
                 var erroresIA = await response.Content.ReadFromJsonAsync<List<List<ValidationError>>>();
 
-                if (erroresIA != null && erroresIA.Count == solicitudes.Count)
+                if (erroresIA == null)
                 {
-                    // Asignamos los errores devueltos a la solicitud correspondiente
-                    for (int i = 0; i < solicitudes.Count; i++)
+                    _logger.LogWarning(
+                        "API comentarios devolvio JSON nulo/vacio (lote de {N} solicitudes)",
+                        solicitudes.Count);
+                    break;
+                }
+
+                if (erroresIA.Count != solicitudes.Count)
+                {
+                    _logger.LogWarning(
+                        "API comentarios devolvio {DevueltosN} listas pero se esperaban {EsperadosN}; se descartan",
+                        erroresIA.Count, solicitudes.Count);
+                    break;
+                }
+
+                // Asignamos los errores devueltos a la solicitud correspondiente
+                for (int i = 0; i < solicitudes.Count; i++)
+                {
+                    var idSolicitud = solicitudes[i].IdSolicitud;
+                    if (erroresIA[i] != null && erroresIA[i].Any())
                     {
-                        var idSolicitud = solicitudes[i].IdSolicitud;
-                        if (erroresIA[i] != null && erroresIA[i].Any())
-                        {
-                            resultados[idSolicitud].AddRange(erroresIA[i]);
-                        }
+                        resultados[idSolicitud].AddRange(erroresIA[i]);
                     }
                 }
+                break; // exito, salimos del bucle de reintentos
             }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex,
-                "API de comentarios Python no disponible al validar lote de {N} solicitudes; se omiten CMT-001..004",
-                solicitudes.Count);
+            catch (TaskCanceledException ex)
+            {
+                _logger.LogWarning(ex,
+                    "Timeout llamando a la API de comentarios en intento {Intento}/{Max} (lote de {N} solicitudes)",
+                    intento, maxIntentos, solicitudes.Count);
+                if (intento >= maxIntentos) break;
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning(ex,
+                    "Error de red llamando a la API de comentarios en intento {Intento}/{Max} (lote de {N} solicitudes)",
+                    intento, maxIntentos, solicitudes.Count);
+                if (intento >= maxIntentos) break;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Error inesperado llamando a la API de comentarios (lote de {N} solicitudes)",
+                    solicitudes.Count);
+                break; // sin reintento ante errores no transitorios
+            }
         }
 
         // 3. CROSS-CHECK: empresa por codigo (deterministico) vs empresa por IA
@@ -974,6 +1339,10 @@ public class Validador_solicitud
         var cached = await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            // Asociamos el token compartido para que cualquier write a
+            // ReglasComentario evicte de golpe TODAS las entradas CmtApi
+            // mediante CacheInvalidator.InvalidateCmtApi.
+            entry.AddExpirationToken(_invalidator.CmtApiToken);
             try
             {
                 var response = await _httpClient.PostAsJsonAsync("/validar-comentario", new { texto = textoComentario });
@@ -981,11 +1350,26 @@ public class Validador_solicitud
                 {
                     return await response.Content.ReadFromJsonAsync<List<ValidationError>>() ?? new List<ValidationError>();
                 }
+                _logger.LogWarning(
+                    "API comentarios devolvio {StatusCode} validando solicitud {IdSolicitud}",
+                    (int)response.StatusCode, s.IdSolicitud);
+            }
+            catch (TaskCanceledException ex)
+            {
+                _logger.LogWarning(ex,
+                    "Timeout llamando a la API de comentarios para solicitud {IdSolicitud}",
+                    s.IdSolicitud);
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogWarning(ex,
+                    "Error de red llamando a la API de comentarios para solicitud {IdSolicitud}",
+                    s.IdSolicitud);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex,
-                    "API de comentarios Python no disponible al validar solicitud {IdSolicitud} individual",
+                _logger.LogError(ex,
+                    "Error inesperado llamando a la API de comentarios para solicitud {IdSolicitud}",
                     s.IdSolicitud);
             }
             return new List<ValidationError>();
