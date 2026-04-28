@@ -15,7 +15,7 @@
             </div>
             <div>
                 <h4 class="mb-0">Estadísticas</h4>
-                <small class="text-muted">Consulte analíticas por trabajador o por cliente</small>
+                <small class="text-muted">Consulte analíticas por empleado o por cliente</small>
             </div>
         </div>
     </div>
@@ -23,7 +23,7 @@
     <ul class="nav nav-tabs mb-3" id="tabEstadisticas" role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link @(esEmpresa ? "" : "active") fw-bold" id="tab-trabajadores" data-bs-toggle="tab" data-bs-target="#panel-trabajadores" type="button" role="tab">
-                <i class="bi bi-people-fill me-1"></i> Por Trabajador
+                <i class="bi bi-people-fill me-1"></i> Por Empleado
             </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -151,7 +151,7 @@
                                 else
                                 {
                                     <tr>
-                                        <td colspan="2" class="text-center py-4 text-muted">No se encontraron empresas en la base de datos.</td>
+                                        <td colspan="2" class="text-center py-4 text-muted">No se encontraron clientes en la base de datos.</td>
                                     </tr>
                                 }
                             </tbody>
