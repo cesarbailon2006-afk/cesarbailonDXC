@@ -1,0 +1,56 @@
+@model ProyectoExcel.Models.ReglasZombiesViewModel
+
+@if (!Model.HayZombies)
+{
+    <div class="alert alert-success mb-0">
+        <i class="bi bi-check-circle me-1"></i>
+        No se detectaron reglas zombie. Todas tienen un <code>TipoValidacion</code> reconocido.
+    </div>
+    return;
+}
+
+@{
+    void RenderSeccion(string titulo, List<ProyectoExcel.Models.ReglaZombieInfo> lista)
+    {
+        if (lista.Count == 0) return;
+        <h6 class="fw-bold mt-3 mb-2">@titulo <span class="badge bg-warning text-dark">@lista.Count</span></h6>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-3">
+                <thead class="table-light">
+                    <tr>
+                        <th>Codigo</th>
+                        <th>Tipo (no registrado)</th>
+                        <th>Severidad</th>
+                        <th>Activa</th>
+                        <th>Descripcion</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var z in lista)
+                    {
+                        <tr>
+                            <td><code>@z.Codigo</code></td>
+                            <td><code class="text-danger">@z.TipoValidacion</code></td>
+                            <td>@z.Severidad</td>
+                            <td>
+                                @if (z.Activa)
+                                {
+                                    <span class="badge bg-success">Si</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">No</span>
+                                }
+                            </td>
+                            <td class="small text-muted">@z.Descripcion</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@{ RenderSeccion("Reglas generales", Model.Generales); }
+@{ RenderSeccion("Reglas por categoria", Model.Categoria); }
+@{ RenderSeccion("Reglas de comentarios", Model.Comentarios); }

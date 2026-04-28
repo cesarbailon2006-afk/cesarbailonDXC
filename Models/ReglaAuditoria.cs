@@ -15,4 +15,10 @@ public class ReglaAuditoria
     public string? ValoresAntes { get; set; }
     public string? ValoresDespues { get; set; }
     public DateTime FechaAccion { get; set; }
+
+    /// <summary>
+    /// Motivo del cambio capturado del usuario. Se exige solo en operaciones
+    /// con impacto (PARAMETROS, ELIMINAR); en otras puede venir null.
+    /// </summary>
+    public string? RazonCambio { get; set; }
 }

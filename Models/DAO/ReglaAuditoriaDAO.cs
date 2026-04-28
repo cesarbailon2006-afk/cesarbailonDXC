@@ -23,13 +23,16 @@ public class ReglaAuditoriaDAO
         int? managerId,
         string? managerName,
         string? valoresAntes,
-        string? valoresDespues)
+        string? valoresDespues,
+        string? razonCambio = null)
     {
         const string sql = @"
             INSERT INTO ReglasAuditoria
-                (TablaRegla, IdReglaOrigen, Codigo, Accion, ManagerID, ManagerName, ValoresAntes, ValoresDespues)
+                (TablaRegla, IdReglaOrigen, Codigo, Accion, ManagerID, ManagerName,
+                 ValoresAntes, ValoresDespues, RazonCambio)
             VALUES
-                (@TablaRegla, @IdReglaOrigen, @Codigo, @Accion, @ManagerID, @ManagerName, @ValoresAntes, @ValoresDespues);";
+                (@TablaRegla, @IdReglaOrigen, @Codigo, @Accion, @ManagerID, @ManagerName,
+                 @ValoresAntes, @ValoresDespues, @RazonCambio);";
 
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
@@ -43,6 +46,7 @@ public class ReglaAuditoriaDAO
         cmd.Parameters.AddWithValue("@ManagerName", (object?)managerName ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@ValoresAntes", (object?)valoresAntes ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@ValoresDespues", (object?)valoresDespues ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@RazonCambio", (object?)razonCambio ?? DBNull.Value);
 
         await cmd.ExecuteNonQueryAsync();
     }
@@ -58,7 +62,8 @@ public class ReglaAuditoriaDAO
         var sql = @"
             SELECT TOP (@Limite)
                    IdAuditoria, TablaRegla, IdReglaOrigen, Codigo, Accion,
-                   ManagerID, ManagerName, ValoresAntes, ValoresDespues, FechaAccion
+                   ManagerID, ManagerName, ValoresAntes, ValoresDespues, FechaAccion,
+                   RazonCambio
             FROM ReglasAuditoria";
 
         if (!string.IsNullOrWhiteSpace(tablaRegla))
@@ -88,7 +93,8 @@ public class ReglaAuditoriaDAO
                 ManagerName = reader.IsDBNull(6) ? null : reader.GetString(6),
                 ValoresAntes = reader.IsDBNull(7) ? null : reader.GetString(7),
                 ValoresDespues = reader.IsDBNull(8) ? null : reader.GetString(8),
-                FechaAccion = reader.GetDateTime(9)
+                FechaAccion = reader.GetDateTime(9),
+                RazonCambio = reader.IsDBNull(10) ? null : reader.GetString(10)
             });
         }
 

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using ProyectoExcel.Filters;
 using ProyectoExcel.Models;
@@ -24,6 +25,7 @@ namespace ProyectoExcel.Controllers
         private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
         private readonly ReglaComentarioDAO _reglaComentarioDAO;
         private readonly ReglaAuditoriaDAO _auditoriaDAO;
+        private readonly IMemoryCache _cache;
         private readonly ILogger<ReglasController> _logger;
 
         private static readonly HashSet<string> SeveridadesValidas =
@@ -34,17 +36,25 @@ namespace ProyectoExcel.Controllers
         private static readonly Regex SufijoCopiaRegex =
             new(@"-COPY(?:-(\d+))?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+        // Clave de cache para el chequeo "oportunista" de zombies en Index.
+        // Se refresca cada 24h para no tumbar el rendimiento de la pagina ni
+        // pegar a la BD en cada visita.
+        private const string CacheKeyZombies = "zombies_chequeo";
+        private static readonly TimeSpan ZombieCacheTtl = TimeSpan.FromHours(24);
+
         public ReglasController(
             ReglaValidacionDAO reglaDAO,
             ReglaCategoriaDAO reglaCategoriaDAO,
             ReglaComentarioDAO reglaComentarioDAO,
             ReglaAuditoriaDAO auditoriaDAO,
+            IMemoryCache cache,
             ILogger<ReglasController> logger)
         {
             _reglaDAO = reglaDAO;
             _reglaCategoriaDAO = reglaCategoriaDAO;
             _reglaComentarioDAO = reglaComentarioDAO;
             _auditoriaDAO = auditoriaDAO;
+            _cache = cache;
             _logger = logger;
         }
 
@@ -57,7 +67,101 @@ namespace ProyectoExcel.Controllers
                 Comentarios = await _reglaComentarioDAO.ObtenerTodasAsync(),
                 Auditoria = await _auditoriaDAO.ObtenerRecientesAsync(50)
             };
+
+            // Chequeo oportunista de zombies (cacheado 24h para no recalcular
+            // en cada carga). Reutilizamos las listas que ya leimos arriba
+            // en lugar de re-consultar la BD.
+            vm.Zombies = await _cache.GetOrCreateAsync(CacheKeyZombies, entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = ZombieCacheTtl;
+                return Task.FromResult(DetectarZombies(vm.Generales, vm.Categoria, vm.Comentarios));
+            }) ?? new ReglasZombiesViewModel();
+
             return View(vm);
+        }
+
+        // =========================================================
+        // AUDITORIA DE REGLAS ZOMBIE
+        // Detecta filas en BD cuyo TipoValidacion no esta en TipoReglaMetadata.
+        // Causas tipicas: INSERT directo en SQL, rollback, divergencia de
+        // ramas, typos en seeds. La validacion en los endpoints Crear* solo
+        // bloquea la via "POST manual"; este chequeo cubre las demas.
+        // =========================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AuditarZombies()
+        {
+            var generales = await _reglaDAO.ObtenerTodasAsync();
+            var categoria = await _reglaCategoriaDAO.ObtenerTodasAsync();
+            var comentarios = await _reglaComentarioDAO.ObtenerTodasAsync();
+
+            var resultado = DetectarZombies(generales, categoria, comentarios);
+
+            // Refrescar la cache para que el banner de Index quede al dia.
+            _cache.Set(CacheKeyZombies, resultado, ZombieCacheTtl);
+
+            if (resultado.HayZombies)
+            {
+                _logger.LogWarning(
+                    "Auditoria manual: detectados {Total} zombies (G:{G} C:{C} M:{M})",
+                    resultado.Total, resultado.Generales.Count,
+                    resultado.Categoria.Count, resultado.Comentarios.Count);
+            }
+
+            return Json(new
+            {
+                ok = true,
+                total = resultado.Total,
+                generales = resultado.Generales,
+                categoria = resultado.Categoria,
+                comentarios = resultado.Comentarios,
+                fechaChequeo = resultado.FechaChequeo
+            });
+        }
+
+        private static ReglasZombiesViewModel DetectarZombies(
+            List<ReglaValidacion> generales,
+            List<ReglaCategoria> categoria,
+            List<ReglaComentario> comentarios)
+        {
+            return new ReglasZombiesViewModel
+            {
+                FechaChequeo = DateTime.UtcNow,
+                Generales = generales
+                    .Where(r => !TipoReglaMetadata.EsTipoGeneralValido(r.TipoValidacion))
+                    .Select(r => new ReglaZombieInfo
+                    {
+                        Id = r.IdRegla,
+                        Codigo = r.Codigo,
+                        TipoValidacion = r.TipoValidacion,
+                        Severidad = r.Severidad,
+                        Descripcion = r.Descripcion,
+                        Activa = r.Activa
+                    }).ToList(),
+                Categoria = categoria
+                    .Where(r => !TipoReglaMetadata.EsTipoCategoriaValido(r.TipoValidacion))
+                    .Select(r => new ReglaZombieInfo
+                    {
+                        Id = r.IdReglaCategoria,
+                        Codigo = r.Codigo,
+                        TipoValidacion = r.TipoValidacion,
+                        Severidad = r.Severidad,
+                        Descripcion = r.Descripcion,
+                        Activa = r.Activa
+                    }).ToList(),
+                Comentarios = comentarios
+                    .Where(r => !TipoReglaMetadata.EsTipoComentarioValido(r.TipoValidacion))
+                    .Select(r => new ReglaZombieInfo
+                    {
+                        Id = r.IdReglaComentario,
+                        Codigo = r.Codigo,
+                        TipoValidacion = r.TipoValidacion,
+                        Severidad = r.Severidad,
+                        Descripcion = r.Descripcion,
+                        Activa = r.Activa
+                    }).ToList()
+            };
         }
 
         // =========================================================
@@ -108,8 +212,11 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosGeneral(int id, string? parametro1, string? parametro2)
+        public async Task<IActionResult> ParametrosGeneral(int id, string? parametro1, string? parametro2, string? razon)
         {
+            var errorRazon = ValidarRazonCambio(razon);
+            if (errorRazon != null) return Resultado(false, "", errorRazon);
+
             var (regla, error) = await CargarGeneralSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
@@ -125,7 +232,7 @@ namespace ProyectoExcel.Controllers
             {
                 regla.Parametro1 = p1;
                 regla.Parametro2 = p2;
-                await Auditar(TablaGeneral, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla));
+                await Auditar(TablaGeneral, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla), razon!.Trim());
             }
             return ResultadoConDisplay(ok,
                 $"Parametros de regla #{id} actualizados.",
@@ -161,8 +268,11 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EliminarGeneral(int id)
+        public async Task<IActionResult> EliminarGeneral(int id, string? razon)
         {
+            var errorRazon = ValidarRazonCambio(razon);
+            if (errorRazon != null) return Resultado(false, "", errorRazon);
+
             var (regla, error) = await CargarGeneralSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
@@ -170,7 +280,7 @@ namespace ProyectoExcel.Controllers
             var eliminada = await _reglaDAO.EliminarAsync(id);
             if (eliminada != null)
             {
-                await Auditar(TablaGeneral, null, regla.Codigo, "ELIMINAR", antes, null);
+                await Auditar(TablaGeneral, null, regla.Codigo, "ELIMINAR", antes, null, razon!.Trim());
                 return Resultado(true, $"Regla #{id} eliminada.", "");
             }
             return Resultado(false, "", $"No se pudo eliminar la regla #{id}.");
@@ -269,8 +379,11 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosCategoria(int id, string? parametro1, string? parametro2, string categoria)
+        public async Task<IActionResult> ParametrosCategoria(int id, string? parametro1, string? parametro2, string categoria, string? razon)
         {
+            var errorRazon = ValidarRazonCambio(razon);
+            if (errorRazon != null) return Resultado(false, "", errorRazon);
+
             var (regla, error) = await CargarCategoriaSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
@@ -286,7 +399,7 @@ namespace ProyectoExcel.Controllers
             {
                 regla.Parametro1 = p1;
                 regla.Parametro2 = p2;
-                await Auditar(TablaCategoria, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla));
+                await Auditar(TablaCategoria, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla), razon!.Trim());
             }
             return ResultadoConDisplay(ok,
                 $"Parametros de regla de categoria #{id} actualizados.",
@@ -325,8 +438,11 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EliminarCategoria(int id)
+        public async Task<IActionResult> EliminarCategoria(int id, string? razon)
         {
+            var errorRazon = ValidarRazonCambio(razon);
+            if (errorRazon != null) return Resultado(false, "", errorRazon);
+
             var (regla, error) = await CargarCategoriaSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
@@ -334,7 +450,7 @@ namespace ProyectoExcel.Controllers
             var eliminada = await _reglaCategoriaDAO.EliminarAsync(id);
             if (eliminada != null)
             {
-                await Auditar(TablaCategoria, null, regla.Codigo, "ELIMINAR", antes, null);
+                await Auditar(TablaCategoria, null, regla.Codigo, "ELIMINAR", antes, null, razon!.Trim());
                 return Resultado(true, $"Regla de categoria #{id} eliminada.", "");
             }
             return Resultado(false, "", $"No se pudo eliminar la regla de categoria #{id}.");
@@ -432,8 +548,11 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2)
+        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2, string? razon)
         {
+            var errorRazon = ValidarRazonCambio(razon);
+            if (errorRazon != null) return Resultado(false, "", errorRazon);
+
             var (regla, error) = await CargarComentarioSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
@@ -449,7 +568,7 @@ namespace ProyectoExcel.Controllers
             {
                 regla.Parametro1 = p1;
                 regla.Parametro2 = p2;
-                await Auditar(TablaComentario, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla));
+                await Auditar(TablaComentario, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla), razon!.Trim());
             }
             return ResultadoConDisplay(ok,
                 $"Parametros de regla de comentario #{id} actualizados.",
@@ -485,8 +604,11 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EliminarComentario(int id)
+        public async Task<IActionResult> EliminarComentario(int id, string? razon)
         {
+            var errorRazon = ValidarRazonCambio(razon);
+            if (errorRazon != null) return Resultado(false, "", errorRazon);
+
             var (regla, error) = await CargarComentarioSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
@@ -494,7 +616,7 @@ namespace ProyectoExcel.Controllers
             var eliminada = await _reglaComentarioDAO.EliminarAsync(id);
             if (eliminada != null)
             {
-                await Auditar(TablaComentario, null, regla.Codigo, "ELIMINAR", antes, null);
+                await Auditar(TablaComentario, null, regla.Codigo, "ELIMINAR", antes, null, razon!.Trim());
                 return Resultado(true, $"Regla de comentario #{id} eliminada.", "");
             }
             return Resultado(false, "", $"No se pudo eliminar la regla de comentario #{id}.");
@@ -647,13 +769,15 @@ namespace ProyectoExcel.Controllers
         // NO debe revertir la accion ya aplicada en BD (el cambio ya esta
         // commiteado por el DAO correspondiente). Solo dejamos rastro en log
         // para que un admin lo investigue.
-        private async Task Auditar(string tablaRegla, int? idRegla, string? codigo, string accion, string? antes, string? despues)
+        private async Task Auditar(string tablaRegla, int? idRegla, string? codigo, string accion,
+            string? antes, string? despues, string? razonCambio = null)
         {
             var managerId = HttpContext.Session.GetInt32("ManagerID");
             var managerName = HttpContext.Session.GetString("ManagerName");
             try
             {
-                await _auditoriaDAO.RegistrarAsync(tablaRegla, idRegla, codigo, accion, managerId, managerName, antes, despues);
+                await _auditoriaDAO.RegistrarAsync(tablaRegla, idRegla, codigo, accion,
+                    managerId, managerName, antes, despues, razonCambio);
             }
             catch (Exception ex)
             {
@@ -661,6 +785,19 @@ namespace ProyectoExcel.Controllers
                     "Fallo registrando auditoria para {TablaRegla} #{IdRegla} accion {Accion} (ManagerID={ManagerID})",
                     tablaRegla, idRegla, accion, managerId);
             }
+        }
+
+        // Politica de "razon del cambio" obligatoria: solo en operaciones con
+        // impacto real (PARAMETROS y ELIMINAR). Toggle, severidad, crear,
+        // duplicar y reordenar quedan exentos para no introducir friccion en
+        // los cambios cotidianos.
+        private const int RazonMinimaCaracteres = 10;
+
+        private string? ValidarRazonCambio(string? razon)
+        {
+            if (string.IsNullOrWhiteSpace(razon) || razon.Trim().Length < RazonMinimaCaracteres)
+                return $"La razon del cambio es obligatoria (minimo {RazonMinimaCaracteres} caracteres).";
+            return null;
         }
 
         private static readonly JsonSerializerOptions JsonOpts = new()
