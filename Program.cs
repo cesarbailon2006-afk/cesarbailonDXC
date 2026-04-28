@@ -131,6 +131,7 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpresaValidaDAO>();
 
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaComentarioDAO>();
 
 builder.Services.AddHttpClient<Validador_solicitud>(client =>
 {

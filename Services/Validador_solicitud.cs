@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using System.Net.Http; 
 using System.Net.Http.Json; 
 using Microsoft.Extensions.Caching.Memory; // NUEVO: Para la caché
+using Microsoft.Extensions.Logging; // NUEVO: Para el logging
 
 namespace ProyectoExcel.Services;
 
@@ -15,7 +16,10 @@ public class Validador_solicitud
     private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
     private readonly EmpresaValidaDAO _empresaDAO;
     private readonly HttpClient _httpClient;
-    private readonly IMemoryCache _cache; // NUEVO: Motor de Caché
+    private readonly IMemoryCache _cache;
+    private readonly ILogger<Validador_solicitud> _logger; // NUEVO: Logger
+
+    private readonly ReglaComentarioDAO _reglaComentarioDAO;
 
     private static readonly Regex EmailRegex = new(
         @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -28,8 +32,10 @@ public class Validador_solicitud
         SubtipoValidoDAO subtipoDAO,
         ReglaCategoriaDAO reglaCategoriaDAO,
         EmpresaValidaDAO empresaDAO,
+        ReglaComentarioDAO reglaComentarioDAO,
         HttpClient httpClient,
-        IMemoryCache cache) // NUEVO: Inyectar la Caché
+        IMemoryCache cache, // NUEVO: Inyectar la Caché
+        ILogger<Validador_solicitud> logger) // NUEVO: Inyectar el logger
     {
         _reglaDAO = reglaDAO;
         _subtipoDAO = subtipoDAO;
@@ -37,6 +43,8 @@ public class Validador_solicitud
         _empresaDAO = empresaDAO;
         _httpClient = httpClient;
         _cache = cache; // Asignarlo
+        _reglaComentarioDAO = reglaComentarioDAO;
+        _logger = logger; // Asignar logger
     }
 
     public async Task<List<ValidationError>> ValidarAsync(Solicitud s)
@@ -633,6 +641,12 @@ public class Validador_solicitud
         return null; 
     }
 
+
+
+    //-------------------
+    //Eliminar
+    //-------------
+    /*
     /// <summary>
     /// Valida el campo CommentsNotes aplicando las reglas almacenadas en la tabla
     /// ReglasComentario. La logica del motor sigue siendo conditional (CMT-002..004
@@ -683,6 +697,12 @@ public class Validador_solicitud
 
         return resultados;
     }
+    */
+
+    //-------------------
+    //Eliminar
+    //-------------
+    /*
     /// <summary>
     /// Valida un único comentario directamente contra el endpoint original.
     /// Ideal para usar en la vista de Edición (Edit) donde solo hay 1 solicitud.
@@ -711,5 +731,173 @@ public class Validador_solicitud
         });
 
         return cached ?? new List<ValidationError>();
+    }
+    */
+
+    private List<ValidationError> EvaluarReglasComentario(
+    string? textoComentario,
+    ExtraccionResultado? iaResult,
+    List<ReglaComentario> reglas,
+    List<string> empresasValidas)
+    {
+        var errores = new List<ValidationError>();
+        var texto = textoComentario?.Trim() ?? string.Empty;
+
+        foreach (var r in reglas)
+        {
+            var tipo = r.TipoValidacion?.Trim() ?? string.Empty;
+            var p1 = r.Parametro1?.Trim() ?? string.Empty; // Ej: ES1-|PT1- o 6
+
+            if (tipo == "COMMENT_OBLIGATORIO")
+            {
+                // CMT-001
+                if (string.IsNullOrEmpty(texto))
+                {
+                    errores.Add(MapearErrorComentario(r));
+                    return errores; // Si está vacío, paramos de validar el resto
+                }
+            }
+            else if (tipo == "COMMENT_PREFIJO_CODIGO")
+            {
+                // CMT-002: Usamos Regex en C# para garantizar que empiece correctamente, 
+                // aunque la IA también lo extraiga, Regex es más seguro para validaciones estrictas.
+                if (!string.IsNullOrEmpty(texto) && !Regex.IsMatch(texto, p1, RegexOptions.IgnoreCase))
+                {
+                    errores.Add(MapearErrorComentario(r));
+                }
+            }
+            else if (tipo == "COMMENT_EMPRESA_VALIDA")
+            {
+                // CMT-003: Dependemos 100% de la IA
+                if (iaResult == null || string.IsNullOrWhiteSpace(iaResult.Empresa))
+                {
+                    errores.Add(MapearErrorComentario(r));
+                }
+                else
+                {
+                    var empAI = iaResult.Empresa.Replace(" ", "").ToLower();
+                    var validas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
+
+                    if (!validas.Contains(empAI) && !validas.Any(v => empAI.Contains(v)))
+                    {
+                        errores.Add(MapearErrorComentario(r));
+                    }
+                }
+            }
+            else if (tipo == "COMMENT_DESCRIPCION_REQUERIDA")
+            {
+                // CMT-004: Dependemos de la longitud de lo que la IA haya clasificado como "COMENTARIO"
+                int minLen = int.TryParse(p1, out var len) ? len : 6;
+                var desc = iaResult?.Comentario ?? string.Empty;
+
+                if (string.IsNullOrWhiteSpace(desc) || desc.Trim().Length < minLen)
+                {
+                    errores.Add(MapearErrorComentario(r));
+                }
+            }
+        }
+
+        return errores;
+    }
+
+    private ValidationError MapearErrorComentario(ReglaComentario r) => new ValidationError
+    {
+        Codigo = r.Codigo,
+        Campo = r.Campo,
+        Tabla = r.Tabla,
+        Severidad = r.Severidad,
+        Descripcion = r.Descripcion
+    };
+
+    // =========================================================================
+    // MÉTODOS PÚBLICOS CONSUMIDOS POR EL CONTROLADOR
+    // =========================================================================
+
+    public async Task<Dictionary<int, List<ValidationError>>> ValidarComentariosLoteAsync(List<Solicitud> solicitudes)
+    {
+        var resultados = new Dictionary<int, List<ValidationError>>();
+        var listaComentarios = new List<string>();
+
+        foreach (var s in solicitudes)
+        {
+            resultados[s.IdSolicitud] = new List<ValidationError>();
+            listaComentarios.Add(s.detalles?.CommentsNotes ?? string.Empty);
+        }
+
+        if (!listaComentarios.Any()) return resultados;
+
+        // 1. LLAMADA MASIVA A LA IA EN PYTHON
+        var requestPayload = new { comentarios = listaComentarios };
+        List<ExtraccionResultado>? extraccionesIA = null;
+
+        const int maxIntentos = 2;
+        for (int intento = 1; intento <= maxIntentos; intento++)
+        {
+            try
+            {
+                var response = await _httpClient.PostAsJsonAsync("/extraer-entidades-lote", requestPayload);
+                if (response.IsSuccessStatusCode)
+                {
+                    extraccionesIA = await response.Content.ReadFromJsonAsync<List<ExtraccionResultado>>();
+                    break;
+                }
+                if (intento == maxIntentos) _logger.LogWarning("API IA falló tras {Max} intentos.", maxIntentos);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error conectando con API de IA");
+                if (intento >= maxIntentos) break;
+            }
+        }
+
+        // 2. OBTENER REGLAS Y LISTAS MAESTRAS DESDE BD (cacheadas)
+        var reglas = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
+        var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
+
+        // 3. CRUZAR DATOS IA CON REGLAS DE NEGOCIO
+        for (int i = 0; i < solicitudes.Count; i++)
+        {
+            var s = solicitudes[i];
+            var iaInfo = (extraccionesIA != null && i < extraccionesIA.Count) ? extraccionesIA[i] : null;
+
+            var erroresCmt = EvaluarReglasComentario(s.detalles?.CommentsNotes, iaInfo, reglas, empresasValidas);
+            resultados[s.IdSolicitud].AddRange(erroresCmt);
+        }
+
+        return resultados;
+    }
+
+    public async Task<List<ValidationError>> ValidarComentarioIndividualAsync(Solicitud s)
+    {
+        var textoComentario = s.detalles?.CommentsNotes ?? string.Empty;
+        var cacheKey = "CmtIA_" + textoComentario.GetHashCode().ToString("X");
+
+        // 1. Obtener resultado de la IA (Cacheadito para que Editar sea rápido)
+        var extraccionIA = await _cache.GetOrCreateAsync(cacheKey, async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            try
+            {
+                var requestPayload = new { comentarios = new List<string> { textoComentario } };
+                var response = await _httpClient.PostAsJsonAsync("/extraer-entidades-lote", requestPayload);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var lista = await response.Content.ReadFromJsonAsync<List<ExtraccionResultado>>();
+                    return lista?.FirstOrDefault();
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error conectando con API de IA para Id {Id}", s.IdSolicitud);
+            }
+            return null;
+        });
+
+        // 2. Ejecutar validación C#
+        var reglas = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
+        var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
+
+        return EvaluarReglasComentario(textoComentario, extraccionIA, reglas, empresasValidas);
     }
 }
