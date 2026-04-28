@@ -140,7 +140,7 @@ namespace ProyectoExcel.Controllers
 
             // KPIs
             model.TotalGuardias = await _estadisticasDAO.ObtenerTotalPorEmpresaYCategoriaAsync(nombre, desde, hasta, "ON_CALL");
-            model.TotalIntervenciones = await _estadisticasDAO.ObtenerTotalPorEmpresaYCategoriaAsync(nombre, desde, hasta, "INTERVENCION");
+            model.TotalIntervenciones = await _estadisticasDAO.ObtenerTotalIntervencionesEmpresaAsync(nombre, desde, hasta);
             model.TotalHoras = await _estadisticasDAO.ObtenerTotalHorasEmpresaAsync(nombre, desde, hasta);
             model.MediaIntervencionesPorGuardia = model.TotalGuardias > 0
                 ? Math.Round((decimal)model.TotalIntervenciones / model.TotalGuardias, 2)
@@ -148,7 +148,7 @@ namespace ProyectoExcel.Controllers
 
             // Evolución mensual
             model.GuardiasPorMes = await _estadisticasDAO.ObtenerEvolucionMensualEmpresaAsync(nombre, desde, hasta, "ON_CALL");
-            model.IntervencionesPorMes = await _estadisticasDAO.ObtenerEvolucionMensualEmpresaAsync(nombre, desde, hasta, "INTERVENCION");
+            model.IntervencionesPorMes = await _estadisticasDAO.ObtenerEvolucionMensualIntervencionesEmpresaAsync(nombre, desde, hasta);
 
             // Trabajadores
             var trabajadores = await _estadisticasDAO.ObtenerTrabajadoresPorEmpresaAsync(nombre, desde, hasta);
