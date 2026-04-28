@@ -581,15 +581,24 @@
                                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#aud-@ev.IdAuditoria">
                                         <i class="bi bi-search"></i> Ver
                                     </button>
-                                    <div class="collapse mt-2" id="aud-@ev.IdAuditoria">
-                                        <div class="row g-2">
-                                            <div class="col-md-6">
-                                                <small class="text-muted">Antes</small>
-                                                <pre class="small mb-0 p-2 bg-light border rounded" style="max-height: 200px; overflow: auto;">@(ev.ValoresAntes ?? "(n/a)")</pre>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <small class="text-muted">Despues</small>
-                                                <pre class="small mb-0 p-2 bg-light border rounded" style="max-height: 200px; overflow: auto;">@(ev.ValoresDespues ?? "(n/a)")</pre>
+                                </td>
+                            </tr>
+                            @* Fila separada con colspan="6" para el detalle expandido. Asi el contenido
+                               del <pre> (que puede ser ancho) no fuerza a las columnas de arriba a
+                               comprimirse y romper los textos caracter por caracter. *@
+                            <tr class="audit-detail-row">
+                                <td colspan="6" class="p-0 border-0">
+                                    <div class="collapse" id="aud-@ev.IdAuditoria">
+                                        <div class="p-3 bg-light border-top">
+                                            <div class="row g-2">
+                                                <div class="col-md-6">
+                                                    <small class="text-muted fw-semibold">Antes</small>
+                                                    <pre class="small mb-0 p-2 bg-white border rounded audit-pre">@(ev.ValoresAntes ?? "(n/a)")</pre>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <small class="text-muted fw-semibold">Despues</small>
+                                                    <pre class="small mb-0 p-2 bg-white border rounded audit-pre">@(ev.ValoresDespues ?? "(n/a)")</pre>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -626,6 +635,25 @@
         .sortable-ghost { opacity: 0.4; background: rgba(82, 0, 179, 0.15); }
         .sortable-drag { cursor: grabbing; }
         .fila-regla.d-none-filter { display: none !important; }
+
+        /* Fila de detalle de auditoria: el td con colspan=6 contiene un
+           collapse. Hacemos que el td no aporte padding propio cuando el
+           collapse esta cerrado (asi la fila no anade altura visible). */
+        .audit-detail-row > td { background: transparent; }
+        .audit-detail-row > td > .collapse:not(.show) { display: none; }
+
+        /* Los <pre> de auditoria deben envolver, no estirar la tabla.
+           Con white-space:pre-wrap respetamos saltos de linea originales y
+           con overflow-wrap:anywhere cortamos cadenas largas (JSON, codigos
+           WBS) sin forzar scroll horizontal en la tabla padre. */
+        .audit-pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            max-height: 240px;
+            overflow-y: auto;
+            font-family: Consolas, "Courier New", monospace;
+        }
     </style>
 }
 
