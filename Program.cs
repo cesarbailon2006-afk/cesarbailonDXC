@@ -170,6 +170,12 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
 // con la lista actual de tipos en TipoReglaMetadata (al arranque de la app).
 builder.Services.AddScoped<TipoValidacionConstraintSync>();
 
+// Invalidador de cache compartido. Singleton porque mantiene un
+// CancellationTokenSource interno que vive mas alla de una peticion HTTP.
+// Lo disparan los DAO cuando hay writes; lo consultan los servicios al
+// cachear (AddExpirationToken).
+builder.Services.AddSingleton<CacheInvalidator>();
+
 // URL del servidor Python (API de comentarios/empresas). Se lee de configuracion:
 //   - Key Vault:  ApiComentario--BaseUrl
 //   - appsettings: ApiComentario:BaseUrl

@@ -1,20 +1,29 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using ProyectoExcel.Services;
 
 namespace ProyectoExcel.Models.DAO;
 
 /// <summary>
 /// DAO para la tabla ReglasComentario. CRUD completo + reorder.
+///
+/// Cada operacion de escritura llama al <see cref="CacheInvalidator"/> para
+/// evictar las entradas <c>CmtApi_*</c> cacheadas por el validador. Sin
+/// esta invalidacion, los comentarios validados en los ultimos 10 min
+/// seguirian mostrando resultados con la regla vieja hasta que caduque el
+/// TTL.
 /// </summary>
 public class ReglaComentarioDAO
 {
     private readonly DbConnection _db;
     private readonly ILogger<ReglaComentarioDAO> _logger;
+    private readonly CacheInvalidator _invalidator;
 
-    public ReglaComentarioDAO(DbConnection db, ILogger<ReglaComentarioDAO> logger)
+    public ReglaComentarioDAO(DbConnection db, ILogger<ReglaComentarioDAO> logger, CacheInvalidator invalidator)
     {
         _db = db;
         _logger = logger;
+        _invalidator = invalidator;
     }
 
     public async Task<List<ReglaComentario>> ObtenerTodasAsync()
@@ -88,7 +97,9 @@ public class ReglaComentarioDAO
         cmd.Parameters.AddWithValue("@Activa", regla.Activa);
         cmd.Parameters.AddWithValue("@Orden", regla.Orden);
 
-        return (int)(await cmd.ExecuteScalarAsync() ?? 0);
+        var idGenerado = (int)(await cmd.ExecuteScalarAsync() ?? 0);
+        if (idGenerado > 0) _invalidator.InvalidateCmtApi();
+        return idGenerado;
     }
 
     public async Task<ReglaComentario?> EliminarAsync(int idRegla)
@@ -105,6 +116,7 @@ public class ReglaComentarioDAO
         cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
         var filas = await cmd.ExecuteNonQueryAsync();
+        if (filas > 0) _invalidator.InvalidateCmtApi();
         return filas > 0 ? regla : null;
     }
 
@@ -119,7 +131,9 @@ public class ReglaComentarioDAO
         cmd.Parameters.AddWithValue("@Activa", activa);
         cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
-        return await cmd.ExecuteNonQueryAsync() > 0;
+        var filas = await cmd.ExecuteNonQueryAsync();
+        if (filas > 0) _invalidator.InvalidateCmtApi();
+        return filas > 0;
     }
 
     public async Task<bool> ActualizarSeveridadAsync(int idRegla, string severidad)
@@ -133,7 +147,9 @@ public class ReglaComentarioDAO
         cmd.Parameters.AddWithValue("@Severidad", severidad);
         cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
-        return await cmd.ExecuteNonQueryAsync() > 0;
+        var filas = await cmd.ExecuteNonQueryAsync();
+        if (filas > 0) _invalidator.InvalidateCmtApi();
+        return filas > 0;
     }
 
     public async Task<bool> ActualizarParametrosAsync(int idRegla, string? parametro1, string? parametro2)
@@ -153,7 +169,9 @@ public class ReglaComentarioDAO
             string.IsNullOrWhiteSpace(parametro2) ? DBNull.Value : parametro2);
         cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
-        return await cmd.ExecuteNonQueryAsync() > 0;
+        var filas = await cmd.ExecuteNonQueryAsync();
+        if (filas > 0) _invalidator.InvalidateCmtApi();
+        return filas > 0;
     }
 
     public async Task<int> ActualizarOrdenBatchAsync(IDictionary<int, int> nuevosOrdenes)
@@ -186,6 +204,7 @@ public class ReglaComentarioDAO
             throw;
         }
 
+        if (filas > 0) _invalidator.InvalidateCmtApi();
         return filas;
     }
 

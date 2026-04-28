@@ -18,6 +18,7 @@ public class Validador_solicitud
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache; // NUEVO: Motor de Caché
     private readonly ILogger<Validador_solicitud> _logger;
+    private readonly CacheInvalidator _invalidator;
 
     private static readonly Regex EmailRegex = new(
         @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -32,7 +33,8 @@ public class Validador_solicitud
         EmpresaValidaDAO empresaDAO,
         HttpClient httpClient,
         IMemoryCache cache,
-        ILogger<Validador_solicitud> logger)
+        ILogger<Validador_solicitud> logger,
+        CacheInvalidator invalidator)
     {
         _reglaDAO = reglaDAO;
         _subtipoDAO = subtipoDAO;
@@ -41,6 +43,7 @@ public class Validador_solicitud
         _httpClient = httpClient;
         _cache = cache;
         _logger = logger;
+        _invalidator = invalidator;
     }
 
     public async Task<List<ValidationError>> ValidarAsync(Solicitud s)
@@ -831,6 +834,10 @@ public class Validador_solicitud
         var cached = await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            // Asociamos el token compartido para que cualquier write a
+            // ReglasComentario evicte de golpe TODAS las entradas CmtApi
+            // mediante CacheInvalidator.InvalidateCmtApi.
+            entry.AddExpirationToken(_invalidator.CmtApiToken);
             try
             {
                 var response = await _httpClient.PostAsJsonAsync("/validar-comentario", new { texto = textoComentario });

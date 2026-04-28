@@ -166,9 +166,18 @@
         <div class="tab-pane fade show active" id="tab-generales" role="tabpanel">
             <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
                 <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorGenerales">@Model.Generales.Count</span> visibles</small>
-                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearGeneral">
-                    <i class="bi bi-plus-circle me-1"></i>Nueva regla
-                </button>
+                @* Modo hibrido: dos botones para crear. El guiado abre el wizard
+                   con los 6 pasos; el rapido abre el modal clasico (formulario plano). *@
+                <div class="btn-group">
+                    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardGeneral"
+                            title="Asistente paso a paso (recomendado)">
+                        <i class="bi bi-magic me-1"></i>Crear guiado
+                    </button>
+                    <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearGeneral"
+                            title="Formulario completo en una sola pantalla">
+                        <i class="bi bi-plus-circle me-1"></i>Crear rápido
+                    </button>
+                </div>
             </div>
             <div class="table-container" style="border: none; border-radius: 0;">
                 <table class="table table-hover mb-0 text-nowrap align-middle tabla-reglas" data-tabla="general">
@@ -604,6 +613,9 @@
 @await Html.PartialAsync("_ModalCrearCategoria", Model)
 @await Html.PartialAsync("_ModalCrearComentario", Model)
 
+<!-- Wizard guiado para reglas generales (alternativa al modal clasico) -->
+@await Html.PartialAsync("_WizardCrearGeneral", Model)
+
 <!-- Contenedor de toasts para feedback de las acciones AJAX -->
 <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;" id="toasts-container"></div>
 
@@ -851,6 +863,194 @@
                         btnAuditar.disabled = false;
                         btnAuditar.innerHTML = '<i class="bi bi-arrow-clockwise"></i>';
                     });
+                });
+            }
+
+            // --- Wizard guiado para crear regla general ----------------------
+            // Modal con 6 pasos. Se gestiona aqui el state completo: paso
+            // actual, navegacion, validacion mininma por paso, filtrado de
+            // tipos por intent, habilitar/deshabilitar bloques de parametros
+            // y construccion del resumen final. El form submit reutiliza el
+            // mismo endpoint CrearGeneral que el modal clasico.
+            const wizardModal = document.getElementById('modalWizardGeneral');
+            if (wizardModal) {
+                const form = wizardModal.querySelector('#wizardForm');
+                const stepLabel = wizardModal.querySelector('#wizardStepLabel');
+                const progress = wizardModal.querySelector('#wizardProgress');
+                const backBtn = wizardModal.querySelector('#wizardBackBtn');
+                const nextBtn = wizardModal.querySelector('#wizardNextBtn');
+                const submitBtn = wizardModal.querySelector('#wizardSubmitBtn');
+                const totalSteps = 6;
+                let current = 1;
+
+                const showStep = (n) => {
+                    current = n;
+                    wizardModal.querySelectorAll('.wizard-step').forEach(s => {
+                        s.classList.toggle('d-none', parseInt(s.dataset.step, 10) !== n);
+                    });
+                    stepLabel.textContent = n;
+                    progress.style.width = (n / totalSteps * 100).toFixed(1) + '%';
+                    backBtn.disabled = n === 1;
+                    nextBtn.classList.toggle('d-none', n === totalSteps);
+                    submitBtn.classList.toggle('d-none', n !== totalSteps);
+                    if (n === 6) buildSummary();
+                };
+
+                // Paso 1 -> 2: filtrar tipos del paso 3 segun el intent elegido.
+                wizardModal.querySelectorAll('.wizard-intent').forEach(r => {
+                    r.addEventListener('change', () => {
+                        const intent = r.value;
+                        wizardModal.querySelectorAll('.wizard-tipo-option').forEach(opt => {
+                            opt.classList.toggle('d-none', opt.dataset.intent !== intent);
+                        });
+                        // Limpiar seleccion previa de tipo si cambia el intent.
+                        wizardModal.querySelectorAll('.wizard-tipo').forEach(rb => rb.checked = false);
+                    });
+                });
+
+                // Paso 2: al cambiar CampoRuta, autocompletar Tabla y Campo.
+                const campoRutaInput = wizardModal.querySelector('input[name="CampoRuta"]');
+                const campoInput = wizardModal.querySelector('input[name="Campo"]');
+                const tipoHint = wizardModal.querySelector('#wizardCampoTipoHint');
+                if (campoRutaInput) {
+                    campoRutaInput.addEventListener('input', () => {
+                        const v = campoRutaInput.value.trim();
+                        // Etiqueta corta = ultimo segmento del path (ej. detalles.AmountInHours -> AmountInHours)
+                        const partes = v.split('.');
+                        if (partes.length > 0 && !campoInput.value) {
+                            campoInput.value = partes[partes.length - 1];
+                        }
+                        // Buscar el tipo de dato en el datalist para mostrar el hint.
+                        const opt = wizardModal.querySelector(`#wizard-campos-ruta-list option[value="${v}"]`);
+                        const tipo = opt ? (opt.getAttribute('label') || '').match(/\((.+)\)$/)?.[1] : null;
+                        tipoHint.querySelector('span').textContent = tipo || '—';
+                    });
+                }
+
+                // Paso 3 -> 4: mostrar el bloque de parametros del tipo elegido
+                // y habilitar sus inputs (los demas siguen disabled).
+                wizardModal.querySelectorAll('.wizard-tipo').forEach(r => {
+                    r.addEventListener('change', () => {
+                        const tipo = r.value;
+                        wizardModal.querySelectorAll('.wizard-params-block').forEach(blk => {
+                            const matches = blk.dataset.tipo === tipo;
+                            blk.classList.toggle('d-none', !matches);
+                            blk.querySelectorAll('.wizard-param-input').forEach(inp => {
+                                inp.disabled = !matches;
+                            });
+                        });
+                        // Sugerir codigo basado en prefijo del tipo.
+                        const codigoInp = wizardModal.querySelector('input[name="Codigo"]');
+                        if (codigoInp && !codigoInp.value) {
+                            const prefix = tipo.startsWith('OBLIGATORIO_') ? 'OBL'
+                                         : tipo.startsWith('FORMATO_FECHA') ? 'FCH'
+                                         : tipo.startsWith('FORMATO_') ? 'FMT'
+                                         : tipo === 'COMPARAR_CAMPO' ? 'CMP'
+                                         : tipo === 'SUBTIPO_VALIDO' ? 'SUB'
+                                         : 'REG';
+                            codigoInp.placeholder = `${prefix}-050`;
+                        }
+                    });
+                });
+
+                // Paso 6: construir el resumen leyendo los valores actuales del form.
+                const buildSummary = () => {
+                    const get = (name) => {
+                        const el = form.querySelector(`[name="${name}"]:not(:disabled)`);
+                        if (!el) return '—';
+                        if (el.type === 'checkbox') return el.checked ? 'Sí' : 'No';
+                        if (el.tagName === 'SELECT') return el.options[el.selectedIndex]?.textContent || '—';
+                        return el.value || '—';
+                    };
+                    const intent = form.querySelector('.wizard-intent:checked')?.value || '—';
+                    const tipoRadio = form.querySelector('.wizard-tipo:checked');
+                    const tipoEtiqueta = tipoRadio?.parentElement.querySelector('label')?.textContent.trim() || '—';
+                    const params = [
+                        form.querySelector('[name="Parametro1"]:not(:disabled)')?.value,
+                        form.querySelector('[name="Parametro2"]:not(:disabled)')?.value
+                    ].filter(p => p && p.length > 0).join(' | ') || '—';
+
+                    document.getElementById('resumen-intent').textContent = intent;
+                    document.getElementById('resumen-camporuta').textContent = get('CampoRuta');
+                    document.getElementById('resumen-tabla-campo').textContent = `${get('Tabla')} / ${get('Campo')}`;
+                    document.getElementById('resumen-tipo').textContent = tipoEtiqueta;
+                    document.getElementById('resumen-parametros').textContent = params;
+                    document.getElementById('resumen-codigo').textContent = get('Codigo');
+                    document.getElementById('resumen-severidad').textContent = get('Severidad');
+                    document.getElementById('resumen-descripcion').textContent = get('Descripcion');
+                    document.getElementById('resumen-activa').textContent = get('Activa');
+                };
+
+                // Validacion minima por paso antes de avanzar.
+                const validateStep = (n) => {
+                    const stepEl = wizardModal.querySelector(`.wizard-step[data-step="${n}"]`);
+                    if (n === 1) {
+                        if (!form.querySelector('.wizard-intent:checked')) {
+                            mostrarToast('Elige primero qué quieres validar.', 'warning');
+                            return false;
+                        }
+                    }
+                    if (n === 2) {
+                        const cr = form.querySelector('[name="CampoRuta"]').value.trim();
+                        const tb = form.querySelector('[name="Tabla"]').value.trim();
+                        const cp = form.querySelector('[name="Campo"]').value.trim();
+                        if (!cr || !tb || !cp) {
+                            mostrarToast('CampoRuta, Tabla y Campo son obligatorios.', 'warning');
+                            return false;
+                        }
+                    }
+                    if (n === 3) {
+                        if (!form.querySelector('.wizard-tipo:checked')) {
+                            mostrarToast('Elige un tipo concreto dentro del intent.', 'warning');
+                            return false;
+                        }
+                    }
+                    if (n === 4) {
+                        // Validar inputs habilitados del bloque visible.
+                        const visible = stepEl.querySelector('.wizard-params-block:not(.d-none)');
+                        if (visible) {
+                            const required = visible.querySelectorAll('.wizard-param-input:not(:disabled)');
+                            for (const inp of required) {
+                                if (!inp.value || inp.value.trim() === '') {
+                                    mostrarToast('Completa los parámetros antes de continuar.', 'warning');
+                                    return false;
+                                }
+                            }
+                        }
+                    }
+                    if (n === 5) {
+                        const codigo = form.querySelector('[name="Codigo"]').value.trim();
+                        const desc = form.querySelector('[name="Descripcion"]').value.trim();
+                        if (!codigo || !desc) {
+                            mostrarToast('Código y descripción son obligatorios.', 'warning');
+                            return false;
+                        }
+                    }
+                    return true;
+                };
+
+                nextBtn.addEventListener('click', () => {
+                    if (!validateStep(current)) return;
+                    if (current < totalSteps) showStep(current + 1);
+                });
+                backBtn.addEventListener('click', () => {
+                    if (current > 1) showStep(current - 1);
+                });
+
+                // Al abrir el modal, reset al paso 1 y limpiar campos.
+                wizardModal.addEventListener('show.bs.modal', () => {
+                    form.reset();
+                    wizardModal.querySelectorAll('.wizard-tipo-option').forEach(o => o.classList.add('d-none'));
+                    wizardModal.querySelectorAll('.wizard-params-block').forEach(b => {
+                        b.classList.add('d-none');
+                        b.querySelectorAll('.wizard-param-input').forEach(i => i.disabled = true);
+                    });
+                    showStep(1);
+                });
+
+                // Al cerrar, limpiar para evitar que la proxima apertura herede valores.
+                wizardModal.addEventListener('hidden.bs.modal', () => {
+                    form.reset();
                 });
             }
 
