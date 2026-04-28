@@ -86,7 +86,7 @@ public class ReglaComentarioDAO
 
     public async Task<int> CrearAsync(ReglaComentario regla)
     {
-        const string sql = @"
+        const string sql = AuditContextMarker.SetSql + @"
             INSERT INTO ReglasComentario
                 (Codigo, Campo, Tabla, Severidad, Descripcion, TipoValidacion,
                  Parametro1, Parametro2, Activa, Orden)
@@ -125,7 +125,7 @@ public class ReglaComentarioDAO
         var regla = await ObtenerPorIdAsync(idRegla);
         if (regla == null) return null;
 
-        const string sql = "DELETE FROM ReglasComentario WHERE IdReglaComentario = @IdRegla";
+        const string sql = AuditContextMarker.SetSql + "DELETE FROM ReglasComentario WHERE IdReglaComentario = @IdRegla";
 
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
@@ -151,7 +151,7 @@ public class ReglaComentarioDAO
 
         // 1) Actualizar tabla original y recuperar el Codigo para propagar a la Temp
         string? codigo;
-        const string sqlOriginal = @"
+        const string sqlOriginal = AuditContextMarker.SetSql + @"
             UPDATE ReglasComentario SET Activa = @Activa
             OUTPUT inserted.Codigo
             WHERE IdReglaComentario = @IdRegla";
@@ -182,7 +182,7 @@ public class ReglaComentarioDAO
 
     public async Task<bool> ActualizarSeveridadAsync(int idRegla, string severidad)
     {
-        const string sql = "UPDATE ReglasComentario SET Severidad = @Severidad WHERE IdReglaComentario = @IdRegla";
+        const string sql = AuditContextMarker.SetSql + "UPDATE ReglasComentario SET Severidad = @Severidad WHERE IdReglaComentario = @IdRegla";
 
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
@@ -198,7 +198,7 @@ public class ReglaComentarioDAO
 
     public async Task<bool> ActualizarParametrosAsync(int idRegla, string? parametro1, string? parametro2)
     {
-        const string sql = @"
+        const string sql = AuditContextMarker.SetSql + @"
             UPDATE ReglasComentario
             SET Parametro1 = @P1, Parametro2 = @P2
             WHERE IdReglaComentario = @IdRegla";
@@ -229,7 +229,7 @@ public class ReglaComentarioDAO
         var filas = 0;
         try
         {
-            const string sql = "UPDATE ReglasComentario SET Orden = @Orden WHERE IdReglaComentario = @IdRegla";
+            const string sql = AuditContextMarker.SetSql + "UPDATE ReglasComentario SET Orden = @Orden WHERE IdReglaComentario = @IdRegla";
             foreach (var (id, orden) in nuevosOrdenes)
             {
                 using var cmd = new SqlCommand(sql, connection, tx);

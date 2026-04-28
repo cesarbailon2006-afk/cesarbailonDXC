@@ -661,12 +661,27 @@
                                 "TOGGLE" => "bg-secondary",
                                 _ => "bg-primary"
                             };
-                            <tr>
+                            // Si la fila viene de los triggers SQL (cambios fuera de la app
+                            // nueva: deployment antiguo, script ad-hoc, otra herramienta),
+                            // ManagerName vale "(externo o codigo antiguo)". Se renderiza
+                            // con un fondo amarillo y un badge "EXTERNO" para distinguirla
+                            // claramente de los cambios trazables a un manager.
+                            var esExterno = !string.IsNullOrEmpty(ev.ManagerName)
+                                && ev.ManagerName.StartsWith("(externo", StringComparison.OrdinalIgnoreCase);
+                            <tr class="@(esExterno ? "table-warning" : "")">
                                 <td><small>@ev.FechaAccion.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</small></td>
                                 <td><span class="badge bg-dark">@ev.TablaRegla</span></td>
                                 <td><strong>@(ev.Codigo ?? "-")</strong></td>
                                 <td><span class="badge @badge">@ev.Accion</span></td>
-                                <td>@(ev.ManagerName ?? "(sistema)")</td>
+                                <td>
+                                    @(ev.ManagerName ?? "(sistema)")
+                                    @if (esExterno)
+                                    {
+                                        <span class="badge bg-warning text-dark ms-1" title="Cambio capturado por el trigger SQL: la app nueva no fue el origen. Probablemente un compañero con deployment antiguo o un script externo.">
+                                            <i class="bi bi-exclamation-triangle me-1"></i>EXTERNO
+                                        </span>
+                                    }
+                                </td>
                                 <td>
                                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#aud-@ev.IdAuditoria">
                                         <i class="bi bi-search"></i> Ver

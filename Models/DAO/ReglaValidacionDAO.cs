@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using ProyectoExcel.Services;
 
 namespace ProyectoExcel.Models.DAO;
 
@@ -106,7 +107,7 @@ public class ReglaValidacionDAO
     /// </summary>
     public async Task<int> CrearAsync(ReglaValidacion regla)
     {
-        const string sql = @"
+        const string sql = AuditContextMarker.SetSql + @"
             INSERT INTO ReglasValidacion
                 (Codigo, Campo, Tabla, Severidad, Descripcion, TipoValidacion,
                  CampoRuta, Parametro1, Parametro2, Activa, Orden)
@@ -138,7 +139,7 @@ public class ReglaValidacionDAO
         var regla = await ObtenerPorIdAsync(idRegla);
         if (regla == null) return null;
 
-        const string sql = "DELETE FROM ReglasValidacion WHERE IdRegla = @IdRegla";
+        const string sql = AuditContextMarker.SetSql + "DELETE FROM ReglasValidacion WHERE IdRegla = @IdRegla";
 
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
@@ -154,7 +155,7 @@ public class ReglaValidacionDAO
     public async Task<bool> ActualizarActivaAsync(int idRegla, bool activa)
     {
         return await EjecutarActualizacionAsync(
-            "UPDATE ReglasValidacion SET Activa = @Valor WHERE IdRegla = @IdRegla",
+            AuditContextMarker.SetSql + "UPDATE ReglasValidacion SET Activa = @Valor WHERE IdRegla = @IdRegla",
             new[] { ("@Valor", (object)activa) },
             idRegla);
     }
@@ -162,14 +163,14 @@ public class ReglaValidacionDAO
     public async Task<bool> ActualizarSeveridadAsync(int idRegla, string severidad)
     {
         return await EjecutarActualizacionAsync(
-            "UPDATE ReglasValidacion SET Severidad = @Valor WHERE IdRegla = @IdRegla",
+            AuditContextMarker.SetSql + "UPDATE ReglasValidacion SET Severidad = @Valor WHERE IdRegla = @IdRegla",
             new[] { ("@Valor", (object)severidad) },
             idRegla);
     }
 
     public async Task<bool> ActualizarParametrosAsync(int idRegla, string? parametro1, string? parametro2)
     {
-        const string query = @"
+        const string query = AuditContextMarker.SetSql + @"
             UPDATE ReglasValidacion
             SET Parametro1 = @P1, Parametro2 = @P2
             WHERE IdRegla = @IdRegla";
@@ -204,7 +205,7 @@ public class ReglaValidacionDAO
         var filas = 0;
         try
         {
-            const string sql = "UPDATE ReglasValidacion SET Orden = @Orden WHERE IdRegla = @IdRegla";
+            const string sql = AuditContextMarker.SetSql + "UPDATE ReglasValidacion SET Orden = @Orden WHERE IdRegla = @IdRegla";
             foreach (var (id, orden) in nuevosOrdenes)
             {
                 using var cmd = new SqlCommand(sql, connection, tx);
