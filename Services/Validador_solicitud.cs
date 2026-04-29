@@ -757,6 +757,9 @@ public class Validador_solicitud
         {
             return regla.TipoValidacion switch
             {
+                //Finalizada la revision de evaluadores de reglas generales , se revisaran mas estas
+
+                //TODO: Revisar estas reglas despues de revisar reglas generales
                 "FECHA_INICIO_IGUAL_FIN" => EvalCatFechaInicioIgualFin(s),
                 "FECHA_DIA_SEMANA" => EvalCatFechaDiaSemana(regla, s),
                 "AMOUNT_DEBE_SER_CERO" => EvalCatAmountDebeSerCero(s),
