@@ -201,18 +201,29 @@ builder.Services.AddHttpClient<Validador_solicitud>(client =>
 var app = builder.Build();
 
 // =========================================================
-// Sync de CHECK constraints al arrancar
-// Reconcilia la lista de TipoValidacion en BD con la registrada en codigo
-// (TipoReglaMetadata). Asi un dev solo edita C# para anadir un tipo nuevo:
-// el ALTER TABLE se aplica solo al desplegar la nueva version.
-// El servicio gestiona errores internamente; nunca crashea la app aunque
-// la BD este caida o falten permisos.
+// Sync de CHECK constraints al arrancar — DESACTIVADO
+// -------------------------------------------------------
+// Antes regenerabamos los CHECK constraints (CK_Reglas*_TipoValidacion)
+// para reconciliar la lista de tipos en BD con la registrada en
+// TipoReglaMetadata. Se desactivo porque cuando varios deployments con
+// distintas versiones del catalogo coexisten, el constraint quedaba
+// "fijado" a la lista del ultimo en arrancar y bloqueaba inserciones
+// validas desde otros deployments. Los constraints en BD se eliminan
+// con SQL/DropCheckConstraintsTipoValidacion.sql.
+//
+// Las otras 4 capas anti-zombie siguen activas: catalogo en codigo,
+// validacion en POST de los endpoints Crear*, banner de auditoria
+// oportunista y endpoint manual /Reglas/AuditarZombies.
+//
+// Para re-habilitar: descomentar el bloque de abajo y ejecutar
+// SQL/AddCheckConstraintsTipoValidacion.sql una vez (luego se mantiene
+// solo por el sync en cada arranque).
 // =========================================================
-using (var scope = app.Services.CreateScope())
-{
-    var sync = scope.ServiceProvider.GetRequiredService<TipoValidacionConstraintSync>();
-    await sync.SincronizarAsync();
-}
+// using (var scope = app.Services.CreateScope())
+// {
+//     var sync = scope.ServiceProvider.GetRequiredService<TipoValidacionConstraintSync>();
+//     await sync.SincronizarAsync();
+// }
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
