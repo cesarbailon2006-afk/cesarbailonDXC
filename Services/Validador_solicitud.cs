@@ -152,6 +152,8 @@ public class Validador_solicitud
         {
             return regla.TipoValidacion switch
             {
+
+
                 //eliminar
                 "OBLIGATORIO_ENTERO" => EvalObligatorioEntero(regla, s),
 
@@ -168,29 +170,37 @@ public class Validador_solicitud
                 "FORMATO_ENTERO_POSITIVO" => EvalEnteroPositivo(regla, s),
 
                 // posible mejora en rango
+                // Hay rango min
                 "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
 
                 //cambiar a numero < x
+                // Posibles opciones: duplicar para enteros o solo mantener enteros
                 "FORMATO_DECIMAL_NEGATIVO" => EvalDecimalNegativo(regla, s),
 
                 //cambiar a numero > x
+                // Posibles opciones: duplicar para enteros o solo mantener enteros
                 "FORMATO_DECIMAL_POSITIVO" => EvalDecimalPositivo(regla, s),
 
                 //Cambiar a campo contiene x (current request estatus contiene...)
+                // Hacer el mensaje mas especifico
                 "FORMATO_ESTADO_VALIDO" => EvalEstadoValido(regla, s),
 
                 //eliminar
+                // Solo digitos podria conservarse, este se eliminaria en caso de bloquear o filtrar de un modo u otro los tipos de valores numericos.
                 "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
 
+                // Existe una minima? si no , hacer un duplicado de longitud maxima, solo que la nueva sea un minimo, estas permitiendo un rango
+
+                //Existe, esta mas abajo
                 "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s),
 
-                //añadir longitud minima
+                //Existe, esta mas abajo
                 "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
 
-                //cambiar a fecha menor que y añadir mayor que
+                //cambiar a fecha anterior que y añadir despues de 
                 "FORMATO_FECHA_FUTURA" => EvalFechaFutura(regla, s),
 
-
+                
                 //Revisar funcionamiento actual de fecha futura, no se si añade dias a la fecha actual o a la fecha indicada en el campo
                 "FORMATO_FECHA_FUTURA_DIAS" => EvalFechaFuturaDias(regla, s),
 
@@ -204,6 +214,7 @@ public class Validador_solicitud
                 "FORMATO_CONTIENE_ESPACIO" => EvalContieneEspacio(regla, s),
 
                 //Ver si esta es necesario o no
+                // Se usaba originalmente pensado para horas, pero no se sabe si se puede aplicar a otros campos
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
 
 
@@ -227,7 +238,7 @@ public class Validador_solicitud
 
                 // El nombre FORMATO_NO_CONTIENE es un poco confuso porque la regla dispara si el valor CONTIENE el substring prohibido. Se podria cambiar a "FORMATO_CONTIENE_PROHIBIDO" o algo asi para mayor claridad.
                 "FORMATO_NO_CONTIENE" => EvalNoContiene(regla, s),
-                // Es esta necesaria? No es redundante con FORMATO_PREFIJO/SUFIJO/CONTINE? Podria ser un comodin para casos puntuales que no encajen en las otras categorias de formato de texto.
+                // Es esta necesaria? No es redundante con FORMATO_PREFIJO/SUFIJO/CONTIENE? Podria ser un comodin para casos puntuales que no encajen en las otras categorias de formato de texto.
                 "FORMATO_MAYUSCULAS" => EvalMayusculas(regla, s),
                 // Este tambien es un comodin para validar que el texto solo tenga letras y numeros, sin caracteres especiales ni espacios. Puede ser util para campos tipo codigo o identificador.
                 "FORMATO_ALFANUMERICO" => EvalAlfanumerico(regla, s),
@@ -241,6 +252,7 @@ public class Validador_solicitud
                 "FORMATO_VALOR_DISTINTO" => EvalValorDistinto(regla, s),
                 // Ver funcionamiento de no en lista. La idea es que el manager pueda configurar una lista de valores prohibidos para un campo determinado, y la regla dispare si el valor del campo esta en esa lista negra. Puede ser util para validar que un campo no tome ciertos valores no deseados, sin necesidad de crear una regla especifica para cada valor prohibido.
                 "FORMATO_NO_EN_LISTA" => EvalNoEnLista(regla, s),
+                //Aclarar este evaluador
                 "COMPARAR_CAMPO_DISTINTO" => EvalCompararCampoDistinto(regla, s),
 
                 _ => false
