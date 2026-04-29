@@ -313,9 +313,18 @@
         <div class="tab-pane fade" id="tab-categoria" role="tabpanel">
             <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
                 <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorCategoria">@Model.Categoria.Count</span> visibles</small>
-                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearCategoria">
-                    <i class="bi bi-plus-circle me-1"></i>Nueva regla
-                </button>
+                @* Modo hibrido: wizard guiado (con preview de subtipos por categoria)
+                   o modal clasico de formulario plano. *@
+                <div class="btn-group">
+                    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardCategoria"
+                            title="Asistente paso a paso con preview de subtipos (recomendado)">
+                        <i class="bi bi-magic me-1"></i>Crear guiado
+                    </button>
+                    <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearCategoria"
+                            title="Formulario completo en una sola pantalla">
+                        <i class="bi bi-plus-circle me-1"></i>Crear rápido
+                    </button>
+                </div>
             </div>
             <div class="table-container" style="border: none; border-radius: 0;">
                 <table class="table table-hover mb-0 align-middle tabla-reglas" data-tabla="categoria" style="width: 100%;">
@@ -729,6 +738,9 @@
 
 <!-- Wizard guiado para reglas generales (alternativa al modal clasico) -->
 @await Html.PartialAsync("_WizardCrearGeneral", Model)
+
+<!-- Wizard guiado para reglas por categoria (con preview de subtipos) -->
+@await Html.PartialAsync("_WizardCrearCategoria", Model)
 
 <!-- Contenedor de toasts para feedback de las acciones AJAX -->
 <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;" id="toasts-container"></div>
@@ -1222,6 +1234,187 @@
                 // Al cerrar, limpiar para evitar que la proxima apertura herede valores.
                 wizardModal.addEventListener('hidden.bs.modal', () => {
                     form.reset();
+                });
+            }
+
+            // --- Wizard guiado para crear regla por categoria ----------------
+            // Misma maquinaria que el wizard de generales, adaptada a 6 pasos
+            // de categoria: intent (familia), categoria (con preview de
+            // subtipos afectados), turno, tipo concreto, parametros + detalles,
+            // y resumen final. El submit reutiliza el endpoint CrearCategoria.
+            const wizardCatModal = document.getElementById('modalWizardCategoria');
+            if (wizardCatModal) {
+                const cform = wizardCatModal.querySelector('#wizardCatForm');
+                const cstepLabel = wizardCatModal.querySelector('#wizardCatStepLabel');
+                const cprogress = wizardCatModal.querySelector('#wizardCatProgress');
+                const cbackBtn = wizardCatModal.querySelector('#wizardCatBackBtn');
+                const cnextBtn = wizardCatModal.querySelector('#wizardCatNextBtn');
+                const csubmitBtn = wizardCatModal.querySelector('#wizardCatSubmitBtn');
+                const cTotalSteps = 6;
+                let cCurrent = 1;
+
+                const cShowStep = (n) => {
+                    cCurrent = n;
+                    wizardCatModal.querySelectorAll('.wizard-cat-step').forEach(s => {
+                        s.classList.toggle('d-none', parseInt(s.dataset.step, 10) !== n);
+                    });
+                    cstepLabel.textContent = n;
+                    cprogress.style.width = (n / cTotalSteps * 100).toFixed(1) + '%';
+                    cbackBtn.disabled = n === 1;
+                    cnextBtn.classList.toggle('d-none', n === cTotalSteps);
+                    csubmitBtn.classList.toggle('d-none', n !== cTotalSteps);
+                    if (n === 6) cBuildSummary();
+                };
+
+                // Paso 1 -> paso 4: filtrar tipos que coinciden con el intent.
+                wizardCatModal.querySelectorAll('.wizard-cat-intent').forEach(r => {
+                    r.addEventListener('change', () => {
+                        const intent = r.value;
+                        wizardCatModal.querySelectorAll('.wizard-cat-tipo-option').forEach(opt => {
+                            opt.classList.toggle('d-none', opt.dataset.intent !== intent);
+                        });
+                        // Limpiar seleccion previa de tipo si cambia el intent.
+                        wizardCatModal.querySelectorAll('.wizard-cat-tipo').forEach(rb => rb.checked = false);
+                    });
+                });
+
+                // Paso 2: al cambiar la categoria, refrescar el preview de subtipos.
+                const cPreviewBox = wizardCatModal.querySelector('#wizardCatPreview');
+                wizardCatModal.querySelectorAll('.wizard-cat-cat').forEach(r => {
+                    r.addEventListener('change', () => {
+                        const cat = r.value;
+                        const data = wizardCatModal.querySelector(`.wizard-cat-subtipos-data[data-categoria="${cat}"]`);
+                        if (data) {
+                            cPreviewBox.innerHTML = data.innerHTML;
+                        } else {
+                            cPreviewBox.innerHTML = '<span class="empty">Sin subtipos catalogados.</span>';
+                        }
+                    });
+                });
+
+                // Paso 4 -> paso 5: mostrar el bloque de parametros del tipo elegido
+                // y habilitar sus inputs (los demas quedan disabled para no viajar
+                // al servidor).
+                wizardCatModal.querySelectorAll('.wizard-cat-tipo').forEach(r => {
+                    r.addEventListener('change', () => {
+                        const tipo = r.value;
+                        wizardCatModal.querySelectorAll('.wizard-cat-params-block').forEach(blk => {
+                            const matches = blk.dataset.tipo === tipo;
+                            blk.classList.toggle('d-none', !matches);
+                            blk.querySelectorAll('.wizard-cat-param-input').forEach(inp => {
+                                inp.disabled = !matches;
+                            });
+                        });
+                        // Sugerir prefijo CAT- para el codigo si esta vacio.
+                        const codigoInp = cform.querySelector('input[name="Codigo"]');
+                        if (codigoInp && !codigoInp.value) {
+                            codigoInp.placeholder = 'CAT-050';
+                        }
+                    });
+                });
+
+                // Paso 6: construir el resumen.
+                const cBuildSummary = () => {
+                    const get = (name) => {
+                        const el = cform.querySelector(`[name="${name}"]:not(:disabled)`);
+                        if (!el) return '—';
+                        if (el.type === 'checkbox') return el.checked ? 'Sí' : 'No';
+                        if (el.tagName === 'SELECT') return el.options[el.selectedIndex]?.textContent || '—';
+                        return el.value || '—';
+                    };
+                    const intent = cform.querySelector('.wizard-cat-intent:checked')?.value || '—';
+                    const catSel = cform.querySelector('.wizard-cat-cat:checked');
+                    const catVal = catSel?.value || '—';
+                    const catCount = catSel?.dataset.subtiposCount || '0';
+                    const turnoSel = cform.querySelector('input[name="AplicaATurno"]:checked');
+                    const turnoLabel = turnoSel
+                        ? (turnoSel.value === '' ? 'Todos los turnos' : `Solo ${turnoSel.value}`)
+                        : '—';
+                    const tipoRadio = cform.querySelector('.wizard-cat-tipo:checked');
+                    const tipoEtiqueta = tipoRadio?.parentElement.querySelector('label')?.textContent.trim() || '—';
+                    const params = [
+                        cform.querySelector('[name="Parametro1"]:not(:disabled)')?.value,
+                        cform.querySelector('[name="Parametro2"]:not(:disabled)')?.value
+                    ].filter(p => p && p.length > 0).join(' | ') || '—';
+
+                    document.getElementById('catResumen-intent').textContent = intent;
+                    document.getElementById('catResumen-categoria').textContent = catVal;
+                    document.getElementById('catResumen-subtipos').textContent =
+                        catCount === '0' ? 'Ninguno aun (la regla aplicara cuando se anada un subtipo a esta categoria)' :
+                        `${catCount} subtipo${catCount === '1' ? '' : 's'}`;
+                    document.getElementById('catResumen-turno').textContent = turnoLabel;
+                    document.getElementById('catResumen-tipo').textContent = tipoEtiqueta;
+                    document.getElementById('catResumen-parametros').textContent = params;
+                    document.getElementById('catResumen-codigo').textContent = get('Codigo');
+                    document.getElementById('catResumen-severidad').textContent = get('Severidad');
+                    document.getElementById('catResumen-descripcion').textContent = get('Descripcion');
+                    document.getElementById('catResumen-activa').textContent = get('Activa');
+                };
+
+                // Validacion minima por paso.
+                const cValidateStep = (n) => {
+                    const stepEl = wizardCatModal.querySelector(`.wizard-cat-step[data-step="${n}"]`);
+                    if (n === 1) {
+                        if (!cform.querySelector('.wizard-cat-intent:checked')) {
+                            mostrarToast('Elige primero qué tipo de comprobación.', 'warning');
+                            return false;
+                        }
+                    }
+                    if (n === 2) {
+                        if (!cform.querySelector('.wizard-cat-cat:checked')) {
+                            mostrarToast('Selecciona una categoría.', 'warning');
+                            return false;
+                        }
+                    }
+                    if (n === 4) {
+                        if (!cform.querySelector('.wizard-cat-tipo:checked')) {
+                            mostrarToast('Elige un tipo concreto dentro del intent.', 'warning');
+                            return false;
+                        }
+                    }
+                    if (n === 5) {
+                        // Parametros del bloque visible.
+                        const visible = stepEl.querySelector('.wizard-cat-params-block:not(.d-none)');
+                        if (visible) {
+                            const required = visible.querySelectorAll('.wizard-cat-param-input:not(:disabled)');
+                            for (const inp of required) {
+                                if (!inp.value || inp.value.trim() === '') {
+                                    mostrarToast('Completa los parámetros del tipo elegido.', 'warning');
+                                    return false;
+                                }
+                            }
+                        }
+                        const codigo = cform.querySelector('[name="Codigo"]').value.trim();
+                        const desc = cform.querySelector('[name="Descripcion"]').value.trim();
+                        if (!codigo || !desc) {
+                            mostrarToast('Código y descripción son obligatorios.', 'warning');
+                            return false;
+                        }
+                    }
+                    return true;
+                };
+
+                cnextBtn.addEventListener('click', () => {
+                    if (!cValidateStep(cCurrent)) return;
+                    if (cCurrent < cTotalSteps) cShowStep(cCurrent + 1);
+                });
+                cbackBtn.addEventListener('click', () => {
+                    if (cCurrent > 1) cShowStep(cCurrent - 1);
+                });
+
+                wizardCatModal.addEventListener('show.bs.modal', () => {
+                    cform.reset();
+                    wizardCatModal.querySelectorAll('.wizard-cat-tipo-option').forEach(o => o.classList.add('d-none'));
+                    wizardCatModal.querySelectorAll('.wizard-cat-params-block').forEach(b => {
+                        b.classList.add('d-none');
+                        b.querySelectorAll('.wizard-cat-param-input').forEach(i => i.disabled = true);
+                    });
+                    cPreviewBox.innerHTML = '<span class="empty">Selecciona una categoria para ver los subtipos.</span>';
+                    cShowStep(1);
+                });
+
+                wizardCatModal.addEventListener('hidden.bs.modal', () => {
+                    cform.reset();
                 });
             }
 

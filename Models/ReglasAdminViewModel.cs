@@ -70,6 +70,30 @@ public class ReglasAdminViewModel
     public IEnumerable<string> CategoriasExistentes =>
         Categoria.Select(c => c.Categoria).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c);
 
+    /// <summary>
+    /// Mapa Categoria -> lista de subtipos (codigos GTOR) que pertenecen a
+    /// esa categoria, segun la tabla SubtiposValidos. Se usa en el wizard
+    /// guiado de creacion de reglas por categoria para mostrar al manager
+    /// que subtipos van a verse afectados por la regla que esta creando.
+    ///
+    /// La regla se sigue almacenando por categoria (no por subtipo), pero
+    /// el preview ayuda al manager a confirmar visualmente que esta
+    /// eligiendo bien.
+    /// </summary>
+    public Dictionary<string, List<SubtipoValido>> SubtiposPorCategoria { get; set; } = new();
+
+    /// <summary>
+    /// Categorias ofrecidas en el wizard: union de las que ya tienen reglas
+    /// + las que existen como agrupacion en SubtiposValidos. Asi el manager
+    /// puede crear reglas para una categoria que aun no tenia ninguna pero
+    /// si tiene subtipos catalogados.
+    /// </summary>
+    public IEnumerable<string> CategoriasParaWizard =>
+        SubtiposPorCategoria.Keys
+            .Union(CategoriasExistentes, StringComparer.OrdinalIgnoreCase)
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Turnos disponibles para reglas de categoria.</summary>
     public static readonly string[] TurnosDisponibles =
         new[] { "", "DIA", "NOCHE" };

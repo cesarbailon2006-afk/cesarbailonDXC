@@ -26,6 +26,7 @@ namespace ProyectoExcel.Controllers
         private readonly ReglaComentarioDAO _reglaComentarioDAO;
         private readonly PrefijoEmpresaDAO _prefijoDAO;
         private readonly ReglaAuditoriaDAO _auditoriaDAO;
+        private readonly SubtipoValidoDAO _subtipoDAO;
         private readonly IMemoryCache _cache;
         private readonly ILogger<ReglasController> _logger;
 
@@ -51,6 +52,7 @@ namespace ProyectoExcel.Controllers
             ReglaComentarioDAO reglaComentarioDAO,
             PrefijoEmpresaDAO prefijoDAO,
             ReglaAuditoriaDAO auditoriaDAO,
+            SubtipoValidoDAO subtipoDAO,
             IMemoryCache cache,
             ILogger<ReglasController> logger)
         {
@@ -59,6 +61,7 @@ namespace ProyectoExcel.Controllers
             _reglaComentarioDAO = reglaComentarioDAO;
             _prefijoDAO = prefijoDAO;
             _auditoriaDAO = auditoriaDAO;
+            _subtipoDAO = subtipoDAO;
             _cache = cache;
             _logger = logger;
         }
@@ -71,7 +74,8 @@ namespace ProyectoExcel.Controllers
                 Categoria = await _reglaCategoriaDAO.ObtenerTodasAsync(),
                 Comentarios = await _reglaComentarioDAO.ObtenerTodasAsync(),
                 Prefijos = await _prefijoDAO.ObtenerTodosAsync(),
-                Auditoria = await _auditoriaDAO.ObtenerRecientesAsync(50)
+                Auditoria = await _auditoriaDAO.ObtenerRecientesAsync(50),
+                SubtiposPorCategoria = await CargarSubtiposPorCategoriaAsync()
             };
 
             // Chequeo oportunista de zombies (cacheado 24h para no recalcular
@@ -124,6 +128,24 @@ namespace ProyectoExcel.Controllers
                 comentarios = resultado.Comentarios,
                 fechaChequeo = resultado.FechaChequeo
             });
+        }
+
+        /// <summary>
+        /// Construye el mapa Categoria -> lista de subtipos para el preview
+        /// del wizard de creacion de reglas por categoria. Se basa en
+        /// SubtiposValidos (cacheado 10 min en su DAO), agrupado por la
+        /// columna Categoria. Subtipos sin categoria se omiten.
+        /// </summary>
+        private async Task<Dictionary<string, List<SubtipoValido>>> CargarSubtiposPorCategoriaAsync()
+        {
+            var todos = await _subtipoDAO.ObtenerTodosAsync();
+            return todos
+                .Where(s => !string.IsNullOrWhiteSpace(s.Categoria))
+                .GroupBy(s => s.Categoria!, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderBy(s => s.Codigo, StringComparer.OrdinalIgnoreCase).ToList(),
+                    StringComparer.OrdinalIgnoreCase);
         }
 
         private static ReglasZombiesViewModel DetectarZombies(
