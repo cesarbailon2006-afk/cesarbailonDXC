@@ -212,11 +212,17 @@ public static class TipoReglaMetadata
         },
         ["SUBTIPO_VALIDO"] = new()
         {
+            // Antes vivia en GrupoSubtipo como su propio intent, pero solo
+            // existia un tipo en ese grupo y aplicaba unicamente al campo
+            // RequestSubtype, lo que hacia el intent confuso. Lo movemos a
+            // Comparaciones porque semanticamente "valor en lista contra
+            // catalogo dinamico" es una variante de comparacion contra una
+            // lista de valores validos.
             TipoValidacion = "SUBTIPO_VALIDO",
-            EtiquetaHumana = "Subtipo registrado",
-            Categoria = GrupoSubtipo,
-            DescripcionAyuda = "Dispara si el subtipo no esta en la lista de SubtiposValidos.",
-            Ejemplo = "Ej: el codigo del subtipo debe estar en BD."
+            EtiquetaHumana = "Subtipo registrado en catalogo",
+            Categoria = GrupoComparacion,
+            DescripcionAyuda = "Dispara si el subtipo no esta en la lista de SubtiposValidos. Aplica unicamente sobre el campo RequestSubtype.",
+            Ejemplo = "Ej: el codigo del subtipo debe estar registrado en BD."
         },
 
         ["FORMATO_RANGO_MAX"] = new()

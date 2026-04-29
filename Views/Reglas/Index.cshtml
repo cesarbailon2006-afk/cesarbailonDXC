@@ -1109,7 +1109,58 @@
                     if (n === 6) buildSummary();
                 };
 
-                // Paso 1 -> 2: filtrar tipos del paso 3 segun el intent elegido.
+                // Mapa intent (paso 1) -> tipos de CampoRuta permitidos en paso 2.
+                // Si el array contiene '*', se aceptan todos los tipos.
+                // Coincide con los valores 'texto'/'numero'/'fecha'/'hora'/'booleano'
+                // que CampoRutaCatalog asigna a cada entrada.
+                const intentToTipos = {
+                    'Obligatoriedad': ['*'],
+                    'Formato de texto': ['texto'],
+                    'Formato numerico': ['numero'],
+                    'Fechas': ['fecha', 'hora'],
+                    'Comparaciones': ['*'],
+                    'Subtipo': ['texto']
+                };
+
+                const campoRutaSelect = wizardModal.querySelector('#wizardCampoRutaSelect');
+                const campoCortoHidden = wizardModal.querySelector('#wizardCampoCorto');
+                const tipoHint = wizardModal.querySelector('#wizardCampoTipoHint');
+
+                // Aplica el filtro al select de CampoRuta segun el intent activo.
+                // Oculta las options cuyo data-tipo no calce y limpia la seleccion
+                // si la opcion elegida queda fuera del filtro.
+                const filtrarCampoRuta = (intent) => {
+                    if (!campoRutaSelect) return;
+                    const permitidos = intentToTipos[intent] || ['*'];
+                    const aceptaTodo = permitidos.includes('*');
+                    let seleccionValida = true;
+
+                    campoRutaSelect.querySelectorAll('option').forEach(opt => {
+                        if (!opt.value) return; // saltar el placeholder
+                        const tipo = opt.dataset.tipo || '';
+                        const visible = aceptaTodo || permitidos.includes(tipo);
+                        opt.hidden = !visible;
+                        opt.disabled = !visible;
+                        if (opt.selected && !visible) seleccionValida = false;
+                    });
+
+                    // Optgroups vacios despues del filtro: ocultarlos para que el
+                    // menu se vea limpio.
+                    campoRutaSelect.querySelectorAll('optgroup').forEach(og => {
+                        const algunaVisible = Array.from(og.children).some(o => !o.hidden);
+                        og.hidden = !algunaVisible;
+                    });
+
+                    if (!seleccionValida) {
+                        campoRutaSelect.value = '';
+                        if (campoCortoHidden) campoCortoHidden.value = '';
+                        if (tipoHint) tipoHint.querySelector('span').textContent = '—';
+                    }
+                };
+
+                // Paso 1 -> 2/3: filtrar tipos del paso 3 + filtrar CampoRuta del
+                // paso 2 segun el intent elegido. Asi el manager solo ve campos que
+                // tengan sentido con la validacion que va a configurar.
                 wizardModal.querySelectorAll('.wizard-intent').forEach(r => {
                     r.addEventListener('change', () => {
                         const intent = r.value;
@@ -1118,25 +1169,28 @@
                         });
                         // Limpiar seleccion previa de tipo si cambia el intent.
                         wizardModal.querySelectorAll('.wizard-tipo').forEach(rb => rb.checked = false);
+                        filtrarCampoRuta(intent);
                     });
                 });
 
-                // Paso 2: al cambiar CampoRuta, autocompletar Tabla y Campo.
-                const campoRutaInput = wizardModal.querySelector('input[name="CampoRuta"]');
-                const campoInput = wizardModal.querySelector('input[name="Campo"]');
-                const tipoHint = wizardModal.querySelector('#wizardCampoTipoHint');
-                if (campoRutaInput) {
-                    campoRutaInput.addEventListener('input', () => {
-                        const v = campoRutaInput.value.trim();
-                        // Etiqueta corta = ultimo segmento del path (ej. detalles.AmountInHours -> AmountInHours)
-                        const partes = v.split('.');
-                        if (partes.length > 0 && !campoInput.value) {
-                            campoInput.value = partes[partes.length - 1];
+                // Paso 2: al cambiar el CampoRuta, derivar Campo (etiqueta corta)
+                // automaticamente y refrescar el hint de tipo. El input "Campo" es
+                // hidden y se rellena con el ultimo segmento del path. El input
+                // "Tabla" queda fijo en "Solicitudes" (readonly).
+                if (campoRutaSelect) {
+                    campoRutaSelect.addEventListener('change', () => {
+                        const ruta = campoRutaSelect.value;
+                        const opt = campoRutaSelect.options[campoRutaSelect.selectedIndex];
+                        if (campoCortoHidden) {
+                            const partes = ruta.split('.');
+                            campoCortoHidden.value = partes.length > 0
+                                ? partes[partes.length - 1]
+                                : ruta;
                         }
-                        // Buscar el tipo de dato en el datalist para mostrar el hint.
-                        const opt = wizardModal.querySelector(`#wizard-campos-ruta-list option[value="${v}"]`);
-                        const tipo = opt ? (opt.getAttribute('label') || '').match(/\((.+)\)$/)?.[1] : null;
-                        tipoHint.querySelector('span').textContent = tipo || '—';
+                        if (tipoHint) {
+                            tipoHint.querySelector('span').textContent =
+                                opt && opt.dataset.tipo ? opt.dataset.tipo : '—';
+                        }
                     });
                 }
 
@@ -1220,11 +1274,12 @@
                         }
                     }
                     if (n === 2) {
-                        const cr = form.querySelector('[name="CampoRuta"]').value.trim();
-                        const tb = form.querySelector('[name="Tabla"]').value.trim();
-                        const cp = form.querySelector('[name="Campo"]').value.trim();
-                        if (!cr || !tb || !cp) {
-                            mostrarToast('CampoRuta, Tabla y Campo son obligatorios.', 'warning');
+                        // Tabla queda fija en "Solicitudes" (readonly), Campo se
+                        // auto-deriva del CampoRuta. Solo validamos que el manager
+                        // haya elegido un CampoRuta del select.
+                        const cr = form.querySelector('[name="CampoRuta"]')?.value?.trim() || '';
+                        if (!cr) {
+                            mostrarToast('Elige el campo sobre el que se aplica la regla.', 'warning');
                             return false;
                         }
                     }
@@ -1276,6 +1331,20 @@
                         b.classList.add('d-none');
                         b.querySelectorAll('.wizard-param-input').forEach(i => i.disabled = true);
                     });
+                    // Restaurar el select de CampoRuta a su estado original
+                    // (todas las options visibles + ninguna seleccionada). El
+                    // filtro por intent se reaplica cuando el manager elige
+                    // un intent en el paso 1.
+                    if (campoRutaSelect) {
+                        campoRutaSelect.value = '';
+                        campoRutaSelect.querySelectorAll('option').forEach(o => {
+                            o.hidden = false;
+                            o.disabled = false;
+                        });
+                        campoRutaSelect.querySelectorAll('optgroup').forEach(o => o.hidden = false);
+                    }
+                    if (campoCortoHidden) campoCortoHidden.value = '';
+                    if (tipoHint) tipoHint.querySelector('span').textContent = '—';
                     showStep(1);
                 });
 

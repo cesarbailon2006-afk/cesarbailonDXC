@@ -127,42 +127,74 @@
 
           @* ========================================================
              PASO 2 — CampoRuta
-             Datalist con autocompletado del catalogo. Tabla y Campo
-             se autocompletan a partir del CampoRuta elegido.
+             Select agrupado por origen del campo (Solicitud, Empleado,
+             Manager, Detalle). Cada option lleva data-tipo para que JS
+             oculte las que no calzan con el intent del paso 1 (Fechas
+             solo muestra fecha/hora, Formato numerico solo numero, etc.).
+             Tabla queda fija a "Solicitudes" (cosmetico) y Campo se
+             auto-deriva al elegir CampoRuta (ultimo segmento del path).
              ======================================================== *@
           <div class="wizard-step d-none" data-step="2">
             <h6 class="mb-3"><i class="bi bi-bullseye me-1"></i>¿Sobre qué campo se aplica?</h6>
             <p class="text-muted small mb-3">
               Elige el campo del modelo Solicitud que la regla va a evaluar.
-              Puedes escribir o seleccionar de la lista.
+              La lista esta filtrada segun lo que elegiste en el paso anterior.
             </p>
 
             <div class="mb-3">
               <label class="form-label">CampoRuta <span class="text-danger">*</span></label>
-              <input type="text" name="CampoRuta" class="form-control"
-                     list="wizard-campos-ruta-list"
-                     placeholder="Empleado.NombreEmpleado" />
-              <datalist id="wizard-campos-ruta-list">
-                @foreach (var campo in Model.CamposRutaDisponibles)
-                {
-                    <option value="@campo.Ruta" label="@campo.Etiqueta (@campo.Tipo)"></option>
+              <select name="CampoRuta" id="wizardCampoRutaSelect" class="form-select">
+                <option value="">-- elegir un campo --</option>
+                @{
+                    // Agrupamos por el primer segmento del path: campos sin
+                    // punto van a "Solicitud" (raiz), el resto al objeto
+                    // padre (Empleado, Manager, detalles).
+                    var grupos = Model.CamposRutaDisponibles
+                        .GroupBy(c => c.Ruta.Contains('.') ? c.Ruta.Split('.')[0] : "Solicitud")
+                        .OrderBy(g => g.Key);
+                    string EtiquetaGrupo(string clave) => clave switch
+                    {
+                        "Solicitud" => "Solicitud (campos directos)",
+                        "Empleado"  => "Empleado",
+                        "Manager"   => "Manager",
+                        "detalles"  => "Detalle de la solicitud",
+                        _           => clave
+                    };
                 }
-              </datalist>
+                @foreach (var grupo in grupos)
+                {
+                    <optgroup label="@EtiquetaGrupo(grupo.Key)">
+                        @foreach (var campo in grupo.OrderBy(c => c.Etiqueta))
+                        {
+                            <option value="@campo.Ruta"
+                                    data-tipo="@campo.Tipo"
+                                    data-etiqueta="@campo.Etiqueta">
+                                @campo.Etiqueta — @campo.Ruta
+                            </option>
+                        }
+                    </optgroup>
+                }
+              </select>
               <div class="form-text" id="wizardCampoTipoHint">
                 Tipo detectado: <span class="fw-semibold">—</span>
               </div>
             </div>
 
-            <div class="row g-2">
-              <div class="col-md-6">
-                <label class="form-label small">Tabla lógica <span class="text-danger">*</span></label>
-                <input type="text" name="Tabla" class="form-control form-control-sm" value="Solicitudes" />
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small">Campo (etiqueta corta) <span class="text-danger">*</span></label>
-                <input type="text" name="Campo" class="form-control form-control-sm" placeholder="NombreEmpleado" />
-              </div>
+            @* Tabla logica: bloqueada en "Solicitudes" por ahora, ya que es
+               solo cosmetico (aparece en el mensaje de error). Se podra
+               auto-derivar del path en una iteracion futura. *@
+            <div class="mb-2">
+              <label class="form-label small">Tabla logica</label>
+              <input type="text" name="Tabla" class="form-control form-control-sm"
+                     value="Solicitudes" readonly
+                     style="background-color: #f8f9fa; cursor: not-allowed;" />
+              <div class="form-text">Por ahora se asigna automaticamente. Solo afecta al texto del mensaje de error.</div>
             </div>
+
+            @* Campo (etiqueta corta) auto-derivado del CampoRuta — se rellena
+               via JS al elegir el campo y se envia oculto. No se muestra al
+               manager porque es 100% cosmetico. *@
+            <input type="hidden" name="Campo" id="wizardCampoCorto" value="" />
           </div>
 
           @* ========================================================
@@ -185,7 +217,11 @@
                              name="TipoValidacion" value="@info.TipoValidacion" id="@safeId" />
                       <label class="form-check-label fw-semibold" for="@safeId">
                           @info.EtiquetaParaUI
-                          <code class="ms-2 small text-muted">@info.TipoValidacion</code>
+                          @* El identificador tecnico (ej. FORMATO_EMAIL) ya no
+                             se muestra aqui para no abrumar al manager.
+                             Aparece en el resumen final (paso 6) y en la
+                             lista de reglas, donde si tiene sentido como
+                             referencia. *@
                       </label>
                       <div class="small text-muted ms-4">
                           @info.DescripcionAyuda
