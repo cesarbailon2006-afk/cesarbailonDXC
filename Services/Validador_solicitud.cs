@@ -152,26 +152,68 @@ public class Validador_solicitud
         {
             return regla.TipoValidacion switch
             {
+                //eliminar
                 "OBLIGATORIO_ENTERO" => EvalObligatorioEntero(regla, s),
+
+                //eliminar
                 "OBLIGATORIO_TEXTO" => EvalObligatorioTexto(regla, s),
+
+                //eliminar
                 "OBLIGATORIO_FECHA" => EvalObligatorioFecha(regla, s),
+
+                //eliminar"
                 "FORMATO_EMAIL" => EvalFormatoEmail(regla, s),
+
+                //eliminar
                 "FORMATO_ENTERO_POSITIVO" => EvalEnteroPositivo(regla, s),
+
+                // posible mejora en rango
                 "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
+
+                //cambiar a numero < x
                 "FORMATO_DECIMAL_NEGATIVO" => EvalDecimalNegativo(regla, s),
+
+                //cambiar a numero > x
                 "FORMATO_DECIMAL_POSITIVO" => EvalDecimalPositivo(regla, s),
+
+                //Cambiar a campo contiene x (current request estatus contiene...)
                 "FORMATO_ESTADO_VALIDO" => EvalEstadoValido(regla, s),
+
+                //eliminar
                 "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
-                "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s), 
+
+                "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s),
+
+                //añadir longitud minima
                 "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
+
+                //cambiar a fecha menor que y añadir mayor que
                 "FORMATO_FECHA_FUTURA" => EvalFechaFutura(regla, s),
+
+
+                //Revisar funcionamiento actual de fecha futura, no se si añade dias a la fecha actual o a la fecha indicada en el campo
                 "FORMATO_FECHA_FUTURA_DIAS" => EvalFechaFuturaDias(regla, s),
+
+                // Ver como se comporta actualmente y revisar si es necesario cambiar a fecha entre dos campos
                 "FORMATO_FECHA_MINIMA" => EvalFechaMinima(regla, s),
+
+                //añadir fecha maxima//eliminar
                 "FORMATO_REGEX" => EvalRegex(regla, s),
+
+                //eliminar
                 "FORMATO_CONTIENE_ESPACIO" => EvalContieneEspacio(regla, s),
+
+                //Ver si esta es necesario o no
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
-                "SUBTIPO_VALIDO" => EvalSubtipoValido(regla, s, subtiposValidos),
+
+
+                //eliminar
+                //"SUBTIPO_VALIDO" => EvalSubtipoValido(regla, s, subtiposValidos),
+
+                // Ver si se puede aclarar en el wizard sobre que valor debe igualar o si se puede cambiar a comparar campo (comparar que un campo tenga el mismo valor que otro campo)
                 "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
+
+                // Ver como se comporta este evaluador
                 "COMPARAR_CAMPO" => EvalCompararCampo(regla, s),
 
                 // === Nuevos metodos de evaluacion (paquete completo) ===
@@ -182,14 +224,22 @@ public class Validador_solicitud
                 "FORMATO_PREFIJO" => EvalPrefijo(regla, s),
                 "FORMATO_SUFIJO" => EvalSufijo(regla, s),
                 "FORMATO_CONTIENE" => EvalContiene(regla, s),
+
+                // El nombre FORMATO_NO_CONTIENE es un poco confuso porque la regla dispara si el valor CONTIENE el substring prohibido. Se podria cambiar a "FORMATO_CONTIENE_PROHIBIDO" o algo asi para mayor claridad.
                 "FORMATO_NO_CONTIENE" => EvalNoContiene(regla, s),
+                // Es esta necesaria? No es redundante con FORMATO_PREFIJO/SUFIJO/CONTINE? Podria ser un comodin para casos puntuales que no encajen en las otras categorias de formato de texto.
                 "FORMATO_MAYUSCULAS" => EvalMayusculas(regla, s),
+                // Este tambien es un comodin para validar que el texto solo tenga letras y numeros, sin caracteres especiales ni espacios. Puede ser util para campos tipo codigo o identificador.
                 "FORMATO_ALFANUMERICO" => EvalAlfanumerico(regla, s),
+                // evaluador comodin para validar que un campo no tenga espacios en blanco (ni al inicio, ni al final, ni en medio). Puede ser util para campos tipo codigo o identificador donde no se permiten espacios.
                 "FORMATO_SIN_ESPACIOS" => EvalSinEspacios(regla, s),
+                // Ver que tanto beneficio ofrecen estas dos reglas de formato de fecha adicionales comparadas con las que ya existen (fecha anterior a campo, fecha futura, fecha minima). Podrian ser necesarias para cubrir casos puntuales de validacion de fechas que no encajen en las otras categorias, o podrian ser redundantes.
                 "FORMATO_FECHA_MAXIMA" => EvalFechaMaxima(regla, s),
                 "FORMATO_FECHA_PASADA" => EvalFechaPasada(regla, s),
+                // Este evaluador es similar a COMPARAR_CAMPO pero especializado en comparar fechas y con la logica invertida (dispara si la fecha NO es posterior a la fecha de referencia). Podria ser util para validar que una fecha de inicio sea estrictamente anterior a una fecha de fin, o que una fecha de evento sea posterior a la fecha actual, etc.
                 "FORMATO_FECHA_POSTERIOR_A_CAMPO" => EvalFechaPosteriorACampo(regla, s),
                 "FORMATO_VALOR_DISTINTO" => EvalValorDistinto(regla, s),
+                // Ver funcionamiento de no en lista. La idea es que el manager pueda configurar una lista de valores prohibidos para un campo determinado, y la regla dispare si el valor del campo esta en esa lista negra. Puede ser util para validar que un campo no tome ciertos valores no deseados, sin necesidad de crear una regla especifica para cada valor prohibido.
                 "FORMATO_NO_EN_LISTA" => EvalNoEnLista(regla, s),
                 "COMPARAR_CAMPO_DISTINTO" => EvalCompararCampoDistinto(regla, s),
 
