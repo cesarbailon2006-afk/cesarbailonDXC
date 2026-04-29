@@ -272,8 +272,20 @@ namespace ProyectoExcel.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CrearGeneral(ReglaValidacion regla)
         {
-            var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
-            if (errorValidacion != null) return Resultado(false, "", errorValidacion);
+            // Tipo y severidad siguen siendo obligatorios; el codigo es opcional
+            // y, si va vacio, lo auto-generamos como OBL-NNN o FMT-NNN segun el
+            // tipo (NNN = max existente con ese prefijo + 1).
+            if (string.IsNullOrWhiteSpace(regla.TipoValidacion))
+                return Resultado(false, "", "El tipo de validacion es obligatorio.");
+            if (!SeveridadesValidas.Contains(regla.Severidad ?? string.Empty))
+                return Resultado(false, "", "Severidad no valida.");
+
+            if (string.IsNullOrWhiteSpace(regla.Codigo))
+            {
+                var prefijo = TipoReglaMetadata.PrefijoCodigoGeneral(regla.TipoValidacion);
+                var existentes = (await _reglaDAO.ObtenerTodasAsync()).Select(r => (string?)r.Codigo);
+                regla.Codigo = TipoReglaMetadata.SugerirSiguienteCodigo(prefijo, existentes);
+            }
 
             var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.General);
             if (errorTipo != null) return Resultado(false, "", errorTipo);
@@ -439,10 +451,21 @@ namespace ProyectoExcel.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CrearCategoria(ReglaCategoria regla)
         {
-            var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
-            if (errorValidacion != null) return Resultado(false, "", errorValidacion);
+            // Tipo, severidad y categoria siguen siendo obligatorios; el codigo
+            // es opcional y, si va vacio, se auto-genera como CAT-NNN.
+            if (string.IsNullOrWhiteSpace(regla.TipoValidacion))
+                return Resultado(false, "", "El tipo de validacion es obligatorio.");
+            if (!SeveridadesValidas.Contains(regla.Severidad ?? string.Empty))
+                return Resultado(false, "", "Severidad no valida.");
             if (string.IsNullOrWhiteSpace(regla.Categoria))
                 return Resultado(false, "", "La categoria es obligatoria.");
+
+            if (string.IsNullOrWhiteSpace(regla.Codigo))
+            {
+                var existentes = (await _reglaCategoriaDAO.ObtenerTodasAsync()).Select(r => (string?)r.Codigo);
+                regla.Codigo = TipoReglaMetadata.SugerirSiguienteCodigo(
+                    TipoReglaMetadata.PrefijoCodigoCategoria, existentes);
+            }
 
             var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.Categoria);
             if (errorTipo != null) return Resultado(false, "", errorTipo);

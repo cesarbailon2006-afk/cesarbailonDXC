@@ -16,8 +16,12 @@
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-md-4">
-                            <label class="form-label">Codigo <span class="text-danger">*</span></label>
-                            <input type="text" name="Codigo" class="form-control" placeholder="OBL-050" required />
+                            <label class="form-label">Codigo <small class="text-muted">(opcional)</small></label>
+                            <input type="text" name="Codigo" class="form-control codigo-auto-input"
+                                   data-prox-obl="@Model.ProximoCodigoOblSugerido"
+                                   data-prox-fmt="@Model.ProximoCodigoFmtSugerido"
+                                   placeholder="@Model.ProximoCodigoFmtSugerido (auto)" />
+                            <div class="form-text">Si lo dejas vacio se asigna <code class="codigo-auto-hint">@Model.ProximoCodigoFmtSugerido</code> al guardar.</div>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label">Severidad <span class="text-danger">*</span></label>

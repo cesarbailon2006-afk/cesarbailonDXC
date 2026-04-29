@@ -371,9 +371,15 @@
 
             <div class="row g-3">
               <div class="col-md-6">
-                <label class="form-label">Codigo <span class="text-danger">*</span></label>
-                <input type="text" name="Codigo" class="form-control" placeholder="CAT-050" required />
-                <div class="form-text">Identificador unico. Sugerido: CAT-XXX.</div>
+                <label class="form-label">Codigo <small class="text-muted">(opcional)</small></label>
+                <input type="text" name="Codigo" class="form-control wizard-cat-codigo-auto"
+                       data-prox-cat="@Model.ProximoCodigoCatSugerido"
+                       placeholder="@Model.ProximoCodigoCatSugerido (auto)" />
+                <div class="form-text">
+                    Si lo dejas vacio se asigna automaticamente
+                    <code class="wizard-cat-codigo-hint">@Model.ProximoCodigoCatSugerido</code>
+                    al guardar.
+                </div>
               </div>
               <div class="col-md-3">
                 <label class="form-label">Severidad <span class="text-danger">*</span></label>

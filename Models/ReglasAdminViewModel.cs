@@ -97,4 +97,27 @@ public class ReglasAdminViewModel
     /// <summary>Turnos disponibles para reglas de categoria.</summary>
     public static readonly string[] TurnosDisponibles =
         new[] { "", "DIA", "NOCHE" };
+
+    // =========================================================================
+    // SUGERENCIAS DE CODIGO PARA EL FORMULARIO DE CREACION
+    // -------------------------------------------------------------------------
+    // Se calculan al render leyendo las reglas ya cargadas. Si el manager no
+    // escribe codigo al crear, el backend pone uno automatico con esta misma
+    // formula (al servidor llega el "real-time" del momento de la insercion,
+    // asi que nunca colisiona aunque dos managers crean a la vez).
+    // =========================================================================
+
+    /// <summary>Codigo sugerido para una nueva regla general OBLIGATORIA (OBL-NNN).</summary>
+    public string ProximoCodigoOblSugerido =>
+        TipoReglaMetadata.SugerirSiguienteCodigo("OBL", Generales.Select(r => (string?)r.Codigo));
+
+    /// <summary>Codigo sugerido para una nueva regla general de FORMATO (FMT-NNN).</summary>
+    public string ProximoCodigoFmtSugerido =>
+        TipoReglaMetadata.SugerirSiguienteCodigo("FMT", Generales.Select(r => (string?)r.Codigo));
+
+    /// <summary>Codigo sugerido para una nueva regla por categoria (CAT-NNN).</summary>
+    public string ProximoCodigoCatSugerido =>
+        TipoReglaMetadata.SugerirSiguienteCodigo(
+            TipoReglaMetadata.PrefijoCodigoCategoria,
+            Categoria.Select(r => (string?)r.Codigo));
 }

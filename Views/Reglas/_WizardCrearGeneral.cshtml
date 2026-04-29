@@ -288,9 +288,16 @@
 
             <div class="row g-3">
               <div class="col-md-6">
-                <label class="form-label">Codigo <span class="text-danger">*</span></label>
-                <input type="text" name="Codigo" class="form-control" placeholder="OBL-050" required />
-                <div class="form-text">Identificador único. Ej: OBL-050, FMT-010, CMP-001.</div>
+                <label class="form-label">Codigo <small class="text-muted">(opcional)</small></label>
+                <input type="text" name="Codigo" class="form-control wizard-codigo-auto"
+                       data-prox-obl="@Model.ProximoCodigoOblSugerido"
+                       data-prox-fmt="@Model.ProximoCodigoFmtSugerido"
+                       placeholder="@Model.ProximoCodigoFmtSugerido (auto)" />
+                <div class="form-text">
+                    Si lo dejas vacio se asigna automaticamente
+                    <code class="wizard-codigo-hint">@Model.ProximoCodigoFmtSugerido</code>
+                    al guardar.
+                </div>
               </div>
               <div class="col-md-3">
                 <label class="form-label">Severidad <span class="text-danger">*</span></label>

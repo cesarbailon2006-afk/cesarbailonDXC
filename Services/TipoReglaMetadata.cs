@@ -935,4 +935,60 @@ public static class TipoReglaMetadata
             .ToArray();
         return partes.Length == 0 ? "-" : string.Join(" | ", partes);
     }
+
+    // =========================================================================
+    // SUGERENCIA AUTOMATICA DE CODIGO
+    // -------------------------------------------------------------------------
+    // En reglas generales el manager solo distingue dos clases: OBL
+    // (obligatoriedad) y FMT (cualquier validacion de formato/comparacion/
+    // catalogo/cross-check). En reglas por categoria el prefijo es siempre CAT.
+    // Si el manager no escribe codigo al crear, lo generamos como
+    // {prefijo}-{NNN} con NNN = max numero existente con ese prefijo + 1.
+    // =========================================================================
+
+    /// <summary>
+    /// Prefijo de codigo sugerido para un tipo de regla general: "OBL" si
+    /// el tipo es de obligatoriedad, "FMT" en cualquier otro caso.
+    /// </summary>
+    public static string PrefijoCodigoGeneral(string? tipoValidacion)
+    {
+        if (!string.IsNullOrWhiteSpace(tipoValidacion)
+            && tipoValidacion.StartsWith("OBLIGATORIO_", System.StringComparison.OrdinalIgnoreCase))
+            return "OBL";
+        return "FMT";
+    }
+
+    /// <summary>Prefijo de codigo para todas las reglas por categoria.</summary>
+    public const string PrefijoCodigoCategoria = "CAT";
+
+    private static readonly System.Text.RegularExpressions.Regex CodigoConPrefijoRegex =
+        new(@"^([A-Z]{2,4})-(\d+)$",
+            System.Text.RegularExpressions.RegexOptions.Compiled
+            | System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Calcula el siguiente codigo disponible para un prefijo dado, dada la
+    /// lista de codigos ya en uso. Recorre los codigos que matchean
+    /// <c>{prefijo}-NNN</c>, toma el mayor NNN y devuelve
+    /// <c>{prefijo}-(NNN+1)</c> formateado a 3 digitos minimo. Si no hay
+    /// ninguno con ese prefijo, devuelve <c>{prefijo}-001</c>.
+    /// </summary>
+    public static string SugerirSiguienteCodigo(
+        string prefijo,
+        System.Collections.Generic.IEnumerable<string?> codigosExistentes)
+    {
+        var maxNumero = 0;
+        foreach (var codigo in codigosExistentes)
+        {
+            if (string.IsNullOrWhiteSpace(codigo)) continue;
+            var match = CodigoConPrefijoRegex.Match(codigo);
+            if (!match.Success) continue;
+            if (!string.Equals(match.Groups[1].Value, prefijo, System.StringComparison.OrdinalIgnoreCase)) continue;
+            if (int.TryParse(match.Groups[2].Value, out var n) && n > maxNumero)
+                maxNumero = n;
+        }
+        var siguiente = maxNumero + 1;
+        var formato = siguiente >= 1000 ? "0" : "000";
+        return $"{prefijo}-{siguiente.ToString(formato, System.Globalization.CultureInfo.InvariantCulture)}";
+    }
 }

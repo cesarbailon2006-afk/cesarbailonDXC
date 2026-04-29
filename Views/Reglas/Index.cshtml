@@ -1015,6 +1015,36 @@
                 // Estado inicial: oculto hasta que el usuario elija un tipo.
             });
 
+            // --- Auto-sugerencia de Codigo en los modales clasicos ----------
+            // El input lleva data-prox-obl + data-prox-fmt (generales) o
+            // data-prox-cat (categoria). Cuando el manager elige un tipo de
+            // validacion actualizamos el placeholder y el hint segun
+            // corresponda (OBL para tipos OBLIGATORIO_*, FMT para el resto).
+            // El input queda vacio: el backend genera el codigo definitivo
+            // (max+1 en el momento del INSERT) si se deja asi.
+            document.querySelectorAll('.codigo-auto-input').forEach(function (input) {
+                const proxObl = input.dataset.proxObl;
+                const proxFmt = input.dataset.proxFmt;
+                const proxCat = input.dataset.proxCat;
+                const tipoSelect = input.closest('form')?.querySelector('select[name="TipoValidacion"]');
+                const hintEl = input.parentElement?.querySelector('.codigo-auto-hint');
+                const refrescarSugerencia = function () {
+                    let sugerido;
+                    if (proxCat) {
+                        sugerido = proxCat;
+                    } else {
+                        const tipo = (tipoSelect?.value || '').toUpperCase();
+                        sugerido = tipo.startsWith('OBLIGATORIO_') ? proxObl : proxFmt;
+                    }
+                    if (sugerido) {
+                        input.placeholder = sugerido + ' (auto)';
+                        if (hintEl) hintEl.textContent = sugerido;
+                    }
+                };
+                if (tipoSelect) tipoSelect.addEventListener('change', refrescarSugerencia);
+                refrescarSugerencia();
+            });
+
             // --- Auditoria manual de reglas zombie ---------------------------
             // Vuelve a ejecutar el chequeo en el servidor, refresca el banner
             // y abre el modal con el listado actualizado.
@@ -1122,16 +1152,20 @@
                                 inp.disabled = !matches;
                             });
                         });
-                        // Sugerir codigo basado en prefijo del tipo.
-                        const codigoInp = wizardModal.querySelector('input[name="Codigo"]');
-                        if (codigoInp && !codigoInp.value) {
-                            const prefix = tipo.startsWith('OBLIGATORIO_') ? 'OBL'
-                                         : tipo.startsWith('FORMATO_FECHA') ? 'FCH'
-                                         : tipo.startsWith('FORMATO_') ? 'FMT'
-                                         : tipo === 'COMPARAR_CAMPO' ? 'CMP'
-                                         : tipo === 'SUBTIPO_VALIDO' ? 'SUB'
-                                         : 'REG';
-                            codigoInp.placeholder = `${prefix}-050`;
+                        // Auto-sugerir el codigo: OBL para obligatoriedad,
+                        // FMT para todo lo demas. La sugerencia exacta (con
+                        // numero correcto = max+1) la calcula el server al
+                        // guardar; aqui solo mostramos un placeholder fiable.
+                        const codigoInp = wizardModal.querySelector('input[name="Codigo"].wizard-codigo-auto');
+                        const hintEl = wizardModal.querySelector('.wizard-codigo-hint');
+                        if (codigoInp) {
+                            const sugerido = tipo.startsWith('OBLIGATORIO_')
+                                ? codigoInp.dataset.proxObl
+                                : codigoInp.dataset.proxFmt;
+                            if (sugerido) {
+                                codigoInp.placeholder = sugerido + ' (auto)';
+                                if (hintEl) hintEl.textContent = sugerido;
+                            }
                         }
                     });
                 });
@@ -1158,7 +1192,19 @@
                     document.getElementById('resumen-tabla-campo').textContent = `${get('Tabla')} / ${get('Campo')}`;
                     document.getElementById('resumen-tipo').textContent = tipoEtiqueta;
                     document.getElementById('resumen-parametros').textContent = params;
-                    document.getElementById('resumen-codigo').textContent = get('Codigo');
+                    // Codigo: si va vacio, mostrar la sugerencia automatica.
+                    const codigoVal = (form.querySelector('[name="Codigo"]')?.value || '').trim();
+                    const codigoAutoInp = form.querySelector('.wizard-codigo-auto');
+                    const tipoEl = form.querySelector('.wizard-tipo:checked');
+                    const tipoVal = tipoEl ? tipoEl.value : '';
+                    const codigoMostrado = codigoVal
+                        ? codigoVal
+                        : (codigoAutoInp
+                            ? (tipoVal.startsWith('OBLIGATORIO_')
+                                ? codigoAutoInp.dataset.proxObl
+                                : codigoAutoInp.dataset.proxFmt) + ' (auto)'
+                            : '—');
+                    document.getElementById('resumen-codigo').textContent = codigoMostrado;
                     document.getElementById('resumen-severidad').textContent = get('Severidad');
                     document.getElementById('resumen-descripcion').textContent = get('Descripcion');
                     document.getElementById('resumen-activa').textContent = get('Activa');
@@ -1202,10 +1248,12 @@
                         }
                     }
                     if (n === 5) {
-                        const codigo = form.querySelector('[name="Codigo"]').value.trim();
+                        // El codigo es opcional: si va vacio el server lo
+                        // genera automaticamente segun el tipo (OBL-NNN o
+                        // FMT-NNN). La descripcion sigue obligatoria.
                         const desc = form.querySelector('[name="Descripcion"]').value.trim();
-                        if (!codigo || !desc) {
-                            mostrarToast('Código y descripción son obligatorios.', 'warning');
+                        if (!desc) {
+                            mostrarToast('La descripcion es obligatoria.', 'warning');
                             return false;
                         }
                     }
@@ -1305,10 +1353,12 @@
                                 inp.disabled = !matches;
                             });
                         });
-                        // Sugerir prefijo CAT- para el codigo si esta vacio.
-                        const codigoInp = cform.querySelector('input[name="Codigo"]');
-                        if (codigoInp && !codigoInp.value) {
-                            codigoInp.placeholder = 'CAT-050';
+                        // Mantener placeholder con la sugerencia CAT-NNN.
+                        // Si el manager deja el campo vacio, el server lo
+                        // genera automaticamente al hacer INSERT.
+                        const codigoInp = cform.querySelector('.wizard-cat-codigo-auto');
+                        if (codigoInp && codigoInp.dataset.proxCat) {
+                            codigoInp.placeholder = codigoInp.dataset.proxCat + ' (auto)';
                         }
                     });
                 });
@@ -1345,7 +1395,13 @@
                     document.getElementById('catResumen-turno').textContent = turnoLabel;
                     document.getElementById('catResumen-tipo').textContent = tipoEtiqueta;
                     document.getElementById('catResumen-parametros').textContent = params;
-                    document.getElementById('catResumen-codigo').textContent = get('Codigo');
+                    // Codigo: si va vacio, mostrar la sugerencia automatica.
+                    const cCodigoVal = (cform.querySelector('[name="Codigo"]')?.value || '').trim();
+                    const cCodigoAutoInp = cform.querySelector('.wizard-cat-codigo-auto');
+                    const cCodigoMostrado = cCodigoVal
+                        ? cCodigoVal
+                        : ((cCodigoAutoInp?.dataset.proxCat || '—') + ' (auto)');
+                    document.getElementById('catResumen-codigo').textContent = cCodigoMostrado;
                     document.getElementById('catResumen-severidad').textContent = get('Severidad');
                     document.getElementById('catResumen-descripcion').textContent = get('Descripcion');
                     document.getElementById('catResumen-activa').textContent = get('Activa');
@@ -1384,10 +1440,11 @@
                                 }
                             }
                         }
-                        const codigo = cform.querySelector('[name="Codigo"]').value.trim();
+                        // Codigo es opcional: si va vacio el server genera
+                        // CAT-NNN al hacer INSERT. Descripcion sigue obligatoria.
                         const desc = cform.querySelector('[name="Descripcion"]').value.trim();
-                        if (!codigo || !desc) {
-                            mostrarToast('Código y descripción son obligatorios.', 'warning');
+                        if (!desc) {
+                            mostrarToast('La descripcion es obligatoria.', 'warning');
                             return false;
                         }
                     }
