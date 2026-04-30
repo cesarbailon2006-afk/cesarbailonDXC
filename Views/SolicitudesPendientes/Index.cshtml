@@ -7,7 +7,7 @@
 <div class="container-fluid mt-2">
 
     <!-- Solicitudes Validas -->
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-0">
         <div class="section-header">
             <div class="icon" style="background: linear-gradient(135deg, #16a34a, #22c55e);">
                 <i class="bi bi-check-circle text-white" style="font-size: 1.1rem;"></i>
@@ -17,7 +17,6 @@
                 <small class="text-muted">@(Model.SolicitudesValidas?.Count ?? 0) registros listos para validar</small>
             </div>
         </div>
-            
         <div class="d-flex gap-2">
             <form asp-controller="SolicitudesPendientes" asp-action="ValidarTodas" method="post" class="m-0 p-0">
                 @if (Model.SolicitudesValidas != null)
@@ -32,7 +31,6 @@
                     <i class="bi bi-check-all me-1"></i> Validar Todas
                 </button>
             </form>
-
             <a asp-action="DescargarValidas" class="btn btn-success btn-sm btn-export">
                 <i class="bi bi-file-earmark-excel me-1"></i> Exportar Validas
             </a>
@@ -73,7 +71,7 @@
                                     <span data-bs-toggle="tooltip"
                                           data-bs-placement="top"
                                           data-bs-custom-class="custom-tooltip"
-                                          data-bs-title="Validar Solicitud">
+                                          data-bs-title="Ver Solicitud">
 
                                         <button type="button"
                                                 class="btn btn-outline-info btn-sm"
@@ -208,7 +206,7 @@
 
 <!-- Solicitudes con Errores -->
 <div class="mb-4 mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-0">
         <div class="section-header">
             <div class="icon" style="background: linear-gradient(135deg, #c0392b, #e74c3c);">
                 <i class="bi bi-exclamation-triangle text-white" style="font-size: 1.1rem;"></i>
@@ -223,8 +221,8 @@
         </a>
     </div>
 
-    <div class="table-container" style="max-height: 500px; overflow-y: auto; overflow-x: auto;">
-        <table id="tablaErrores" class="table table-hover mb-0">
+        <div class="table-container" style="max-height: 500px; overflow-y: auto; overflow-x: auto;">
+            <table id="tablaErrores" class="table table-hover mb-0">
             <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                 <tr>
                     <th>Errores</th>
@@ -311,10 +309,33 @@
 
                                     </span>
 
-                                        
+
                                 </div>
 
-                                   
+
+                                @{
+                                    string MapKey(string campo) => campo switch
+                                    {
+                                        "FechaInicio" or "detalles.FechaInicio" or "FECHA_INICIO_IGUAL_FIN" or "FECHA_DIA_SEMANA" => "FechaInicio",
+                                        "FechaFin" or "detalles.FechaFin" => "FechaFin",
+                                        "DateCreated" => "DateCreated",
+                                        "DateFirstSubmitted" => "DateFirstSubmitted",
+                                        "CurrentRequestStatusDate" => "CurrentRequestStatusDate",
+                                        "RequestSubtype" or "IdSubtipo" or "FESTIVO_EN_DIA_LABORAL" or "FIN_SEMANA_REQUIERE_FESTIVO" => "IdSubtipo",
+                                        "CurrentRequestStatus" or "IdCurrentRequestStatus" => "IdCurrentRequestStatus",
+                                        "HoraInicio" or "detalles.HoraInicio" or "HORA_INICIO_OBLIGATORIA" or "HORA_INICIO_NO_REQUERIDA" or "HORA_EN_RANGO" or "HORA_EN_RANGO_NOCTURNO" => "HoraInicio",
+                                        "AmountInHours" or "detalles.AmountInHours" or "AMOUNT_DEBE_SER_CERO" or "AMOUNT_MAX_HORAS" or "EXTENSION_SERVICIO" => "AmountInHours",
+                                        "CodigoDePago" or "detalles.CodigoDePago" or "IdCodigoDePago" => "IdCodigoDePago",
+                                        "CommentsNotes" or "detalles.CommentsNotes" => "CommentsNotes",
+                                        "IdEmpleado" or "NombreEmpleado" or "EmployeeEmail" or "CurrentEmployeePayrule" or "Empleado.NombreEmpleado" or "Empleado.EmployeeEmail" or "Empleado.CurrentEmployeePayrule" => "Empleado",
+                                        "ManagerID" or "ManagerName" or "ManagerEmail" or "Manager.ManagerName" or "Manager.ManagerEmail" => "Manager",
+                                        _ => "General"
+                                    };
+                                    var mErrMap = entry.Errores.GroupBy(e => MapKey(e.Campo ?? "")).ToDictionary(g => g.Key, g => g.ToList());
+                                    List<ProyectoExcel.Models.ValidationError> MErrOf(string k) => mErrMap.TryGetValue(k, out var ml) ? ml : new();
+                                    string MBorder(string k) { var ml = MErrOf(k); return ml.Any(e => e.Severidad == "ERROR") ? "border-danger" : ml.Any() ? "border-warning" : ""; }
+                                    string MFieldClass(string k) { var b = MBorder(k); return string.IsNullOrEmpty(b) ? "" : $"border-start border-2 {b} ps-1"; }
+                                }
                                 @if (!item.Validada)
                                 {
                                     <div class="modal fade" id="modalValidar-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarLabel-@item.IdSolicitud" aria-hidden="true">
@@ -333,28 +354,69 @@
                                                                 <i class="bi bi-person me-1"></i>1. Datos del Empleado
                                                             </h6>
                                                             <p class="mb-1"><strong>Id Empleado:</strong> @item.IdEmpleado</p>
-                                                            <p class="mb-1"><strong>Nombre:</strong> @(item.Empleado?.NombreEmpleado ?? "-")</p>
-                                                            <p class="mb-1"><strong>Email:</strong> @(item.Empleado?.EmployeeEmail ?? "-")</p>
-                                                            <p class="mb-1"><strong>Payrule:</strong> @(item.Empleado?.CurrentEmployeePayrule ?? "-")</p>
+                                                            <p class="mb-1 @MFieldClass("Empleado")"><strong>Nombre:</strong> @(item.Empleado?.NombreEmpleado ?? "-")</p>
+                                                            <p class="mb-1 @MFieldClass("Empleado")"><strong>Email:</strong> @(item.Empleado?.EmployeeEmail ?? "-")</p>
+                                                            <p class="mb-1 @MFieldClass("Empleado")"><strong>Payrule:</strong> @(item.Empleado?.CurrentEmployeePayrule ?? "-")</p>
+                                                            @foreach (var w in MErrOf("Empleado"))
+                                                            {
+                                                                <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                    <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                </small>
+                                                            }
                                                         </div>
                                                         <div class="col-md-4 border-start">
                                                             <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
                                                                 <i class="bi bi-person-badge me-1"></i>2. Datos del Manager
                                                             </h6>
                                                             <p class="mb-1"><strong>Manager ID:</strong> @item.ManagerID</p>
-                                                            <p class="mb-1"><strong>Nombre:</strong> @(item.Manager?.ManagerName ?? "-")</p>
-                                                            <p class="mb-1"><strong>Email:</strong> @(item.Manager?.ManagerEmail ?? "-")</p>
+                                                            <p class="mb-1 @MFieldClass("Manager")"><strong>Nombre:</strong> @(item.Manager?.ManagerName ?? "-")</p>
+                                                            <p class="mb-1 @MFieldClass("Manager")"><strong>Email:</strong> @(item.Manager?.ManagerEmail ?? "-")</p>
+                                                            @foreach (var w in MErrOf("Manager"))
+                                                            {
+                                                                <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                    <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                </small>
+                                                            }
                                                         </div>
                                                         <div class="col-md-4 border-start">
                                                             <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
                                                                 <i class="bi bi-credit-card me-1"></i>3. Detalles de Pago
                                                             </h6>
-                                                            <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
-                                                                
-                                                            <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
-                                                            <p class="mb-1"><strong>Codigo de Pago:</strong> @(item.detalles?.CodigoDePagoObj?.Codigo ?? "-")</p>
-                                                            <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours?.ToString("0.##") ?? "-")</p>
-                                                            <p class="mb-1"><strong>Hora Inicio:</strong> @(item.detalles?.HoraInicio?.ToString(@"hh\:mm") ?? "-")</p>
+                                                            <p class="mb-0 @MFieldClass("FechaInicio")"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
+                                                            @foreach (var w in MErrOf("FechaInicio"))
+                                                            {
+                                                                <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                    <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                </small>
+                                                            }
+                                                            <p class="mb-0 mt-1 @MFieldClass("FechaFin")"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
+                                                            @foreach (var w in MErrOf("FechaFin"))
+                                                            {
+                                                                <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                    <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                </small>
+                                                            }
+                                                            <p class="mb-0 mt-1 @MFieldClass("IdCodigoDePago")"><strong>Codigo de Pago:</strong> @(item.detalles?.CodigoDePagoObj?.Codigo ?? "-")</p>
+                                                            @foreach (var w in MErrOf("IdCodigoDePago"))
+                                                            {
+                                                                <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                    <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                </small>
+                                                            }
+                                                            <p class="mb-0 mt-1 @MFieldClass("AmountInHours")"><strong>Horas:</strong> @(item.detalles?.AmountInHours?.ToString("0.##") ?? "-")</p>
+                                                            @foreach (var w in MErrOf("AmountInHours"))
+                                                            {
+                                                                <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                    <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                </small>
+                                                            }
+                                                            <p class="mb-0 mt-1 @MFieldClass("HoraInicio")"><strong>Hora Inicio:</strong> @(item.detalles?.HoraInicio?.ToString(@"hh\:mm") ?? "-")</p>
+                                                            @foreach (var w in MErrOf("HoraInicio"))
+                                                            {
+                                                                <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                    <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                </small>
+                                                            }
                                                         </div>
                                                         <div class="col-12 mt-3 p-3 rounded" style="background: #faf8fd;">
                                                             <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
@@ -363,21 +425,45 @@
                                                             <div class="row">
                                                                 <div class="col-md-4">
                                                                     <p class="mb-1"><strong>Id Solicitud:</strong> @item.IdSolicitud</p>
-                                                                    <p class="mb-1"><strong>Subtipo:</strong> @(item.SubtipoObj?.Codigo ?? "-")</p>
-                                                                </div>
-                                                                <div class="col-md-4">
-                                                                    <p class="mb-1"><strong>Fecha Creacion:</strong> @(item.DateCreated?.ToShortDateString() ?? "-")</p>
-                                                                    <p class="mb-1"><strong>Fecha 1er Envio:</strong> @(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</p>
-                                                                </div>
-                                                                <div class="col-md-4">
-                                                                    <p class="mb-1"><strong>Estado Actual:</strong> @(item.CurrentRequestStatusObj?.Nombre ?? "-")</p>
-                                                                    @foreach (var w in entry.Errores.Where(e => e.Campo == "CurrentRequestStatus"))
+                                                                    <p class="mb-0 @MFieldClass("IdSubtipo")"><strong>Subtipo:</strong> @(item.SubtipoObj?.Codigo ?? "-")</p>
+                                                                    @foreach (var w in MErrOf("IdSubtipo"))
                                                                     {
-                                                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
+                                                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
                                                                             <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
                                                                         </small>
                                                                     }
-                                                                    <p class="mb-1"><strong>Fecha Estado:</strong> @(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</p>
+                                                                </div>
+                                                                <div class="col-md-4">
+                                                                    <p class="mb-0 @MFieldClass("DateCreated")"><strong>Fecha Creacion:</strong> @(item.DateCreated?.ToShortDateString() ?? "-")</p>
+                                                                    @foreach (var w in MErrOf("DateCreated"))
+                                                                    {
+                                                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                        </small>
+                                                                    }
+                                                                    <p class="mb-0 mt-1 @MFieldClass("DateFirstSubmitted")"><strong>Fecha 1er Envio:</strong> @(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</p>
+                                                                    @foreach (var w in MErrOf("DateFirstSubmitted"))
+                                                                    {
+                                                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                        </small>
+                                                                    }
+                                                                </div>
+                                                                <div class="col-md-4">
+                                                                    <p class="mb-0 @MFieldClass("IdCurrentRequestStatus")"><strong>Estado Actual:</strong> @(item.CurrentRequestStatusObj?.Nombre ?? "-")</p>
+                                                                    @foreach (var w in MErrOf("IdCurrentRequestStatus"))
+                                                                    {
+                                                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                        </small>
+                                                                    }
+                                                                    <p class="mb-0 mt-1 @MFieldClass("CurrentRequestStatusDate")"><strong>Fecha Estado:</strong> @(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</p>
+                                                                    @foreach (var w in MErrOf("CurrentRequestStatusDate"))
+                                                                    {
+                                                                        <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                            <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                        </small>
+                                                                    }
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -385,16 +471,30 @@
                                                             <h6 class="fw-bold" style="color: #5200b3;">
                                                                 <i class="bi bi-chat-left-text me-1"></i>5. Comentarios / Notas
                                                             </h6>
-                                                            <div class="p-2 bg-white @(entry.Errores.Any(e => e.Campo == "CommentsNotes" && e.Severidad == "ERROR") ? "border border-danger" : entry.Errores.Any(e => e.Campo == "CommentsNotes") ? "border border-warning" : "border") rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">
+                                                            <div class="p-2 bg-white border @MBorder("CommentsNotes") rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">
                                                                 @(string.IsNullOrEmpty(item.detalles?.CommentsNotes) ? "Sin comentarios registrados en la base de datos." : item.detalles.CommentsNotes)
                                                             </div>
-                                                            @foreach (var w in entry.Errores.Where(e => e.Campo == "CommentsNotes"))
+                                                            @foreach (var w in MErrOf("CommentsNotes"))
                                                             {
-                                                                <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1">
+                                                                <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
                                                                     <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
                                                                 </small>
                                                             }
                                                         </div>
+                                                        @if (MErrOf("General").Any())
+                                                        {
+                                                            <div class="col-12 mt-2">
+                                                                <h6 class="fw-bold text-danger" style="font-size:0.85rem;">
+                                                                    <i class="bi bi-exclamation-circle me-1"></i>Otros errores
+                                                                </h6>
+                                                                @foreach (var w in MErrOf("General"))
+                                                                {
+                                                                    <small class="@(w.Severidad == "ERROR" ? "text-danger" : "text-warning") d-block mt-1" style="font-size:0.78rem;">
+                                                                        <i class="bi @(w.Severidad == "ERROR" ? "bi-x-circle-fill" : "bi-exclamation-triangle-fill")"></i> @w.Codigo: @w.Descripcion
+                                                                    </small>
+                                                                }
+                                                            </div>
+                                                        }
                                                     </div>
                                                 </div>
                                                 <div class="modal-footer bg-light">
@@ -413,7 +513,7 @@
                                         </div>
                                     </div>
                                 }
-                                    
+
 
                             </td>
                             <td>@(item.Empleado?.NombreEmpleado ?? "-")</td>
@@ -434,7 +534,7 @@
             </tbody>
         </table>
     </div>
-</div>
+    </div>
 </div>
 
 @section Scripts {

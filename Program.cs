@@ -165,6 +165,7 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaAuditoriaDAO>();
 
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaComentarioDAO>();
 
 // Servicio que sincroniza los CHECK constraints de las 3 tablas de reglas
 // con la lista actual de tipos en TipoReglaMetadata (al arranque de la app).
@@ -176,25 +177,11 @@ builder.Services.AddScoped<TipoValidacionConstraintSync>();
 // cachear (AddExpirationToken).
 builder.Services.AddSingleton<CacheInvalidator>();
 
-// URL del servidor Python (API de comentarios/empresas). Se lee de configuracion:
-//   - Key Vault:  ApiComentario--BaseUrl
-//   - appsettings: ApiComentario:BaseUrl
-//   - env var:    ApiComentario__BaseUrl
-// Fallback al entorno productivo si no esta configurada (mantiene comportamiento previo).
-var apiComentarioBaseUrl = builder.Configuration["ApiComentario:BaseUrl"]
-    ?? "https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/";
 
 builder.Services.AddHttpClient<Validador_solicitud>(client =>
 {
-    // Usar la variable apiComentarioBaseUrl (KeyVault/appsettings/env var con
-    // fallback a Azure productivo). NO hardcodear localhost aqui; tumba la
-    // validacion de comentarios para todos los entornos.
-    client.BaseAddress = new Uri(apiComentarioBaseUrl);
-    // 30s soporta el cold-start del Azure App Service (la primera llamada tras
-    // inactividad puede tardar varios segundos). El validador hace 1 reintento
-    // si el primero timeoutea, asi que en la peor situacion el usuario espera
-    // hasta ~60s antes de que la pagina cargue sin errores de comentario.
-    client.Timeout = TimeSpan.FromSeconds(30);
+    client.BaseAddress = new Uri("https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/"); // URL del servidor Uvicorn (Python)
+    client.Timeout = TimeSpan.FromSeconds(5); // evita que un cuelgue de la API Python bloquee la pantalla
 });
 
 var app = builder.Build();
