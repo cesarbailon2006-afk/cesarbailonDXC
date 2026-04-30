@@ -201,7 +201,7 @@ public class Validador_solicitud
         return false;
     }
 
-    // NUEVO: La regla exige que el valor sea MENOR que Parametro1. Falla si es >=
+    // La regla exige que el valor sea MENOR que Parametro1. Falla si es >=
     private bool EvalNumeroMenorQue(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s);
@@ -215,7 +215,7 @@ public class Validador_solicitud
         return false;
     }
 
-    // NUEVO: La regla exige que el valor sea MAYOR que Parametro1. Falla si es <=
+    // La regla exige que el valor sea MAYOR que Parametro1. Falla si es <=
     private bool EvalNumeroMayorQue(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s);
@@ -229,7 +229,7 @@ public class Validador_solicitud
         return false;
     }
 
-    // NUEVO: La regla exige que el campo contenga el texto de Parametro1. Falla si no lo contiene.
+    // La regla exige que el campo contenga el texto de Parametro1. Falla si no lo contiene.
     private bool EvalCampoContiene(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s) as string;
@@ -249,7 +249,6 @@ public class Validador_solicitud
         return valor.Length > maxLen;
     }
 
-    // NUEVO: La regla exige una longitud mínima. Falla si la longitud es menor.
     private bool EvalLongitudMinima(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s) as string;
@@ -273,7 +272,7 @@ public class Validador_solicitud
         return valorFecha.Value < valorRef.Value;
     }
 
-    // NUEVO: La fecha debe ser MENOR que la fecha indicada en Parametro1. Falla si es >=
+    // La fecha debe ser MENOR que la fecha indicada en Parametro1. Falla si es >=
     private bool EvalFechaMenorQue(ReglaValidacion regla, Solicitud s)
     {
         var fecha = ObtenerFecha(regla.CampoRuta, s);
@@ -285,7 +284,7 @@ public class Validador_solicitud
         return fecha.Value >= limite;
     }
 
-    // NUEVO: La fecha debe ser MAYOR que la fecha indicada en Parametro1. Falla si es <=
+    // La fecha debe ser MAYOR que la fecha indicada en Parametro1. Falla si es <=
     private bool EvalFechaMayorQue(ReglaValidacion regla, Solicitud s)
     {
         var fecha = ObtenerFecha(regla.CampoRuta, s);
@@ -307,7 +306,7 @@ public class Validador_solicitud
         return fecha.Value < fechaMin;
     }
 
-    // NUEVO: La fecha no puede superar un máximo fijo. Falla si es >
+    // La fecha no puede superar un máximo fijo. Falla si es >
     private bool EvalFechaMaxima(ReglaValidacion regla, Solicitud s)
     {
         var fecha = ObtenerFecha(regla.CampoRuta, s);
@@ -389,13 +388,6 @@ public class Validador_solicitud
     // EVALUACION DE REGLAS POR CATEGORIA
     // Cada metodo retorna true si la regla FALLA (se debe agregar error)
     // =========================================================================
-
-    /// <summary>
-    /// Evalua una regla de categoria sobre una solicitud.
-    /// Retorna true si la regla FALLA (hay error).
-    /// El parametro 'subtipo' es la clasificacion canonica desde BD
-    /// (EsFestivo / EsFinDeSemana) usada cuando aplica.
-    /// </summary>
     private bool EvaluarReglaCategoria(ReglaCategoria regla, Solicitud s, SubtipoValido? subtipo)
     {
         try
@@ -681,6 +673,7 @@ public class Validador_solicitud
         Severidad = r.Severidad,
         Descripcion = r.Descripcion
     };
+
 
     // =========================================================================
     // MÉTODOS PÚBLICOS CONSUMIDOS POR EL CONTROLADOR
