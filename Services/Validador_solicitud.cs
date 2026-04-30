@@ -413,37 +413,8 @@ public class Validador_solicitud
         }
     }
 
-    /// <summary>
-    /// Determina si un subtipo cuenta como "festivo" usando primero el flag
-    /// canonico de BD (EsFestivo) y, si no esta marcado, un fallback textual
-    /// con los tokens que aparecen realmente en los codigos GTOR:
-    /// "FEST" (cubre FEST, FESTIVO, FESTIVA), "HOLIDAY".
-    /// </summary>
-    private static bool SubtipoEsFestivo(SubtipoValido? subtipo, string? codigoSubtipo)
-    {
-        if (subtipo?.EsFestivo == true) return true;
-        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
-        var codigo = codigoSubtipo.ToUpperInvariant();
-        return codigo.Contains("FEST") || codigo.Contains("HOLIDAY");
-    }
+    //METODOS
 
-    /// <summary>
-    /// Determina si un subtipo cubre fin de semana usando primero el flag
-    /// canonico de BD (EsFinDeSemana) y luego tokens textuales comunes.
-    /// </summary>
-    private static bool SubtipoEsFinDeSemana(SubtipoValido? subtipo, string? codigoSubtipo)
-    {
-        if (subtipo?.EsFinDeSemana == true) return true;
-        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
-        var codigo = codigoSubtipo.ToUpperInvariant();
-        return codigo.Contains("WEEKEND")
-            || codigo.Contains("SATURDAY") || codigo.Contains("SABADO")
-            || codigo.Contains("SUNDAY")   || codigo.Contains("DOMINGO");
-    }
-
-    /// <summary>
-    /// ON_CALL: La fecha de inicio debe ser igual a la fecha de fin.
-    /// </summary>
     private bool EvalCatFechaInicioIgualFin(Solicitud s)
     {
         if (s.detalles?.FechaInicio == null || s.detalles?.FechaFin == null)
@@ -558,7 +529,28 @@ public class Validador_solicitud
         var dia = s.detalles.FechaInicio.Value.DayOfWeek;
         return dia >= DayOfWeek.Monday && dia <= DayOfWeek.Friday;
     }
-    
+
+
+    //AUXILIARES
+    private static bool SubtipoEsFestivo(SubtipoValido? subtipo, string? codigoSubtipo)
+    {
+        if (subtipo?.EsFestivo == true) return true;
+        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
+        var codigo = codigoSubtipo.ToUpperInvariant();
+        return codigo.Contains("FEST") || codigo.Contains("HOLIDAY");
+    }
+
+   
+    private static bool SubtipoEsFinDeSemana(SubtipoValido? subtipo, string? codigoSubtipo)
+    {
+        if (subtipo?.EsFinDeSemana == true) return true;
+        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
+        var codigo = codigoSubtipo.ToUpperInvariant();
+        return codigo.Contains("WEEKEND")
+            || codigo.Contains("SATURDAY") || codigo.Contains("SABADO")
+            || codigo.Contains("SUNDAY")   || codigo.Contains("DOMINGO");
+    }
+
     private static string? ParsearCategoriaFallback(string subtipo)
     {
         if (string.IsNullOrWhiteSpace(subtipo))
@@ -581,7 +573,7 @@ public class Validador_solicitud
         if (upper.Contains("AUSENCIA") || upper.Contains("ABSENCE"))
             return "AUSENCIA";
 
-        return null; 
+        return null;
     }
 
     private static string? ParsearTurnoFallback(string subtipo)
@@ -596,8 +588,14 @@ public class Validador_solicitud
         if (upper.Contains("DAY") || upper.Contains("DIA"))
             return "DIA";
 
-        return null; 
+        return null;
     }
+
+
+
+    //-----------------
+    //COMENTARIOS
+    //__________________
 
     private List<ValidationError> EvaluarReglasComentario(
     string? textoComentario,

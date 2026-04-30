@@ -1,0 +1,239 @@
+﻿@using ProyectoExcel.Services
+@model ProyectoExcel.Models.ReglasAdminViewModel
+
+@{
+    var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
+    
+    // Mapeamos los métodos de EvaluarReglaCategoria a descripciones claras
+    var tiposCategoria = new[] {
+        new { Id = "FECHA_INICIO_IGUAL_FIN", Nombre = "Fechas Coincidentes", Desc = "Exige que la fecha de inicio y la fecha de fin sean exactamente el mismo día." },
+        new { Id = "FECHA_DIA_SEMANA", Nombre = "Día de la Semana", Desc = "Restringe la solicitud a un día concreto (ej. Solo se puede pedir un Lunes)." },
+        new { Id = "AMOUNT_DEBE_SER_CERO", Nombre = "Cantidad Cero", Desc = "Obliga a que el campo AmountInHours sea exactamente 0." },
+        new { Id = "HORA_INICIO_OBLIGATORIA", Nombre = "Hora de Inicio Obligatoria", Desc = "Falla si el empleado no especifica una hora de inicio." },
+        new { Id = "HORA_INICIO_NO_REQUERIDA", Nombre = "Sin Hora de Inicio", Desc = "Falla si el empleado introduce una hora de inicio (no debería indicarla)." },
+        new { Id = "AMOUNT_MAX_HORAS", Nombre = "Máximo de Horas", Desc = "Limita la cantidad de horas (AmountInHours) a un tope especificado." },
+        new { Id = "HORA_EN_RANGO", Nombre = "Hora en Rango", Desc = "Asegura que la hora de inicio caiga dentro de un horario específico (ej. 08:00 a 15:00)." },
+        new { Id = "HORA_EN_RANGO_NOCTURNO", Nombre = "Hora en Rango Nocturno", Desc = "Garantiza que la hora de inicio pertenezca a un turno de noche." },
+        new { Id = "FIN_SEMANA_REQUIERE_FESTIVO", Nombre = "Fin de Semana / Festivo", Desc = "Si la fecha es Sábado/Domingo, exige que el subtipo esté marcado como Festivo o Fin de Semana." },
+        new { Id = "FESTIVO_EN_DIA_LABORAL", Nombre = "Festivo en Día Laboral", Desc = "Impide usar un subtipo 'Festivo' si la fecha cae entre Lunes y Viernes." }
+    };
+
+    // Categorías estáticas extraídas de ParsearCategoriaFallback
+    var categoriasValidas = new[] {
+        "ON_CALL", "INTERVENCION", "SERV_TIME", "HORAS_EXTRA", "EXTENSION_SERVICIO", "NOCTURNIDAD", "AUSENCIA"
+    };
+}
+
+<style>
+    #modalWizardCategoria .modal-dialog { height: calc(100vh - 1rem); max-height: calc(100vh - 1rem); margin: 0.5rem auto; }
+    #modalWizardCategoria .modal-content { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+    #modalWizardCategoria #wizardCatForm { display: flex; flex-direction: column; flex: 1 1 auto; overflow: hidden; }
+    #modalWizardCategoria .modal-body { overflow-y: auto; flex: 1 1 auto; }
+    .wiz-radio-label { transition: all 0.2s ease; border-width: 2px !important; text-align: left; }
+    .btn-check:checked + .wiz-radio-label { border-color: #0d6efd !important; background-color: #f8f9fa; transform: translateY(-2px); box-shadow: 0 .125rem .25rem rgba(0,0,0,.075); }
+    .btn-check:hover + .wiz-radio-label { border-color: #a5c8fd; }
+</style>
+
+<div class="modal fade" id="modalWizardCategoria" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <!-- Fíjate que el action apunta a CrearCategoria -->
+      <form asp-action="CrearCategoria" method="post" class="form-ajax form-crear" id="wizardCatForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="Activa" value="true" />
+
+        <div class="modal-header bg-primary text-white flex-shrink-0">
+          <h5 class="modal-title"><i class="bi bi-tags me-2"></i>Crear regla de Categoría — paso <span id="wizCatStepLabel">1</span>/3</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+
+        <div class="px-4 pt-3 flex-shrink-0">
+          <div class="progress" style="height: 6px;">
+            <div id="wizCatProgress" class="progress-bar bg-primary" style="width: 33%;"></div>
+          </div>
+        </div>
+
+        <div class="modal-body">
+
+          <!-- PASO 1: Tipo de Validación -->
+          <div class="wiz-cat-step" data-step="1">
+            <h6 class="mb-3"><i class="bi bi-list-check me-1"></i>1. ¿Qué tipo de regla quieres aplicar?</h6>
+            <div class="row g-2">
+              @foreach (var tipo in tiposCategoria)
+              {
+                  <div class="col-md-6">
+                      <input type="radio" class="btn-check wiz-cat-tipo" name="TipoValidacion" id="tc-@tipo.Id" value="@tipo.Id" autocomplete="off">
+                      <label class="btn btn-outline-light text-dark border wiz-cat-radio-label w-100 h-100 p-3" for="tc-@tipo.Id">
+                          <div class="fw-bold text-primary mb-1">@tipo.Nombre</div>
+                          <div class="small text-muted" style="line-height: 1.3;">@tipo.Desc</div>
+                      </label>
+                  </div>
+              }
+            </div>
+          </div>
+
+          <!-- PASO 2: Selección de Categoría y Turno -->
+          <div class="wiz-cat-step d-none" data-step="2">
+            <h6 class="mb-3"><i class="bi bi-diagram-3 me-1"></i>2. ¿A qué categoría de subtipos aplica?</h6>
+            <div class="alert alert-info small py-2">
+                <i class="bi bi-info-circle me-1"></i>
+                Las reglas de categoría no se aplican a campos sueltos, sino a grupos enteros de peticiones (ej. Todas las peticiones de Horas Extra).
+            </div>
+            
+            <div class="mb-4">
+              <label class="form-label text-primary fw-bold">Categoría Afectada <span class="text-danger">*</span></label>
+              <select name="Categoria" id="wizCatCategoria" class="form-select form-select-lg" required>
+                  <option value="">-- Elige una Categoría --</option>
+                  @foreach(var cat in categoriasValidas)
+                  {
+                      <option value="@cat">@cat.Replace("_", " ")</option>
+                  }
+              </select>
+            </div>
+            
+            <div class="p-3 bg-light border rounded">
+                <label class="form-label text-muted fw-semibold">Filtro de Turno (Opcional)</label>
+                <p class="small text-muted mb-2">Si quieres que esta regla solo salte para turnos de día o de noche, selecciónalo aquí. Déjalo en "Todos" para que aplique siempre.</p>
+                <select name="AplicaATurno" class="form-select">
+                    <option value="">Todos los turnos (Día y Noche)</option>
+                    <option value="DIA">Solo Turno de Día</option>
+                    <option value="NOCHE">Solo Turno de Noche</option>
+                </select>
+            </div>
+          </div>
+
+          <!-- PASO 3: Parámetros, Descripción y Severidad -->
+          <div class="wiz-cat-step d-none" data-step="3">
+            <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>3. Configuración Final</h6>
+            
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label text-primary fw-bold">Parámetro 1 <span class="small text-muted fw-normal">(Solo si la regla lo necesita)</span></label>
+                    <input type="text" name="Parametro1" id="wizCatParam1" class="form-control" placeholder="Ej: Monday, 8.5, 08:00..." />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-primary">Parámetro 2 <span class="small text-muted fw-normal">(Solo si la regla lo necesita)</span></label>
+                    <input type="text" name="Parametro2" id="wizCatParam2" class="form-control" placeholder="Ej: 15:00..." />
+                </div>
+
+                <div class="col-12 mt-4"><hr /></div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Código Autogenerado</label>
+                    <input type="text" name="Codigo" id="wizCatCodigo" class="form-control bg-light text-muted" readonly tabindex="-1" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Nivel de Severidad <span class="text-danger">*</span></label>
+                    <select name="Severidad" class="form-select">
+                        @foreach(var s in severidades) { <option value="@s">@s</option> }
+                    </select>
+                </div>
+                
+                <div class="col-12 mt-2">
+                    <label class="form-label">Mensaje de Error para el usuario <span class="text-danger">*</span></label>
+                    <textarea name="Descripcion" class="form-control" rows="2" placeholder="Ej: Para peticiones On-Call, la fecha de inicio y fin debe ser la misma." required></textarea>
+                </div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="modal-footer flex-shrink-0 d-flex justify-content-between">
+            <button type="button" class="btn btn-outline-secondary" id="wizCatBackBtn" disabled><i class="bi bi-chevron-left"></i> Atrás</button>
+            <div>
+                <button type="button" class="btn btn-primary" id="wizCatNextBtn" disabled>Siguiente <i class="bi bi-chevron-right"></i></button>
+                <button type="submit" class="btn btn-primary d-none" id="wizCatSubmitBtn"><i class="bi bi-save me-1"></i>Crear Regla de Categoría</button>
+            </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const wizCat = document.getElementById('modalWizardCategoria');
+    if(!wizCat) return;
+
+    let step = 1;
+    const maxSteps = 3;
+    const stepLabel = document.getElementById('wizCatStepLabel');
+    const progress = document.getElementById('wizCatProgress');
+    const btnNext = document.getElementById('wizCatNextBtn');
+    const btnBack = document.getElementById('wizCatBackBtn');
+    const btnSub = document.getElementById('wizCatSubmitBtn');
+    const selectCat = document.getElementById('wizCatCategoria');
+
+    // Función para generar un código (CAT-XXXX)
+    function generarCodigoCat() {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let result = '';
+        for (let i = 0; i < 4; i++) {
+            result += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return `CAT-${result}`;
+    }
+
+    wizCat.querySelectorAll('.wiz-cat-tipo').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            btnNext.disabled = false;
+            document.getElementById('wizCatCodigo').value = generarCodigoCat();
+            
+            // Lógica para ayudar al usuario con los parámetros
+            const tipo = e.target.value;
+            const param1 = document.getElementById('wizCatParam1');
+            const param2 = document.getElementById('wizCatParam2');
+            
+            if(tipo === 'FECHA_DIA_SEMANA') {
+                param1.placeholder = "Ej: Monday, Tuesday, Friday...";
+                param1.required = true;
+            } else if (tipo === 'AMOUNT_MAX_HORAS') {
+                param1.placeholder = "Ej: 8, 12.5...";
+                param1.required = true;
+            } else if (tipo.includes('RANGO')) {
+                param1.placeholder = "Hora Inicio (Ej: 08:00)";
+                param2.placeholder = "Hora Fin (Ej: 15:00)";
+                param1.required = true;
+            } else {
+                param1.placeholder = "No necesario para esta regla";
+                param2.placeholder = "No necesario para esta regla";
+                param1.required = false;
+            }
+        });
+    });
+
+    selectCat.addEventListener('change', function(e) {
+        if(e.target.value) {
+            btnNext.disabled = false;
+        } else {
+            btnNext.disabled = true;
+        }
+    });
+
+    const renderStep = () => {
+        wizCat.querySelectorAll('.wiz-cat-step').forEach(s => s.classList.toggle('d-none', parseInt(s.dataset.step) !== step));
+        stepLabel.textContent = step;
+        progress.style.width = `${(step/maxSteps)*100}%`;
+        
+        btnBack.disabled = (step === 1);
+        btnNext.classList.toggle('d-none', step === maxSteps);
+        btnSub.classList.toggle('d-none', step !== maxSteps);
+
+        if (step === 1 && !wizCat.querySelector('.wiz-cat-tipo:checked')) btnNext.disabled = true;
+        if (step === 2 && !selectCat.value) btnNext.disabled = true;
+        if (step === 3) btnNext.disabled = false; 
+    };
+
+    btnNext.addEventListener('click', () => { if (step < maxSteps) { step++; renderStep(); } });
+    btnBack.addEventListener('click', () => { if (step > 1) { step--; renderStep(); } });
+
+    wizCat.addEventListener('hidden.bs.modal', () => {
+        document.getElementById('wizardCatForm').reset();
+        wizCat.querySelectorAll('.btn-check').forEach(r => r.checked = false);
+        document.getElementById('wizCatCodigo').value = ''; 
+        step = 1; 
+        btnNext.disabled = true;
+        renderStep();
+    });
+});
+</script>

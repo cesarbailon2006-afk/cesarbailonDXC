@@ -66,31 +66,6 @@
     }
 
    
-    
-
-    @* Modal con el listado detallado de zombies (oculto por defecto) *@
-    <div class="modal fade" id="modalZombies" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header bg-warning text-dark">
-                    <h5 class="modal-title">
-                        <i class="bi bi-shield-exclamation me-2"></i>Reglas zombie
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="small text-muted">
-                        Filas en BD cuyo <code>TipoValidacion</code> no esta registrado en
-                        <code>TipoReglaMetadata</code>. Posibles causas: INSERT directo en SQL,
-                        rollback parcial, divergencia entre ramas, typos en seeds.
-                    </p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <ul class="nav nav-tabs mb-0" id="reglasTabs" role="tablist">
         <li class="nav-item" role="presentation">
@@ -267,13 +242,20 @@
         <!-- ============================================================ -->
         <!-- PESTANA: REGLAS POR CATEGORIA                                 -->
         <!-- ============================================================ -->
-        <div class="tab-pane fade" id="tab-categoria" role="tabpanel">
-            <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
-                <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorCategoria">@Model.Categoria.Count</span> visibles</small>
-                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearCategoria">
-                    <i class="bi bi-plus-circle me-1"></i>Nueva regla
-                </button>
-            </div>
+       <div class="tab-pane fade" id="tab-categoria" role="tabpanel">
+    <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+        <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorCategoria">@Model.Categoria.Count</span> visibles</small>
+        
+        
+        <div class="btn-group">
+            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardCategoria" title="Asistente paso a paso">
+                <i class="bi bi-magic me-1"></i>Crear guiado
+            </button>
+            <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearCategoria" title="Formulario rápido">
+                <i class="bi bi-plus-circle me-1"></i>Crear rápido
+            </button>
+        </div>
+    </div>
             <div class="table-container" style="border: none; border-radius: 0;">
                 <table class="table table-hover mb-0 align-middle tabla-reglas" data-tabla="categoria" style="width: 100%;">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
@@ -584,7 +566,8 @@
 @await Html.PartialAsync("_ModalCrearComentario", Model)
 
 <!-- Wizard guiado para reglas generales (alternativa al modal clasico) -->
-@await Html.PartialAsync("_WizardCrearGeneral", Model)
+@await Html.PartialAsync("_WizardCrearGeneral", Model)m
+@await Html.PartialAsync("_WizardCrearCategoria", Model)
 
 <!-- Contenedor de toasts para feedback de las acciones AJAX -->
 <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;" id="toasts-container"></div>
