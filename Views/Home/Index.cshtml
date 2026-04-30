@@ -1,8 +1,285 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@model ProyectoExcel.Models.DashboardViewModel
+@{
+    ViewData["Title"] = "Inicio";
+    var saludoHora = DateTime.Now.Hour;
+    var saludo = saludoHora < 12 ? "Buenos dias" : saludoHora < 20 ? "Buenas tardes" : "Buenas noches";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="container-fluid mt-2">
+
+    <div class="hero-card mb-4">
+        <div class="hero-content">
+            <div>
+                <small class="hero-eyebrow">DASHBOARD</small>
+                <h2 class="hero-title mb-1">@saludo, @Model.ManagerName</h2>
+                <p class="hero-sub mb-0">Resumen del estado actual de tu sistema de validacion.</p>
+            </div>
+            <div class="hero-actions">
+                <a asp-controller="CargarExcel" asp-action="Index" class="btn btn-light btn-lg">
+                    <i class="bi bi-upload me-1"></i>Cargar Excel
+                </a>
+                <a asp-controller="SolicitudesPendientes" asp-action="Index" class="btn btn-outline-light btn-lg">
+                    <i class="bi bi-clock-history me-1"></i>Ver pendientes
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-3 col-md-6">
+            <div class="kpi-card kpi-purple">
+                <div class="kpi-icon"><i class="bi bi-file-earmark-check"></i></div>
+                <div class="kpi-body">
+                    <small>Solicitudes totales</small>
+                    <h3>@Model.TotalSolicitudes.ToString("N0")</h3>
+                    <span class="text-muted">@Model.TotalEmpleados empleados &middot; @Model.TotalManagers managers</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="kpi-card kpi-green">
+                <div class="kpi-icon"><i class="bi bi-check-circle"></i></div>
+                <div class="kpi-body">
+                    <small>Validadas</small>
+                    <h3>@Model.SolicitudesValidadas.ToString("N0") <span class="kpi-pct">@Model.PorcentajeValidacion%</span></h3>
+                    <div class="progress mt-1" style="height: 4px;">
+                        <div class="progress-bar bg-success" style="width: @Model.PorcentajeValidacion%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="kpi-card kpi-amber">
+                <div class="kpi-icon"><i class="bi bi-hourglass-split"></i></div>
+                <div class="kpi-body">
+                    <small>Pendientes</small>
+                    <h3>@Model.SolicitudesPendientes.ToString("N0")</h3>
+                    <span class="text-muted">Por revisar o validar</span>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+            <div class="kpi-card kpi-blue">
+                <div class="kpi-icon"><i class="bi bi-sliders"></i></div>
+                <div class="kpi-body">
+                    <small>Reglas activas</small>
+                    <h3>@Model.ReglasActivas / @Model.ReglasTotales <span class="kpi-pct">@Model.PorcentajeReglasActivas%</span></h3>
+                    <span class="text-muted">@Model.AuditoriaUltimas24h cambios en 24h</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0"><i class="bi bi-lightning-charge me-2"></i>Accesos rapidos</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row g-2">
+                        <div class="col-sm-6 col-md-4">
+                            <a asp-controller="CargarExcel" asp-action="Index" class="quick-link">
+                                <i class="bi bi-file-earmark-arrow-up"></i>
+                                <span>Cargar Excel</span>
+                                <small>Procesar nuevas solicitudes</small>
+                            </a>
+                        </div>
+                        <div class="col-sm-6 col-md-4">
+                            <a asp-controller="SolicitudesPendientes" asp-action="Index" class="quick-link">
+                                <i class="bi bi-clock-history"></i>
+                                <span>Solicitudes Pendientes</span>
+                                <small>Validar antes de aprobar</small>
+                            </a>
+                        </div>
+                        <div class="col-sm-6 col-md-4">
+                            <a asp-controller="Historico" asp-action="Index" class="quick-link">
+                                <i class="bi bi-archive"></i>
+                                <span>Historico</span>
+                                <small>Solicitudes pasadas</small>
+                            </a>
+                        </div>
+                        <div class="col-sm-6 col-md-4">
+                            <a asp-controller="Reglas" asp-action="Index" class="quick-link">
+                                <i class="bi bi-sliders"></i>
+                                <span>Reglas</span>
+                                <small>CRUD del motor de validacion</small>
+                            </a>
+                        </div>
+                        <div class="col-sm-6 col-md-4">
+                            <a asp-controller="Estadisticas" asp-action="Index" class="quick-link">
+                                <i class="bi bi-graph-up"></i>
+                                <span>Estadisticas</span>
+                                <small>Empleados, empresas, horas</small>
+                            </a>
+                        </div>
+                        <div class="col-sm-6 col-md-4">
+                            <div class="quick-link quick-link-info">
+                                <i class="bi bi-shield-check"></i>
+                                <span>Sesion</span>
+                                <small>@Model.ManagerName</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-dark text-white">
+                    <h6 class="mb-0"><i class="bi bi-activity me-2"></i>Actividad reciente</h6>
+                </div>
+                <div class="card-body p-0">
+                    <ul class="list-group list-group-flush activity-feed">
+                        @if (!Model.ActividadReciente.Any())
+                        {
+                            <li class="list-group-item text-center text-muted py-4">Sin actividad registrada todavia.</li>
+                        }
+                        else
+                        {
+                            @foreach (var ev in Model.ActividadReciente)
+                            {
+                                var dotClass = ev.Accion switch
+                                {
+                                    "CREAR" => "dot-success",
+                                    "ELIMINAR" => "dot-danger",
+                                    "DUPLICAR" => "dot-info",
+                                    _ => "dot-primary"
+                                };
+                                <li class="list-group-item">
+                                    <span class="activity-dot @dotClass"></span>
+                                    <div class="activity-content">
+                                        <div class="d-flex justify-content-between">
+                                            <strong>@ev.Accion</strong>
+                                            <small class="text-muted">@ev.FechaAccion.ToLocalTime().ToString("dd/MM HH:mm")</small>
+                                        </div>
+                                        <small class="text-muted">
+                                            @ev.TablaRegla &middot; @(ev.Codigo ?? "-") &middot; @(ev.ManagerName ?? "sistema")
+                                        </small>
+                                    </div>
+                                </li>
+                            }
+                        }
+                    </ul>
+                </div>
+                @if (Model.ActividadReciente.Any())
+                {
+                    <div class="card-footer text-end bg-light py-2">
+                        <a asp-controller="Reglas" asp-action="Index" class="small text-decoration-none">
+                            Ver toda la auditoria <i class="bi bi-arrow-right"></i>
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
 </div>
+
+@section Styles {
+    <style>
+        .hero-card {
+            background: linear-gradient(135deg, #2d0066 0%, #5200b3 55%, #7b2ff2 100%);
+            border-radius: 20px;
+            padding: 2rem 2.4rem;
+            color: #fff;
+            box-shadow: 0 20px 40px rgba(45, 0, 102, 0.25);
+            position: relative;
+            overflow: hidden;
+        }
+        .hero-card::before {
+            content: '';
+            position: absolute;
+            right: -60px; top: -60px;
+            width: 240px; height: 240px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.18), transparent 70%);
+        }
+        .hero-content { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1.2rem; position: relative; z-index: 1; }
+        .hero-eyebrow { letter-spacing: 2px; opacity: 0.65; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; }
+        .hero-title { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.5px; margin-top: 0.25rem; }
+        .hero-sub { opacity: 0.82; font-size: 0.95rem; }
+        .hero-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+        .hero-actions .btn-light { color: #5200b3; font-weight: 600; }
+        .hero-actions .btn-light:hover { background: #f3edfc; }
+        .hero-actions .btn-outline-light { border-width: 1.5px; font-weight: 600; }
+
+        .kpi-card {
+            background: #fff;
+            border-radius: 16px;
+            padding: 1.2rem 1.4rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            border: 1px solid rgba(0,0,0,0.04);
+            height: 100%;
+        }
+        .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+        .kpi-icon {
+            width: 52px; height: 52px; border-radius: 14px;
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 1.5rem; flex-shrink: 0;
+        }
+        .kpi-purple .kpi-icon { background: linear-gradient(135deg, #5200b3, #7b2ff2); }
+        .kpi-green  .kpi-icon { background: linear-gradient(135deg, #16a34a, #22c55e); }
+        .kpi-amber  .kpi-icon { background: linear-gradient(135deg, #d97706, #f59e0b); }
+        .kpi-blue   .kpi-icon { background: linear-gradient(135deg, #2563eb, #60a5fa); }
+        .kpi-body { flex: 1; min-width: 0; }
+        .kpi-body small { font-size: 0.74rem; color: #777; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+        .kpi-body h3 { font-size: 1.6rem; font-weight: 700; margin: 0.15rem 0; color: #1a1a2e; letter-spacing: -0.5px; }
+        .kpi-pct { font-size: 0.8rem; font-weight: 500; color: #888; margin-left: 0.4rem; }
+        .kpi-body span.text-muted { font-size: 0.78rem; }
+
+        .quick-link {
+            display: block;
+            padding: 1rem 1.1rem;
+            background: #faf8fd;
+            border-radius: 12px;
+            border: 1px solid rgba(82, 0, 179, 0.08);
+            color: #1a1a2e;
+            text-decoration: none;
+            transition: all 0.2s ease;
+            height: 100%;
+        }
+        .quick-link:hover {
+            background: linear-gradient(135deg, #5200b3, #7b2ff2);
+            color: #fff;
+            border-color: transparent;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(82, 0, 179, 0.25);
+        }
+        .quick-link i { font-size: 1.4rem; display: block; margin-bottom: 0.3rem; }
+        .quick-link span { font-weight: 600; font-size: 0.95rem; display: block; }
+        .quick-link small { font-size: 0.78rem; opacity: 0.75; }
+        .quick-link-info { background: #e8f4ff !important; border-color: #cfe2ff !important; pointer-events: none; }
+        .quick-link-info i { color: #2563eb; }
+        .quick-link-info:hover { background: #e8f4ff !important; color: #1a1a2e !important; transform: none; box-shadow: none; }
+
+        .activity-feed .list-group-item {
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+            padding: 0.7rem 1rem;
+            border-left: none;
+            border-right: none;
+        }
+        .activity-dot {
+            width: 10px; height: 10px; border-radius: 50%;
+            flex-shrink: 0; margin-top: 0.45rem;
+        }
+        .dot-success { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,0.2); }
+        .dot-danger  { background: #e74c3c; box-shadow: 0 0 0 3px rgba(231,76,60,0.2); }
+        .dot-info    { background: #60a5fa; box-shadow: 0 0 0 3px rgba(96,165,250,0.2); }
+        .dot-primary { background: #7b2ff2; box-shadow: 0 0 0 3px rgba(123,47,242,0.2); }
+        .activity-content { flex: 1; min-width: 0; }
+        .activity-content strong { font-size: 0.86rem; }
+
+        @@media (max-width: 768px) {
+            .hero-card { padding: 1.4rem; }
+            .hero-title { font-size: 1.4rem; }
+            .kpi-body h3 { font-size: 1.3rem; }
+        }
+    </style>
+}

@@ -7,9 +7,6 @@
     var tipoMensaje = (TempData["TipoMensaje"] as string) ?? "success";
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
 
-    // Helpers locales para renderizar el boton de edicion de parametros.
-    // La clase varia segun si el tipo no usa parametros (deshabilitado),
-    // si es edicion riesgosa (amarillo) o si es rutinario (primary).
     Func<TipoReglaInfo, string> BotonClass = info =>
         !info.UsaAlgunParametro ? "btn btn-outline-secondary btn-sm"
         : info.EsEdicionRiesgosa ? "btn btn-outline-warning btn-sm"
@@ -29,20 +26,37 @@
 
 <div class="container-fluid mt-2">
 
-    <div class="section-header mb-3">
-        <div class="icon" style="background: linear-gradient(135deg, #5200b3, #8b5cf6);">
-            <i class="bi bi-sliders text-white" style="font-size: 1.1rem;"></i>
+    <div class="section-header mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <div class="icon" style="background: linear-gradient(135deg, #5200b3, #8b5cf6);">
+                <i class="bi bi-sliders text-white" style="font-size: 1.1rem;"></i>
+            </div>
+            <div>
+                <h4 class="mb-0">Reglas de Validacion</h4>
+                <small class="text-muted">
+                    @Model.Generales.Count generales &middot; @Model.Categoria.Count por categoria &middot; @Model.Comentarios.Count de comentarios.
+                    Los cambios se aplican inmediatamente al validador.
+                </small>
+            </div>
         </div>
-        <div>
-            <h4>Reglas de Validacion</h4>
-            <small class="text-muted">
-                @Model.Generales.Count reglas generales &middot; @Model.Categoria.Count reglas por categoria.
-                Los cambios se aplican inmediatamente al validador.
-            </small>
+        <div class="d-flex gap-2 flex-wrap">
+            <div class="input-group input-group-sm" style="max-width: 280px;">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" id="buscadorReglas" class="form-control" placeholder="Buscar codigo, campo, descripcion..." autocomplete="off" />
+            </div>
+            <select id="filtroSeveridad" class="form-select form-select-sm" style="max-width: 160px;">
+                <option value="">Todas las severidades</option>
+                <option value="ERROR">Solo ERROR</option>
+                <option value="WARNING">Solo WARNING</option>
+            </select>
+            <select id="filtroEstado" class="form-select form-select-sm" style="max-width: 160px;">
+                <option value="">Activas e inactivas</option>
+                <option value="activa">Solo activas</option>
+                <option value="inactiva">Solo inactivas</option>
+            </select>
         </div>
     </div>
 
-    @* Solo se muestra si venimos de un fallback sin JavaScript *@
     @if (!string.IsNullOrEmpty(mensaje))
     {
         <div class="alert alert-@tipoMensaje alert-dismissible fade show" role="alert">
@@ -51,19 +65,31 @@
         </div>
     }
 
+   
+
     <ul class="nav nav-tabs mb-0" id="reglasTabs" role="tablist">
         <li class="nav-item" role="presentation">
-            <button class="nav-link active" id="tab-generales-btn" data-bs-toggle="tab"
-                    data-bs-target="#tab-generales" type="button" role="tab">
+            <button class="nav-link active" id="tab-generales-btn" data-bs-toggle="tab" data-bs-target="#tab-generales" type="button" role="tab">
                 <i class="bi bi-list-check me-1"></i>Reglas generales
                 <span class="badge bg-secondary ms-1">@Model.Generales.Count</span>
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tab-categoria-btn" data-bs-toggle="tab"
-                    data-bs-target="#tab-categoria" type="button" role="tab">
-                <i class="bi bi-tags me-1"></i>Reglas por categoria
+            <button class="nav-link" id="tab-categoria-btn" data-bs-toggle="tab" data-bs-target="#tab-categoria" type="button" role="tab">
+                <i class="bi bi-tags me-1"></i>Por categoria
                 <span class="badge bg-secondary ms-1">@Model.Categoria.Count</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-comentarios-btn" data-bs-toggle="tab" data-bs-target="#tab-comentarios" type="button" role="tab">
+                <i class="bi bi-chat-left-text me-1"></i>Comentarios
+                <span class="badge bg-secondary ms-1">@Model.Comentarios.Count</span>
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-auditoria-btn" data-bs-toggle="tab" data-bs-target="#tab-auditoria" type="button" role="tab">
+                <i class="bi bi-clock-history me-1"></i>Auditoria
+                <span class="badge bg-secondary ms-1">@Model.Auditoria.Count</span>
             </button>
         </li>
     </ul>
@@ -74,203 +100,139 @@
         <!-- PESTANA: REGLAS GENERALES                                    -->
         <!-- ============================================================ -->
         <div class="tab-pane fade show active" id="tab-generales" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+                <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorGenerales">@Model.Generales.Count</span> visibles</small>
+                @* Modo hibrido: dos botones para crear. El guiado abre el wizard
+                   con los 6 pasos; el rapido abre el modal clasico (formulario plano). *@
+                <div class="btn-group">
+                    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardGeneral"
+                            title="Asistente paso a paso (recomendado)">
+                        <i class="bi bi-magic me-1"></i>Crear guiado
+                    </button>
+                    <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearGeneral"
+                            title="Formulario completo en una sola pantalla">
+                        <i class="bi bi-plus-circle me-1"></i>Crear rápido
+                    </button>
+                </div>
+            </div>
             <div class="table-container" style="border: none; border-radius: 0;">
-                <table class="table table-hover mb-0 text-nowrap align-middle">
+                <table class="table table-hover mb-0 text-nowrap align-middle tabla-reglas" data-tabla="general">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
+                            <th style="width: 36px;" title="Arrastrar para reordenar"></th>
                             <th style="width: 80px;">Estado</th>
                             <th>Codigo</th>
                             <th>Campo</th>
-                            <th>Tipo de validacion</th>
+                            <th>Tipo</th>
                             <th>Descripcion</th>
                             <th style="width: 140px;">Severidad</th>
                             <th>Parametros</th>
-                            <th style="width: 80px;">Accion</th>
+                            <th style="width: 160px;">Acciones</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        @if (Model.Generales.Any())
+                    <tbody class="tbody-sortable" data-endpoint="@Url.Action("ReordenarGenerales")">
+                        @foreach (var regla in Model.Generales)
                         {
-                            foreach (var regla in Model.Generales)
-                            {
-                                var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
-                                var bloqueada = TipoReglaMetadata.EsBloqueada(regla.Codigo, info);
-                                // Texto formateado para la celda "Parametros":
-                                // traduce valores a etiquetas si el tipo tiene OpcionesP1/P2,
-                                // omite parametros no usados y devuelve "-" si no hay nada.
-                                var parametros = TipoReglaMetadata.FormatearParametros(info, regla.Parametro1, regla.Parametro2);
+                            var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
+                            var bloqueada = TipoReglaMetadata.EsBloqueada(regla.Codigo, info);
+                            var parametros = TipoReglaMetadata.FormatearParametros(info, regla.Parametro1, regla.Parametro2);
 
-                                <tr data-regla-id="@regla.IdRegla" data-regla-tipo="general"
-                                    class="fila-regla @(regla.Activa ? "" : "table-secondary text-muted")">
-                                    <td>
-                                        <form asp-action="ToggleGeneral" method="post" class="form-ajax form-toggle d-inline">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="id" value="@regla.IdRegla" />
-                                            <input type="hidden" name="activa" value="@((!regla.Activa).ToString().ToLower())" />
-                                            <div class="form-check form-switch mb-0">
-                                                <input class="form-check-input toggle-regla" type="checkbox" role="switch"
-                                                       @(regla.Activa ? "checked" : "")
-                                                       @(bloqueada ? "disabled" : "")
-                                                       title="@(bloqueada ? "Regla bloqueada" : (regla.Activa ? "Desactivar" : "Activar"))" />
-                                            </div>
-                                        </form>
-                                    </td>
-                                    <td>
-                                        <strong>@regla.Codigo</strong>
+                            <tr data-regla-id="@regla.IdRegla" data-regla-tipo="general"
+                                data-severidad="@regla.Severidad" data-activa="@regla.Activa.ToString().ToLower()"
+                                data-search="@($"{regla.Codigo} {regla.Campo} {regla.TipoValidacion} {regla.Descripcion}".ToLower())"
+                                class="fila-regla @(regla.Activa ? "" : "table-secondary text-muted")">
+                                <td class="drag-handle @(bloqueada ? "drag-disabled" : "")" title="@(bloqueada ? "Regla bloqueada" : "Arrastra para reordenar")">
+                                    <i class="bi bi-grip-vertical text-muted"></i>
+                                </td>
+                                <td>
+                                    <form asp-action="ToggleGeneral" method="post" class="form-ajax form-toggle d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@regla.IdRegla" />
+                                        <input type="hidden" name="activa" value="@((!regla.Activa).ToString().ToLower())" />
+                                        <div class="form-check form-switch mb-0">
+                                            <input class="form-check-input toggle-regla" type="checkbox" role="switch"
+                                                   @(regla.Activa ? "checked" : "") @(bloqueada ? "disabled" : "")
+                                                   title="@(bloqueada ? "Regla bloqueada" : (regla.Activa ? "Desactivar" : "Activar"))" />
+                                        </div>
+                                    </form>
+                                </td>
+                                <td>
+                                    <strong>@regla.Codigo</strong>
+                                    @if (bloqueada)
+                                    {
+                                        <i class="bi bi-lock-fill text-muted ms-1" title="Regla bloqueada para edicion"></i>
+                                    }
+                                </td>
+                                <td>@regla.Campo</td>
+                                <td><code>@regla.TipoValidacion</code></td>
+                                <td class="text-wrap" style="white-space: normal; max-width: 360px;">@regla.Descripcion</td>
+                                <td>
+                                    <form asp-action="SeveridadGeneral" method="post" class="form-ajax form-severidad d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@regla.IdRegla" />
+                                        <select name="severidad" class="form-select form-select-sm severidad-selector"
+                                                data-valor-original="@regla.Severidad" title="@(bloqueada ? "Regla bloqueada" : "Cambiar severidad")"
+                                                @(bloqueada ? "disabled" : "")>
+                                            @foreach (var sev in severidades)
+                                            {
+                                                <option value="@sev" selected="@(string.Equals(regla.Severidad, sev, StringComparison.OrdinalIgnoreCase))">@sev</option>
+                                            }
+                                        </select>
+                                    </form>
+                                </td>
+                                <td class="celda-parametros">@parametros</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm" role="group">
                                         @if (bloqueada)
                                         {
-                                            <i class="bi bi-lock-fill text-muted ms-1" title="Regla bloqueada para edicion"></i>
-                                        }
-                                    </td>
-                                    <td>@regla.Campo</td>
-                                    <td><code>@regla.TipoValidacion</code></td>
-                                    <td class="text-wrap" style="white-space: normal; max-width: 360px;">@regla.Descripcion</td>
-                                    <td>
-                                        <form asp-action="SeveridadGeneral" method="post" class="form-ajax form-severidad d-inline">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="id" value="@regla.IdRegla" />
-                                            <select name="severidad" class="form-select form-select-sm severidad-selector"
-                                                    data-valor-original="@regla.Severidad" title="@(bloqueada ? "Regla bloqueada" : "Cambiar severidad")"
-                                                    @(bloqueada ? "disabled" : "")>
-                                                @foreach (var sev in severidades)
-                                                {
-                                                    <option value="@sev" selected="@(string.Equals(regla.Severidad, sev, StringComparison.OrdinalIgnoreCase))">
-                                                        @sev
-                                                    </option>
-                                                }
-                                                @if (!severidades.Contains(regla.Severidad, StringComparer.OrdinalIgnoreCase)
-                                                     && !string.IsNullOrWhiteSpace(regla.Severidad))
-                                                {
-                                                    <option value="@regla.Severidad" selected disabled>@regla.Severidad (no editable)</option>
-                                                }
-                                            </select>
-                                        </form>
-                                    </td>
-                                    <td class="celda-parametros">@parametros</td>
-                                    <td>
-                                        @if (bloqueada)
-                                        {
-                                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled
-                                                    title="Regla bloqueada">
+                                            <button type="button" class="btn btn-outline-secondary" disabled title="Regla bloqueada">
                                                 <i class="bi bi-lock-fill"></i>
                                             </button>
                                         }
                                         else
                                         {
-                                            <button type="button" class="@BotonClass(info)"
-                                                    @(info.UsaAlgunParametro ? "" : "disabled")
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#modalParamsGen-@regla.IdRegla"
+                                            <button type="button" class="@BotonClass(info)" @(info.UsaAlgunParametro ? "" : "disabled")
+                                                    data-bs-toggle="modal" data-bs-target="#modalParamsGen-@regla.IdRegla"
                                                     title="@BotonTitle(info)">
                                                 <i class="@BotonIcon(info)"></i>
                                             </button>
+                                            <button type="button" class="btn btn-outline-info btn-duplicar"
+                                                    data-action="@Url.Action("DuplicarGeneral")" data-id="@regla.IdRegla"
+                                                    title="Duplicar">
+                                                <i class="bi bi-files"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-outline-danger btn-eliminar"
+                                                    data-action="@Url.Action("EliminarGeneral")" data-id="@regla.IdRegla"
+                                                    data-codigo="@regla.Codigo" title="Eliminar">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
                                         }
-                                    </td>
-                                </tr>
-
-                                @if (info.UsaAlgunParametro && !bloqueada)
-                                {
-                                    <!-- Modal de edicion de parametros (regla general) -->
-                                    <div class="modal fade" id="modalParamsGen-@regla.IdRegla" tabindex="-1" aria-hidden="true">
-                                        <div class="modal-dialog">
-                                            <div class="modal-content">
-                                                <form asp-action="ParametrosGeneral" method="post"
-                                                      class="form-ajax form-parametros"
-                                                      data-regla-id="@regla.IdRegla" data-regla-tipo="general">
-                                                    @Html.AntiForgeryToken()
-                                                    <input type="hidden" name="id" value="@regla.IdRegla" />
-                                                    <div class="modal-header @(info.EsEdicionRiesgosa ? "bg-warning text-dark" : "bg-dark text-white")">
-                                                        <h5 class="modal-title">
-                                                            <i class="bi bi-pencil-square me-2"></i>
-                                                            Editar parametros &mdash; @regla.Codigo
-                                                        </h5>
-                                                        <button type="button" class="btn-close @(info.EsEdicionRiesgosa ? "" : "btn-close-white")" data-bs-dismiss="modal"></button>
-                                                    </div>
-                                                    <div class="modal-body">
-                                                        <p class="small text-muted mb-3">
-                                                            Tipo: <code>@regla.TipoValidacion</code>.
-                                                            @regla.Descripcion
-                                                        </p>
-                                                        @if (!string.IsNullOrEmpty(info.Advertencia))
-                                                        {
-                                                            <div class="alert alert-warning small py-2 mb-3">
-                                                                <i class="bi bi-exclamation-triangle me-1"></i>
-                                                                <strong>Precaucion:</strong> @info.Advertencia
-                                                            </div>
-                                                        }
-                                                        <div class="mb-3">
-                                                            <label class="form-label">
-                                                                @info.EtiquetaP1
-                                                                @if (!info.UsaParametro1) { <span class="badge bg-secondary ms-1">no usado</span> }
-                                                            </label>
-                                                            @if (info.TieneOpcionesP1 && info.UsaParametro1)
-                                                            {
-                                                                <select name="parametro1" class="form-select">
-                                                                    @foreach (var opcion in info.OpcionesP1!)
-                                                                    {
-                                                                        <option value="@opcion.Valor" selected="@(string.Equals(regla.Parametro1, opcion.Valor, StringComparison.OrdinalIgnoreCase))">
-                                                                            @opcion.Etiqueta
-                                                                        </option>
-                                                                    }
-                                                                    @if (!string.IsNullOrWhiteSpace(regla.Parametro1)
-                                                                         && !info.OpcionesP1!.Any(o => string.Equals(o.Valor, regla.Parametro1, StringComparison.OrdinalIgnoreCase)))
-                                                                    {
-                                                                        <option value="@regla.Parametro1" selected disabled>@regla.Parametro1 (valor heredado)</option>
-                                                                    }
-                                                                </select>
-                                                            }
-                                                            else
-                                                            {
-                                                                <input type="text" name="parametro1" class="form-control"
-                                                                       value="@regla.Parametro1" placeholder="@info.PlaceholderP1"
-                                                                       @(info.UsaParametro1 ? "" : "disabled") />
-                                                            }
-                                                        </div>
-                                                        <div class="mb-3">
-                                                            <label class="form-label">
-                                                                @info.EtiquetaP2
-                                                                @if (!info.UsaParametro2) { <span class="badge bg-secondary ms-1">no usado</span> }
-                                                            </label>
-                                                            @if (info.TieneOpcionesP2 && info.UsaParametro2)
-                                                            {
-                                                                <select name="parametro2" class="form-select">
-                                                                    @foreach (var opcion in info.OpcionesP2!)
-                                                                    {
-                                                                        <option value="@opcion.Valor" selected="@(string.Equals(regla.Parametro2, opcion.Valor, StringComparison.OrdinalIgnoreCase))">
-                                                                            @opcion.Etiqueta
-                                                                        </option>
-                                                                    }
-                                                                    @if (!string.IsNullOrWhiteSpace(regla.Parametro2)
-                                                                         && !info.OpcionesP2!.Any(o => string.Equals(o.Valor, regla.Parametro2, StringComparison.OrdinalIgnoreCase)))
-                                                                    {
-                                                                        <option value="@regla.Parametro2" selected disabled>@regla.Parametro2 (valor heredado)</option>
-                                                                    }
-                                                                </select>
-                                                            }
-                                                            else
-                                                            {
-                                                                <input type="text" name="parametro2" class="form-control"
-                                                                       value="@regla.Parametro2" placeholder="@info.PlaceholderP2"
-                                                                       @(info.UsaParametro2 ? "" : "disabled") />
-                                                            }
-                                                        </div>
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                                                        <button type="submit" class="@(info.EsEdicionRiesgosa ? "btn btn-warning" : "btn btn-primary")">
-                                                            <i class="bi bi-save me-1"></i>Guardar
-                                                        </button>
-                                                    </div>
-                                                </form>
-                                            </div>
-                                        </div>
                                     </div>
-                                }
+                                </td>
+                            </tr>
+
+                            @if (info.UsaAlgunParametro && !bloqueada)
+                            {
+                                @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
+                                {
+                                    ModalId = $"modalParamsGen-{regla.IdRegla}",
+                                    IdRegla = regla.IdRegla,
+                                    ReglaTipoData = "general",
+                                    Codigo = regla.Codigo,
+                                    TipoValidacion = regla.TipoValidacion,
+                                    Descripcion = regla.Descripcion,
+                                    Parametro1 = regla.Parametro1,
+                                    Parametro2 = regla.Parametro2,
+                                    Info = info,
+                                    ActionUrl = Url.Action("ParametrosGeneral")!,
+                                    ExtraHiddenName = null,
+                                    ExtraHiddenValue = null
+                                })
                             }
                         }
-                        else
+                        @if (!Model.Generales.Any())
                         {
-                            <tr><td colspan="8" class="text-center text-muted py-4">Sin reglas registradas.</td></tr>
+                            <tr class="sin-datos"><td colspan="9" class="text-center text-muted py-4">Sin reglas registradas.</td></tr>
                         }
                     </tbody>
                 </table>
@@ -280,226 +242,371 @@
         <!-- ============================================================ -->
         <!-- PESTANA: REGLAS POR CATEGORIA                                 -->
         <!-- ============================================================ -->
-        <div class="tab-pane fade" id="tab-categoria" role="tabpanel">
+       <div class="tab-pane fade" id="tab-categoria" role="tabpanel">
+    <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+        <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorCategoria">@Model.Categoria.Count</span> visibles</small>
+        
+        
+        <div class="btn-group">
+            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardCategoria" title="Asistente paso a paso">
+                <i class="bi bi-magic me-1"></i>Crear guiado
+            </button>
+            <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearCategoria" title="Formulario rápido">
+                <i class="bi bi-plus-circle me-1"></i>Crear rápido
+            </button>
+        </div>
+    </div>
             <div class="table-container" style="border: none; border-radius: 0;">
-                <table class="table table-hover mb-0 text-nowrap align-middle">
+                <table class="table table-hover mb-0 align-middle tabla-reglas" data-tabla="categoria" style="width: 100%;">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
-                            <th style="width: 80px;">Estado</th>
+                            <th style="width: 36px;"></th>
+                            <th style="width: 70px;">Estado</th>
                             <th>Codigo</th>
                             <th>Categoria</th>
-                            <th>Tipo de validacion</th>
+                            <th>Tipo</th>
                             <th>Descripcion</th>
-                            <th style="width: 140px;">Severidad</th>
-                            <th>Turno</th>
+                            <th style="width: 120px;">Severidad</th>
+                            <th style="width: 90px;">Turno</th>
                             <th>Parametros</th>
-                            <th style="width: 80px;">Accion</th>
+                            <th style="width: 160px;">Acciones</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        @if (Model.Categoria.Any())
+                    <tbody class="tbody-sortable" data-endpoint="@Url.Action("ReordenarCategorias")">
+                        @foreach (var regla in Model.Categoria)
                         {
-                            foreach (var regla in Model.Categoria)
-                            {
-                                var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
-                                var bloqueada = TipoReglaMetadata.EsBloqueada(regla.Codigo, info);
-                                // Texto formateado para la celda "Parametros":
-                                // traduce valores a etiquetas si el tipo tiene OpcionesP1/P2,
-                                // omite parametros no usados y devuelve "-" si no hay nada.
-                                var parametros = TipoReglaMetadata.FormatearParametros(info, regla.Parametro1, regla.Parametro2);
+                            var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
+                            var bloqueada = TipoReglaMetadata.EsBloqueada(regla.Codigo, info);
+                            var parametros = TipoReglaMetadata.FormatearParametros(info, regla.Parametro1, regla.Parametro2);
 
-                                <tr data-regla-id="@regla.IdReglaCategoria" data-regla-tipo="categoria"
-                                    class="fila-regla @(regla.Activa ? "" : "table-secondary text-muted")">
-                                    <td>
-                                        <form asp-action="ToggleCategoria" method="post" class="form-ajax form-toggle d-inline">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="id" value="@regla.IdReglaCategoria" />
-                                            <input type="hidden" name="activa" value="@((!regla.Activa).ToString().ToLower())" />
-                                            <input type="hidden" name="categoria" value="@regla.Categoria" />
-                                            <div class="form-check form-switch mb-0">
-                                                <input class="form-check-input toggle-regla" type="checkbox" role="switch"
-                                                       @(regla.Activa ? "checked" : "")
-                                                       @(bloqueada ? "disabled" : "")
-                                                       title="@(bloqueada ? "Regla bloqueada" : (regla.Activa ? "Desactivar" : "Activar"))" />
-                                            </div>
-                                        </form>
-                                    </td>
-                                    <td>
-                                        <strong>@regla.Codigo</strong>
+                            <tr data-regla-id="@regla.IdReglaCategoria" data-regla-tipo="categoria"
+                                data-severidad="@regla.Severidad" data-activa="@regla.Activa.ToString().ToLower()"
+                                data-search="@($"{regla.Codigo} {regla.Categoria} {regla.TipoValidacion} {regla.Descripcion}".ToLower())"
+                                class="fila-regla @(regla.Activa ? "" : "table-secondary text-muted")">
+                                <td class="drag-handle @(bloqueada ? "drag-disabled" : "")"><i class="bi bi-grip-vertical text-muted"></i></td>
+                                <td>
+                                    <form asp-action="ToggleCategoria" method="post" class="form-ajax form-toggle d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@regla.IdReglaCategoria" />
+                                        <input type="hidden" name="activa" value="@((!regla.Activa).ToString().ToLower())" />
+                                        <input type="hidden" name="categoria" value="@regla.Categoria" />
+                                        <div class="form-check form-switch mb-0">
+                                            <input class="form-check-input toggle-regla" type="checkbox" role="switch"
+                                                   @(regla.Activa ? "checked" : "") @(bloqueada ? "disabled" : "") />
+                                        </div>
+                                    </form>
+                                </td>
+                                <td>
+                                    <strong>@regla.Codigo</strong>
+                                    @if (bloqueada)
+                                    {
+                                        <i class="bi bi-lock-fill text-muted ms-1"></i>
+                                    }
+                                </td>
+                                <td><span class="badge bg-primary">@regla.Categoria</span></td>
+                                <td><code>@regla.TipoValidacion</code></td>
+                                <td class="text-wrap" style="white-space: normal; max-width: 320px;">@regla.Descripcion</td>
+                                <td>
+                                    <form asp-action="SeveridadCategoria" method="post" class="form-ajax form-severidad d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@regla.IdReglaCategoria" />
+                                        <input type="hidden" name="categoria" value="@regla.Categoria" />
+                                        <select name="severidad" class="form-select form-select-sm severidad-selector"
+                                                data-valor-original="@regla.Severidad" @(bloqueada ? "disabled" : "")>
+                                            @foreach (var sev in severidades)
+                                            {
+                                                <option value="@sev" selected="@(string.Equals(regla.Severidad, sev, StringComparison.OrdinalIgnoreCase))">@sev</option>
+                                            }
+                                        </select>
+                                    </form>
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(regla.AplicaATurno) ? "Todos" : regla.AplicaATurno)</td>
+                                <td class="celda-parametros">@parametros</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm" role="group">
                                         @if (bloqueada)
                                         {
-                                            <i class="bi bi-lock-fill text-muted ms-1" title="Regla bloqueada para edicion"></i>
-                                        }
-                                    </td>
-                                    <td><span class="badge bg-primary">@regla.Categoria</span></td>
-                                    <td><code>@regla.TipoValidacion</code></td>
-                                    <td class="text-wrap" style="white-space: normal; max-width: 320px;">@regla.Descripcion</td>
-                                    <td>
-                                        <form asp-action="SeveridadCategoria" method="post" class="form-ajax form-severidad d-inline">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="id" value="@regla.IdReglaCategoria" />
-                                            <input type="hidden" name="categoria" value="@regla.Categoria" />
-                                            <select name="severidad" class="form-select form-select-sm severidad-selector"
-                                                    data-valor-original="@regla.Severidad" title="@(bloqueada ? "Regla bloqueada" : "Cambiar severidad")"
-                                                    @(bloqueada ? "disabled" : "")>
-                                                @foreach (var sev in severidades)
-                                                {
-                                                    <option value="@sev" selected="@(string.Equals(regla.Severidad, sev, StringComparison.OrdinalIgnoreCase))">
-                                                        @sev
-                                                    </option>
-                                                }
-                                                @if (!severidades.Contains(regla.Severidad, StringComparer.OrdinalIgnoreCase)
-                                                     && !string.IsNullOrWhiteSpace(regla.Severidad))
-                                                {
-                                                    <option value="@regla.Severidad" selected disabled>@regla.Severidad (no editable)</option>
-                                                }
-                                            </select>
-                                        </form>
-                                    </td>
-                                    <td>@(string.IsNullOrWhiteSpace(regla.AplicaATurno) ? "Todos" : regla.AplicaATurno)</td>
-                                    <td class="celda-parametros">@parametros</td>
-                                    <td>
-                                        @if (bloqueada)
-                                        {
-                                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled
-                                                    title="Regla bloqueada">
-                                                <i class="bi bi-lock-fill"></i>
-                                            </button>
+                                            <button type="button" class="btn btn-outline-secondary" disabled><i class="bi bi-lock-fill"></i></button>
                                         }
                                         else
                                         {
-                                            <button type="button" class="@BotonClass(info)"
-                                                    @(info.UsaAlgunParametro ? "" : "disabled")
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#modalParamsCat-@regla.IdReglaCategoria"
-                                                    title="@BotonTitle(info)">
-                                                <i class="@BotonIcon(info)"></i>
+                                            <button type="button" class="@BotonClass(info)" @(info.UsaAlgunParametro ? "" : "disabled")
+                                                    data-bs-toggle="modal" data-bs-target="#modalParamsCat-@regla.IdReglaCategoria"
+                                                    title="@BotonTitle(info)"><i class="@BotonIcon(info)"></i></button>
+                                            <button type="button" class="btn btn-outline-info btn-duplicar"
+                                                    data-action="@Url.Action("DuplicarCategoria")" data-id="@regla.IdReglaCategoria" title="Duplicar">
+                                                <i class="bi bi-files"></i>
                                             </button>
+                                            <button type="button" class="btn btn-outline-danger btn-eliminar"
+                                                    data-action="@Url.Action("EliminarCategoria")" data-id="@regla.IdReglaCategoria"
+                                                    data-codigo="@regla.Codigo" title="Eliminar"><i class="bi bi-trash"></i></button>
                                         }
-                                    </td>
-                                </tr>
-
-                                @if (info.UsaAlgunParametro && !bloqueada)
-                                {
-                                    <!-- Modal de edicion de parametros (regla de categoria) -->
-                                    <div class="modal fade" id="modalParamsCat-@regla.IdReglaCategoria" tabindex="-1" aria-hidden="true">
-                                        <div class="modal-dialog">
-                                            <div class="modal-content">
-                                                <form asp-action="ParametrosCategoria" method="post"
-                                                      class="form-ajax form-parametros"
-                                                      data-regla-id="@regla.IdReglaCategoria" data-regla-tipo="categoria">
-                                                    @Html.AntiForgeryToken()
-                                                    <input type="hidden" name="id" value="@regla.IdReglaCategoria" />
-                                                    <input type="hidden" name="categoria" value="@regla.Categoria" />
-                                                    <div class="modal-header @(info.EsEdicionRiesgosa ? "bg-warning text-dark" : "bg-dark text-white")">
-                                                        <h5 class="modal-title">
-                                                            <i class="bi bi-pencil-square me-2"></i>
-                                                            Editar parametros &mdash; @regla.Codigo
-                                                        </h5>
-                                                        <button type="button" class="btn-close @(info.EsEdicionRiesgosa ? "" : "btn-close-white")" data-bs-dismiss="modal"></button>
-                                                    </div>
-                                                    <div class="modal-body">
-                                                        <p class="small text-muted mb-3">
-                                                            Categoria <strong>@regla.Categoria</strong>, tipo <code>@regla.TipoValidacion</code>.
-                                                            @regla.Descripcion
-                                                        </p>
-                                                        @if (!string.IsNullOrEmpty(info.Advertencia))
-                                                        {
-                                                            <div class="alert alert-warning small py-2 mb-3">
-                                                                <i class="bi bi-exclamation-triangle me-1"></i>
-                                                                <strong>Precaucion:</strong> @info.Advertencia
-                                                            </div>
-                                                        }
-                                                        <div class="mb-3">
-                                                            <label class="form-label">
-                                                                @info.EtiquetaP1
-                                                                @if (!info.UsaParametro1) { <span class="badge bg-secondary ms-1">no usado</span> }
-                                                            </label>
-                                                            @if (info.TieneOpcionesP1 && info.UsaParametro1)
-                                                            {
-                                                                <select name="parametro1" class="form-select">
-                                                                    @foreach (var opcion in info.OpcionesP1!)
-                                                                    {
-                                                                        <option value="@opcion.Valor" selected="@(string.Equals(regla.Parametro1, opcion.Valor, StringComparison.OrdinalIgnoreCase))">
-                                                                            @opcion.Etiqueta
-                                                                        </option>
-                                                                    }
-                                                                    @if (!string.IsNullOrWhiteSpace(regla.Parametro1)
-                                                                         && !info.OpcionesP1!.Any(o => string.Equals(o.Valor, regla.Parametro1, StringComparison.OrdinalIgnoreCase)))
-                                                                    {
-                                                                        <option value="@regla.Parametro1" selected disabled>@regla.Parametro1 (valor heredado)</option>
-                                                                    }
-                                                                </select>
-                                                            }
-                                                            else
-                                                            {
-                                                                <input type="text" name="parametro1" class="form-control"
-                                                                       value="@regla.Parametro1" placeholder="@info.PlaceholderP1"
-                                                                       @(info.UsaParametro1 ? "" : "disabled") />
-                                                            }
-                                                        </div>
-                                                        <div class="mb-3">
-                                                            <label class="form-label">
-                                                                @info.EtiquetaP2
-                                                                @if (!info.UsaParametro2) { <span class="badge bg-secondary ms-1">no usado</span> }
-                                                            </label>
-                                                            @if (info.TieneOpcionesP2 && info.UsaParametro2)
-                                                            {
-                                                                <select name="parametro2" class="form-select">
-                                                                    @foreach (var opcion in info.OpcionesP2!)
-                                                                    {
-                                                                        <option value="@opcion.Valor" selected="@(string.Equals(regla.Parametro2, opcion.Valor, StringComparison.OrdinalIgnoreCase))">
-                                                                            @opcion.Etiqueta
-                                                                        </option>
-                                                                    }
-                                                                    @if (!string.IsNullOrWhiteSpace(regla.Parametro2)
-                                                                         && !info.OpcionesP2!.Any(o => string.Equals(o.Valor, regla.Parametro2, StringComparison.OrdinalIgnoreCase)))
-                                                                    {
-                                                                        <option value="@regla.Parametro2" selected disabled>@regla.Parametro2 (valor heredado)</option>
-                                                                    }
-                                                                </select>
-                                                            }
-                                                            else
-                                                            {
-                                                                <input type="text" name="parametro2" class="form-control"
-                                                                       value="@regla.Parametro2" placeholder="@info.PlaceholderP2"
-                                                                       @(info.UsaParametro2 ? "" : "disabled") />
-                                                            }
-                                                        </div>
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                                                        <button type="submit" class="@(info.EsEdicionRiesgosa ? "btn btn-warning" : "btn btn-primary")">
-                                                            <i class="bi bi-save me-1"></i>Guardar
-                                                        </button>
-                                                    </div>
-                                                </form>
-                                            </div>
-                                        </div>
                                     </div>
-                                }
+                                </td>
+                            </tr>
+
+                            @if (info.UsaAlgunParametro && !bloqueada)
+                            {
+                                @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
+                                {
+                                    ModalId = $"modalParamsCat-{regla.IdReglaCategoria}",
+                                    IdRegla = regla.IdReglaCategoria,
+                                    ReglaTipoData = "categoria",
+                                    Codigo = regla.Codigo,
+                                    TipoValidacion = regla.TipoValidacion,
+                                    Descripcion = $"Categoria {regla.Categoria}. {regla.Descripcion}",
+                                    Parametro1 = regla.Parametro1,
+                                    Parametro2 = regla.Parametro2,
+                                    Info = info,
+                                    ActionUrl = Url.Action("ParametrosCategoria")!,
+                                    ExtraHiddenName = "categoria",
+                                    ExtraHiddenValue = regla.Categoria
+                                })
                             }
                         }
-                        else
+                        @if (!Model.Categoria.Any())
                         {
-                            <tr><td colspan="9" class="text-center text-muted py-4">Sin reglas de categoria registradas.</td></tr>
+                            <tr class="sin-datos"><td colspan="10" class="text-center text-muted py-4">Sin reglas de categoria registradas.</td></tr>
                         }
                     </tbody>
                 </table>
             </div>
         </div>
+
+        <!-- ============================================================ -->
+        <!-- PESTANA: REGLAS DE COMENTARIOS                                -->
+        <!-- ============================================================ -->
+        <div class="tab-pane fade" id="tab-comentarios" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+                <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorComentarios">@Model.Comentarios.Count</span> visibles</small>
+                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearComentario">
+                    <i class="bi bi-plus-circle me-1"></i>Nueva regla
+                </button>
+            </div>
+            <div class="table-container" style="border: none; border-radius: 0;">
+                <table class="table table-hover mb-0 align-middle tabla-reglas" data-tabla="comentario" style="width: 100%;">
+                    <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th style="width: 36px;"></th>
+                            <th style="width: 70px;">Estado</th>
+                            <th>Codigo</th>
+                            <th>Campo</th>
+                            <th>Tipo</th>
+                            <th>Descripcion</th>
+                            <th style="width: 120px;">Severidad</th>
+                            <th>Parametros</th>
+                            <th style="width: 160px;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="tbody-sortable" data-endpoint="@Url.Action("ReordenarComentarios")">
+                        @foreach (var regla in Model.Comentarios)
+                        {
+                            var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
+                            var parametros = TipoReglaMetadata.FormatearParametros(info, regla.Parametro1, regla.Parametro2);
+
+                            <tr data-regla-id="@regla.IdReglaComentario" data-regla-tipo="comentario"
+                                data-severidad="@regla.Severidad" data-activa="@regla.Activa.ToString().ToLower()"
+                                data-search="@($"{regla.Codigo} {regla.Campo} {regla.TipoValidacion} {regla.Descripcion}".ToLower())"
+                                class="fila-regla @(regla.Activa ? "" : "table-secondary text-muted")">
+                                <td class="drag-handle"><i class="bi bi-grip-vertical text-muted"></i></td>
+                                <td>
+                                    <form asp-action="ToggleComentario" method="post" class="form-ajax form-toggle d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@regla.IdReglaComentario" />
+                                        <input type="hidden" name="activa" value="@((!regla.Activa).ToString().ToLower())" />
+                                        <div class="form-check form-switch mb-0">
+                                            <input class="form-check-input toggle-regla" type="checkbox" role="switch"
+                                                   @(regla.Activa ? "checked" : "") />
+                                        </div>
+                                    </form>
+                                </td>
+                                <td><strong>@regla.Codigo</strong></td>
+                                <td><code>@regla.Campo</code></td>
+                                <td><code>@regla.TipoValidacion</code></td>
+                                <td class="text-wrap" style="white-space: normal;">@regla.Descripcion</td>
+                                <td>
+                                    <form asp-action="SeveridadComentario" method="post" class="form-ajax form-severidad d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@regla.IdReglaComentario" />
+                                        <select name="severidad" class="form-select form-select-sm severidad-selector"
+                                                data-valor-original="@regla.Severidad">
+                                            @foreach (var sev in severidades)
+                                            {
+                                                <option value="@sev" selected="@(string.Equals(regla.Severidad, sev, StringComparison.OrdinalIgnoreCase))">@sev</option>
+                                            }
+                                        </select>
+                                    </form>
+                                </td>
+                                <td class="celda-parametros">@parametros</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button type="button" class="@BotonClass(info)" @(info.UsaAlgunParametro ? "" : "disabled")
+                                                data-bs-toggle="modal" data-bs-target="#modalParamsCmt-@regla.IdReglaComentario"
+                                                title="@BotonTitle(info)"><i class="@BotonIcon(info)"></i></button>
+                                        <button type="button" class="btn btn-outline-info btn-duplicar"
+                                                data-action="@Url.Action("DuplicarComentario")" data-id="@regla.IdReglaComentario" title="Duplicar">
+                                            <i class="bi bi-files"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger btn-eliminar"
+                                                data-action="@Url.Action("EliminarComentario")" data-id="@regla.IdReglaComentario"
+                                                data-codigo="@regla.Codigo" title="Eliminar"><i class="bi bi-trash"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            @if (info.UsaAlgunParametro)
+                            {
+                                @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
+                                {
+                                    ModalId = $"modalParamsCmt-{regla.IdReglaComentario}",
+                                    IdRegla = regla.IdReglaComentario,
+                                    ReglaTipoData = "comentario",
+                                    Codigo = regla.Codigo,
+                                    TipoValidacion = regla.TipoValidacion,
+                                    Descripcion = regla.Descripcion,
+                                    Parametro1 = regla.Parametro1,
+                                    Parametro2 = regla.Parametro2,
+                                    Info = info,
+                                    ActionUrl = Url.Action("ParametrosComentario")!,
+                                    ExtraHiddenName = null,
+                                    ExtraHiddenValue = null
+                                })
+                            }
+                        }
+                        @if (!Model.Comentarios.Any())
+                        {
+                            <tr class="sin-datos"><td colspan="9" class="text-center text-muted py-4">Sin reglas de comentarios registradas.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- PESTANA: AUDITORIA                                            -->
+        <!-- ============================================================ -->
+        <div class="tab-pane fade" id="tab-auditoria" role="tabpanel">
+            <div class="p-2 border-bottom bg-light">
+                <small class="text-muted">
+                    Ultimos @Model.Auditoria.Count eventos (incluye TOGGLE, SEVERIDAD, PARAMETROS, CREAR, ELIMINAR, DUPLICAR, REORDENAR).
+                </small>
+            </div>
+            <div class="table-container" style="border: none; border-radius: 0;">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Tabla</th>
+                            <th>Codigo</th>
+                            <th>Accion</th>
+                            <th>Manager</th>
+                            <th>Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ev in Model.Auditoria)
+                        {
+                            var badge = ev.Accion switch
+                            {
+                                "CREAR" => "bg-success",
+                                "ELIMINAR" => "bg-danger",
+                                "DUPLICAR" => "bg-info text-dark",
+                                "TOGGLE" => "bg-secondary",
+                                _ => "bg-primary"
+                            };
+                            <tr>
+                                <td><small>@ev.FechaAccion.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</small></td>
+                                <td><span class="badge bg-dark">@ev.TablaRegla</span></td>
+                                <td><strong>@(ev.Codigo ?? "-")</strong></td>
+                                <td><span class="badge @badge">@ev.Accion</span></td>
+                                <td>@(ev.ManagerName ?? "(sistema)")</td>
+                                <td>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="collapse" data-bs-target="#aud-@ev.IdAuditoria">
+                                        <i class="bi bi-search"></i> Ver
+                                    </button>
+                                </td>
+                            </tr>
+                            @* Fila separada con colspan="6" para el detalle expandido. Asi el contenido
+                               del <pre> (que puede ser ancho) no fuerza a las columnas de arriba a
+                               comprimirse y romper los textos caracter por caracter. *@
+                            <tr class="audit-detail-row">
+                                <td colspan="6" class="p-0 border-0">
+                                    <div class="collapse" id="aud-@ev.IdAuditoria">
+                                        <div class="p-3 bg-light border-top">
+                                            <div class="row g-2">
+                                                <div class="col-md-6">
+                                                    <small class="text-muted fw-semibold">Antes</small>
+                                                    <pre class="small mb-0 p-2 bg-white border rounded audit-pre">@(ev.ValoresAntes ?? "(n/a)")</pre>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <small class="text-muted fw-semibold">Despues</small>
+                                                    <pre class="small mb-0 p-2 bg-white border rounded audit-pre">@(ev.ValoresDespues ?? "(n/a)")</pre>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        @if (!Model.Auditoria.Any())
+                        {
+                            <tr><td colspan="6" class="text-center text-muted py-4">Sin eventos registrados todavia.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
     </div>
 </div>
+
+<!-- Modales de creacion (uno por pestana) -->
+@await Html.PartialAsync("_ModalCrearGeneral", Model)
+@await Html.PartialAsync("_ModalCrearCategoria", Model)
+@await Html.PartialAsync("_ModalCrearComentario", Model)
+
+<!-- Wizard guiado para reglas generales (alternativa al modal clasico) -->
+@await Html.PartialAsync("_WizardCrearGeneral", Model)m
+@await Html.PartialAsync("_WizardCrearCategoria", Model)
 
 <!-- Contenedor de toasts para feedback de las acciones AJAX -->
 <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;" id="toasts-container"></div>
 
+@section Styles {
+    <style>
+        .drag-handle { cursor: grab; user-select: none; }
+        .drag-handle.drag-disabled { cursor: not-allowed; opacity: 0.3; }
+        .sortable-ghost { opacity: 0.4; background: rgba(82, 0, 179, 0.15); }
+        .sortable-drag { cursor: grabbing; }
+        .fila-regla.d-none-filter { display: none !important; }
+
+        /* Fila de detalle de auditoria: el td con colspan=6 contiene un
+           collapse. Hacemos que el td no aporte padding propio cuando el
+           collapse esta cerrado (asi la fila no anade altura visible). */
+        .audit-detail-row > td { background: transparent; }
+        .audit-detail-row > td > .collapse:not(.show) { display: none; }
+
+        /* Los <pre> de auditoria deben envolver, no estirar la tabla.
+           Con white-space:pre-wrap respetamos saltos de linea originales y
+           con overflow-wrap:anywhere cortamos cadenas largas (JSON, codigos
+           WBS) sin forzar scroll horizontal en la tabla padre. */
+        .audit-pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            max-height: 240px;
+            overflow-y: auto;
+            font-family: Consolas, "Courier New", monospace;
+        }
+    </style>
+}
+
 @section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
     <script>
         (function () {
             const toastsContainer = document.getElementById('toasts-container');
-
-            // --- Utilidades ---------------------------------------------------
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
 
             function mostrarToast(mensaje, tipo) {
                 const clase = (tipo === 'success') ? 'text-bg-success'
@@ -509,126 +616,483 @@
                 toast.className = `toast align-items-center ${clase} border-0`;
                 toast.setAttribute('role', 'alert');
                 toast.setAttribute('aria-live', 'assertive');
-                toast.setAttribute('aria-atomic', 'true');
                 toast.innerHTML =
                     '<div class="d-flex">' +
                         '<div class="toast-body"><i class="bi bi-info-circle me-2"></i>' + mensaje + '</div>' +
                         '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>' +
                     '</div>';
                 toastsContainer.appendChild(toast);
-                const bsToast = new bootstrap.Toast(toast, { delay: 3000 });
-                bsToast.show();
+                new bootstrap.Toast(toast, { delay: 3000 }).show();
                 toast.addEventListener('hidden.bs.toast', () => toast.remove());
             }
 
             function enviarFormAjax(form, onSuccess, onError) {
-                const formData = new FormData(form);
                 fetch(form.action, {
                     method: 'POST',
-                    body: formData,
+                    body: new FormData(form),
                     headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
                 })
-                .then(r => {
-                    if (!r.ok) throw new Error('HTTP ' + r.status);
-                    return r.json();
-                })
+                .then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status))
                 .then(data => {
                     mostrarToast(data.mensaje || 'OK', data.tipo || 'success');
                     if (data.ok && onSuccess) onSuccess(data);
                     else if (!data.ok && onError) onError(data);
                 })
                 .catch(err => {
-                    mostrarToast('Error de red: ' + err.message, 'danger');
+                    mostrarToast('Error de red: ' + err, 'danger');
                     if (onError) onError(null);
                 });
             }
 
-            // --- Toggle de Activa (switch) -----------------------------------
-
+            // --- Toggle de Activa ---------------------------------------------
             document.querySelectorAll('.form-toggle .toggle-regla').forEach(function (sw) {
                 sw.addEventListener('change', function () {
                     const form = sw.closest('form');
                     const row = sw.closest('tr');
                     const nuevoActivo = sw.checked;
-
-                    // El hidden "activa" ya tiene el valor NUEVO (el opuesto
-                    // al estado previo), asi que el POST va correctamente.
                     enviarFormAjax(form,
-                        function () {
-                            // Exito: ajustar el row y preparar el proximo toggle
+                        () => {
                             row.classList.toggle('table-secondary', !nuevoActivo);
                             row.classList.toggle('text-muted', !nuevoActivo);
-                            sw.title = nuevoActivo ? 'Desactivar' : 'Activar';
-                            // Para el proximo toggle queremos enviar el opuesto del nuevo estado
+                            row.dataset.activa = nuevoActivo.toString();
                             form.querySelector('input[name="activa"]').value = (!nuevoActivo).toString();
+                            aplicarFiltros();
                         },
-                        function () {
-                            // Fallo: revertir el switch visualmente
-                            sw.checked = !nuevoActivo;
-                        }
+                        () => { sw.checked = !nuevoActivo; }
                     );
                 });
             });
 
-            // --- Selector de Severidad ---------------------------------------
-
+            // --- Selector de Severidad ----------------------------------------
             document.querySelectorAll('.form-severidad .severidad-selector').forEach(function (sel) {
                 sel.addEventListener('change', function () {
                     const form = sel.closest('form');
+                    const row = sel.closest('tr');
                     const valorPrevio = sel.dataset.valorOriginal;
                     enviarFormAjax(form,
-                        function () {
+                        () => {
                             sel.dataset.valorOriginal = sel.value;
+                            row.dataset.severidad = sel.value;
+                            aplicarFiltros();
                         },
-                        function () {
-                            sel.value = valorPrevio;
-                        }
+                        () => { sel.value = valorPrevio; }
                     );
                 });
             });
 
-            // --- Modal de Parametros -----------------------------------------
-
+            // --- Modal de parametros ------------------------------------------
             document.querySelectorAll('.form-parametros').forEach(function (form) {
                 form.addEventListener('submit', function (e) {
                     e.preventDefault();
                     const modalEl = form.closest('.modal');
                     const reglaId = form.dataset.reglaId;
                     const reglaTipo = form.dataset.reglaTipo;
-
-                    enviarFormAjax(form,
-                        function (data) {
-                            // Cerrar modal
-                            const modal = bootstrap.Modal.getInstance(modalEl);
-                            if (modal) modal.hide();
-
-                            // Actualizar la celda "Parametros". Si el servidor nos
-                            // dio el texto ya formateado (con etiquetas bonitas para
-                            // valores enumerados) lo usamos; si no, reconstruimos a
-                            // partir del form.
-                            let texto;
-                            if (data && typeof data.parametrosDisplay === 'string') {
-                                texto = data.parametrosDisplay;
-                            } else {
-                                // Fallback: juntar lo que venga en inputs o selects
-                                const f1 = form.querySelector('[name="parametro1"]');
-                                const f2 = form.querySelector('[name="parametro2"]');
-                                const p1 = f1 ? (f1.value || '').trim() : '';
-                                const p2 = f2 ? (f2.value || '').trim() : '';
-                                const partes = [p1, p2].filter(p => p.length > 0);
-                                texto = partes.length ? partes.join(' | ') : '-';
-                            }
-
-                            const row = document.querySelector(
-                                `tr[data-regla-id="${reglaId}"][data-regla-tipo="${reglaTipo}"]`);
-                            if (row) {
-                                const celda = row.querySelector('.celda-parametros');
-                                if (celda) celda.textContent = texto;
-                            }
+                    enviarFormAjax(form, function (data) {
+                        bootstrap.Modal.getInstance(modalEl)?.hide();
+                        let texto = data.parametrosDisplay;
+                        if (typeof texto !== 'string') {
+                            const p1 = (form.querySelector('[name="parametro1"]')?.value || '').trim();
+                            const p2 = (form.querySelector('[name="parametro2"]')?.value || '').trim();
+                            const partes = [p1, p2].filter(p => p.length > 0);
+                            texto = partes.length ? partes.join(' | ') : '-';
                         }
-                    );
+                        const row = document.querySelector(`tr[data-regla-id="${reglaId}"][data-regla-tipo="${reglaTipo}"]`);
+                        row?.querySelector('.celda-parametros')?.replaceChildren(document.createTextNode(texto));
+                    });
                 });
             });
+
+            // --- Crear regla (submit AJAX + reload) ----------------------------
+            document.querySelectorAll('.form-crear').forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    // El checkbox "Activa" por defecto envia "true" cuando checked, pero si lo
+                    // desmarca el usuario el browser no envia nada. Forzamos envio explicito.
+                    const chkActiva = form.querySelector('input[name="Activa"]');
+                    if (chkActiva && !chkActiva.checked) {
+                        // Agregar un hidden para que se envie "false" al backend.
+                        if (!form.querySelector('input[name="Activa"][type="hidden"]')) {
+                            const h = document.createElement('input');
+                            h.type = 'hidden';
+                            h.name = 'Activa';
+                            h.value = 'false';
+                            form.appendChild(h);
+                        }
+                    }
+                    enviarFormAjax(form, function () {
+                        setTimeout(() => window.location.reload(), 700);
+                    });
+                });
+            });
+
+            // --- Duplicar regla (POST id) -------------------------------------
+            document.querySelectorAll('.btn-duplicar').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const body = new FormData();
+                    body.append('__RequestVerificationToken', token);
+                    body.append('id', btn.dataset.id);
+                    fetch(btn.dataset.action, {
+                        method: 'POST', body: body,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        mostrarToast(data.mensaje, data.tipo);
+                        if (data.ok) setTimeout(() => window.location.reload(), 700);
+                    })
+                    .catch(err => mostrarToast('Error de red: ' + err, 'danger'));
+                });
+            });
+
+            // --- Eliminar regla (confirm + razon + POST) -----------------------
+            // La eliminacion exige una razon de minimo 10 caracteres que se
+            // guarda en auditoria. Se hace con prompt() para no inflar la
+            // pagina con un modal por cada regla.
+            document.querySelectorAll('.btn-eliminar').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const codigo = btn.dataset.codigo || ('#' + btn.dataset.id);
+                    if (!confirm(`Eliminar regla ${codigo}? Esta accion no se puede deshacer.`)) return;
+                    const razon = prompt('Razon de la eliminacion (minimo 10 caracteres):');
+                    if (razon === null) return; // cancelado
+                    if (razon.trim().length < 10) {
+                        mostrarToast('Razon obligatoria (minimo 10 caracteres). Eliminacion cancelada.', 'warning');
+                        return;
+                    }
+                    const body = new FormData();
+                    body.append('__RequestVerificationToken', token);
+                    body.append('id', btn.dataset.id);
+                    body.append('razon', razon.trim());
+                    fetch(btn.dataset.action, {
+                        method: 'POST', body: body,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        mostrarToast(data.mensaje, data.tipo);
+                        if (data.ok) {
+                            btn.closest('tr').style.transition = 'opacity 0.3s ease';
+                            btn.closest('tr').style.opacity = '0';
+                            setTimeout(() => window.location.reload(), 500);
+                        }
+                    })
+                    .catch(err => mostrarToast('Error de red: ' + err, 'danger'));
+                });
+            });
+
+            // --- Ayuda dinamica del select de "Tipo de validacion" ----------
+            // Cuando el manager elige un tipo en cualquiera de los 3 modales
+            // de creacion, se rellena el div de ayuda con la descripcion y
+            // el ejemplo guardados como data-* attributes en el <option>.
+            // Hace mas claro que hace cada tipo sin abrir documentacion.
+            document.querySelectorAll('select.tipo-selector[data-help-target]').forEach(function (sel) {
+                const helpId = sel.dataset.helpTarget;
+                const helpBox = document.querySelector(helpId);
+                if (!helpBox) return;
+                const refresh = function () {
+                    const opt = sel.options[sel.selectedIndex];
+                    const desc = opt ? opt.dataset.descripcion : '';
+                    const ej = opt ? opt.dataset.ejemplo : '';
+                    if (!desc && !ej) {
+                        helpBox.classList.add('d-none');
+                        return;
+                    }
+                    helpBox.querySelector('.tipo-help-descripcion').textContent = desc || '';
+                    helpBox.querySelector('.tipo-help-ejemplo').textContent = ej || '';
+                    helpBox.classList.remove('d-none');
+                };
+                sel.addEventListener('change', refresh);
+                // Estado inicial: oculto hasta que el usuario elija un tipo.
+            });
+
+            // --- Auditoria manual de reglas zombie ---------------------------
+            // Vuelve a ejecutar el chequeo en el servidor, refresca el banner
+            // y abre el modal con el listado actualizado.
+            const btnAuditar = document.getElementById('btnAuditarZombies');
+            if (btnAuditar) {
+                btnAuditar.addEventListener('click', function () {
+                    const body = new FormData();
+                    body.append('__RequestVerificationToken', token);
+                    btnAuditar.disabled = true;
+                    btnAuditar.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Buscando...';
+                    fetch('@Url.Action("AuditarZombies")', {
+                        method: 'POST', body: body,
+                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                    })
+                    .then(r => r.json())
+                    .then(data => {
+                        const msg = data.total === 0
+                            ? 'No se detectaron reglas zombie.'
+                            : `${data.total} regla(s) zombie detectada(s). Recarga para ver el banner.`;
+                        const tipo = data.total === 0 ? 'success' : 'warning';
+                        mostrarToast(msg, tipo);
+                        // Recarga la pagina para que el banner refleje el nuevo estado.
+                        if (data.total > 0) {
+                            setTimeout(() => window.location.reload(), 1200);
+                        }
+                    })
+                    .catch(err => mostrarToast('Error de red: ' + err, 'danger'))
+                    .finally(() => {
+                        btnAuditar.disabled = false;
+                        btnAuditar.innerHTML = '<i class="bi bi-arrow-clockwise"></i>';
+                    });
+                });
+            }
+
+            // --- Wizard guiado para crear regla general ----------------------
+            // Modal con 6 pasos. Se gestiona aqui el state completo: paso
+            // actual, navegacion, validacion mininma por paso, filtrado de
+            // tipos por intent, habilitar/deshabilitar bloques de parametros
+            // y construccion del resumen final. El form submit reutiliza el
+            // mismo endpoint CrearGeneral que el modal clasico.
+            const wizardModal = document.getElementById('modalWizardGeneral');
+            if (wizardModal) {
+                const form = wizardModal.querySelector('#wizardForm');
+                const stepLabel = wizardModal.querySelector('#wizardStepLabel');
+                const progress = wizardModal.querySelector('#wizardProgress');
+                const backBtn = wizardModal.querySelector('#wizardBackBtn');
+                const nextBtn = wizardModal.querySelector('#wizardNextBtn');
+                const submitBtn = wizardModal.querySelector('#wizardSubmitBtn');
+                const totalSteps = 6;
+                let current = 1;
+
+                const showStep = (n) => {
+                    current = n;
+                    wizardModal.querySelectorAll('.wizard-step').forEach(s => {
+                        s.classList.toggle('d-none', parseInt(s.dataset.step, 10) !== n);
+                    });
+                    stepLabel.textContent = n;
+                    progress.style.width = (n / totalSteps * 100).toFixed(1) + '%';
+                    backBtn.disabled = n === 1;
+                    nextBtn.classList.toggle('d-none', n === totalSteps);
+                    submitBtn.classList.toggle('d-none', n !== totalSteps);
+                    if (n === 6) buildSummary();
+                };
+
+                // Paso 1 -> 2: filtrar tipos del paso 3 segun el intent elegido.
+                wizardModal.querySelectorAll('.wizard-intent').forEach(r => {
+                    r.addEventListener('change', () => {
+                        const intent = r.value;
+                        wizardModal.querySelectorAll('.wizard-tipo-option').forEach(opt => {
+                            opt.classList.toggle('d-none', opt.dataset.intent !== intent);
+                        });
+                        // Limpiar seleccion previa de tipo si cambia el intent.
+                        wizardModal.querySelectorAll('.wizard-tipo').forEach(rb => rb.checked = false);
+                    });
+                });
+
+                // Paso 2: al cambiar CampoRuta, autocompletar Tabla y Campo.
+                const campoRutaInput = wizardModal.querySelector('input[name="CampoRuta"]');
+                const campoInput = wizardModal.querySelector('input[name="Campo"]');
+                const tipoHint = wizardModal.querySelector('#wizardCampoTipoHint');
+                if (campoRutaInput) {
+                    campoRutaInput.addEventListener('input', () => {
+                        const v = campoRutaInput.value.trim();
+                        // Etiqueta corta = ultimo segmento del path (ej. detalles.AmountInHours -> AmountInHours)
+                        const partes = v.split('.');
+                        if (partes.length > 0 && !campoInput.value) {
+                            campoInput.value = partes[partes.length - 1];
+                        }
+                        // Buscar el tipo de dato en el datalist para mostrar el hint.
+                        const opt = wizardModal.querySelector(`#wizard-campos-ruta-list option[value="${v}"]`);
+                        const tipo = opt ? (opt.getAttribute('label') || '').match(/\((.+)\)$/)?.[1] : null;
+                        tipoHint.querySelector('span').textContent = tipo || '—';
+                    });
+                }
+
+                // Paso 3 -> 4: mostrar el bloque de parametros del tipo elegido
+                // y habilitar sus inputs (los demas siguen disabled).
+                wizardModal.querySelectorAll('.wizard-tipo').forEach(r => {
+                    r.addEventListener('change', () => {
+                        const tipo = r.value;
+                        wizardModal.querySelectorAll('.wizard-params-block').forEach(blk => {
+                            const matches = blk.dataset.tipo === tipo;
+                            blk.classList.toggle('d-none', !matches);
+                            blk.querySelectorAll('.wizard-param-input').forEach(inp => {
+                                inp.disabled = !matches;
+                            });
+                        });
+                        // Sugerir codigo basado en prefijo del tipo.
+                        const codigoInp = wizardModal.querySelector('input[name="Codigo"]');
+                        if (codigoInp && !codigoInp.value) {
+                            const prefix = tipo.startsWith('OBLIGATORIO_') ? 'OBL'
+                                         : tipo.startsWith('FORMATO_FECHA') ? 'FCH'
+                                         : tipo.startsWith('FORMATO_') ? 'FMT'
+                                         : tipo === 'COMPARAR_CAMPO' ? 'CMP'
+                                         : tipo === 'SUBTIPO_VALIDO' ? 'SUB'
+                                         : 'REG';
+                            codigoInp.placeholder = `${prefix}-050`;
+                        }
+                    });
+                });
+
+                // Paso 6: construir el resumen leyendo los valores actuales del form.
+                const buildSummary = () => {
+                    const get = (name) => {
+                        const el = form.querySelector(`[name="${name}"]:not(:disabled)`);
+                        if (!el) return '—';
+                        if (el.type === 'checkbox') return el.checked ? 'Sí' : 'No';
+                        if (el.tagName === 'SELECT') return el.options[el.selectedIndex]?.textContent || '—';
+                        return el.value || '—';
+                    };
+                    const intent = form.querySelector('.wizard-intent:checked')?.value || '—';
+                    const tipoRadio = form.querySelector('.wizard-tipo:checked');
+                    const tipoEtiqueta = tipoRadio?.parentElement.querySelector('label')?.textContent.trim() || '—';
+                    const params = [
+                        form.querySelector('[name="Parametro1"]:not(:disabled)')?.value,
+                        form.querySelector('[name="Parametro2"]:not(:disabled)')?.value
+                    ].filter(p => p && p.length > 0).join(' | ') || '—';
+
+                    document.getElementById('resumen-intent').textContent = intent;
+                    document.getElementById('resumen-camporuta').textContent = get('CampoRuta');
+                    document.getElementById('resumen-tabla-campo').textContent = `${get('Tabla')} / ${get('Campo')}`;
+                    document.getElementById('resumen-tipo').textContent = tipoEtiqueta;
+                    document.getElementById('resumen-parametros').textContent = params;
+                    document.getElementById('resumen-codigo').textContent = get('Codigo');
+                    document.getElementById('resumen-severidad').textContent = get('Severidad');
+                    document.getElementById('resumen-descripcion').textContent = get('Descripcion');
+                    document.getElementById('resumen-activa').textContent = get('Activa');
+                };
+
+                // Validacion minima por paso antes de avanzar.
+                const validateStep = (n) => {
+                    const stepEl = wizardModal.querySelector(`.wizard-step[data-step="${n}"]`);
+                    if (n === 1) {
+                        if (!form.querySelector('.wizard-intent:checked')) {
+                            mostrarToast('Elige primero qué quieres validar.', 'warning');
+                            return false;
+                        }
+                    }
+                    if (n === 2) {
+                        const cr = form.querySelector('[name="CampoRuta"]').value.trim();
+                        const tb = form.querySelector('[name="Tabla"]').value.trim();
+                        const cp = form.querySelector('[name="Campo"]').value.trim();
+                        if (!cr || !tb || !cp) {
+                            mostrarToast('CampoRuta, Tabla y Campo son obligatorios.', 'warning');
+                            return false;
+                        }
+                    }
+                    if (n === 3) {
+                        if (!form.querySelector('.wizard-tipo:checked')) {
+                            mostrarToast('Elige un tipo concreto dentro del intent.', 'warning');
+                            return false;
+                        }
+                    }
+                    if (n === 4) {
+                        // Validar inputs habilitados del bloque visible.
+                        const visible = stepEl.querySelector('.wizard-params-block:not(.d-none)');
+                        if (visible) {
+                            const required = visible.querySelectorAll('.wizard-param-input:not(:disabled)');
+                            for (const inp of required) {
+                                if (!inp.value || inp.value.trim() === '') {
+                                    mostrarToast('Completa los parámetros antes de continuar.', 'warning');
+                                    return false;
+                                }
+                            }
+                        }
+                    }
+                    if (n === 5) {
+                        const codigo = form.querySelector('[name="Codigo"]').value.trim();
+                        const desc = form.querySelector('[name="Descripcion"]').value.trim();
+                        if (!codigo || !desc) {
+                            mostrarToast('Código y descripción son obligatorios.', 'warning');
+                            return false;
+                        }
+                    }
+                    return true;
+                };
+
+                nextBtn.addEventListener('click', () => {
+                    if (!validateStep(current)) return;
+                    if (current < totalSteps) showStep(current + 1);
+                });
+                backBtn.addEventListener('click', () => {
+                    if (current > 1) showStep(current - 1);
+                });
+
+                // Al abrir el modal, reset al paso 1 y limpiar campos.
+                wizardModal.addEventListener('show.bs.modal', () => {
+                    form.reset();
+                    wizardModal.querySelectorAll('.wizard-tipo-option').forEach(o => o.classList.add('d-none'));
+                    wizardModal.querySelectorAll('.wizard-params-block').forEach(b => {
+                        b.classList.add('d-none');
+                        b.querySelectorAll('.wizard-param-input').forEach(i => i.disabled = true);
+                    });
+                    showStep(1);
+                });
+
+                // Al cerrar, limpiar para evitar que la proxima apertura herede valores.
+                wizardModal.addEventListener('hidden.bs.modal', () => {
+                    form.reset();
+                });
+            }
+
+            // --- Reorder drag-and-drop ---------------------------------------
+            document.querySelectorAll('.tbody-sortable').forEach(function (tbody) {
+                new Sortable(tbody, {
+                    handle: '.drag-handle:not(.drag-disabled)',
+                    animation: 160,
+                    ghostClass: 'sortable-ghost',
+                    dragClass: 'sortable-drag',
+                    onEnd: function () {
+                        const items = Array.from(tbody.querySelectorAll('tr[data-regla-id]')).map((tr, i) => ({
+                            id: parseInt(tr.dataset.reglaId, 10),
+                            orden: i + 1
+                        }));
+                        fetch(tbody.dataset.endpoint, {
+                            method: 'POST',
+                            headers: {
+                                'X-Requested-With': 'XMLHttpRequest',
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                                'RequestVerificationToken': token
+                            },
+                            body: JSON.stringify(items)
+                        })
+                        .then(r => r.json())
+                        .then(data => mostrarToast(data.mensaje, data.tipo))
+                        .catch(err => mostrarToast('Error de red: ' + err, 'danger'));
+                    }
+                });
+            });
+
+            // --- Busqueda + filtros (client-side, sin recargar) ---------------
+            const inputBuscar = document.getElementById('buscadorReglas');
+            const filtroSeveridad = document.getElementById('filtroSeveridad');
+            const filtroEstado = document.getElementById('filtroEstado');
+            const contadores = {
+                general: document.getElementById('contadorGenerales'),
+                categoria: document.getElementById('contadorCategoria'),
+                comentario: document.getElementById('contadorComentarios')
+            };
+
+            function aplicarFiltros() {
+                const texto = (inputBuscar.value || '').toLowerCase().trim();
+                const sev = filtroSeveridad.value;
+                const estado = filtroEstado.value;
+                const countPorTabla = { general: 0, categoria: 0, comentario: 0 };
+
+                document.querySelectorAll('.tabla-reglas tbody tr[data-regla-id]').forEach(function (tr) {
+                    let visible = true;
+                    if (texto && !(tr.dataset.search || '').includes(texto)) visible = false;
+                    if (sev && tr.dataset.severidad !== sev) visible = false;
+                    if (estado === 'activa' && tr.dataset.activa !== 'true') visible = false;
+                    if (estado === 'inactiva' && tr.dataset.activa === 'true') visible = false;
+                    tr.classList.toggle('d-none-filter', !visible);
+                    if (visible) {
+                        const tabla = tr.closest('.tabla-reglas').dataset.tabla;
+                        if (countPorTabla[tabla] !== undefined) countPorTabla[tabla]++;
+                    }
+                });
+
+                if (contadores.general) contadores.general.textContent = countPorTabla.general;
+                if (contadores.categoria) contadores.categoria.textContent = countPorTabla.categoria;
+                if (contadores.comentario) contadores.comentario.textContent = countPorTabla.comentario;
+            }
+
+            inputBuscar?.addEventListener('input', aplicarFiltros);
+            filtroSeveridad?.addEventListener('change', aplicarFiltros);
+            filtroEstado?.addEventListener('change', aplicarFiltros);
+
         })();
     </script>
 }

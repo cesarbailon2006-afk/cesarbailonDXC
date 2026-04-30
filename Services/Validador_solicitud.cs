@@ -2,8 +2,8 @@ using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
 using System.Globalization;
 using System.Text.RegularExpressions;
-using System.Net.Http; 
-using System.Net.Http.Json; 
+using System.Net.Http;
+using System.Net.Http.Json;
 using Microsoft.Extensions.Caching.Memory; // NUEVO: Para la caché
 using Microsoft.Extensions.Logging; // NUEVO: Para el logging
 
@@ -16,16 +16,11 @@ public class Validador_solicitud
     private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
     private readonly EmpresaValidaDAO _empresaDAO;
     private readonly HttpClient _httpClient;
-    private readonly IMemoryCache _cache;
-    private readonly ILogger<Validador_solicitud> _logger; // NUEVO: Logger
+    private readonly IMemoryCache _cache; 
+    private readonly ILogger<Validador_solicitud> _logger;
+    private readonly CacheInvalidator _invalidator;
 
     private readonly ReglaComentarioDAO _reglaComentarioDAO;
-
-    private static readonly Regex EmailRegex = new(
-        @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
-    private static readonly Regex HoraRegex = new(
-        @"^(\d{1,2}):(\d{2})\s*(AM|PM)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public Validador_solicitud(
         ReglaValidacionDAO reglaDAO,
@@ -34,17 +29,21 @@ public class Validador_solicitud
         EmpresaValidaDAO empresaDAO,
         ReglaComentarioDAO reglaComentarioDAO,
         HttpClient httpClient,
-        IMemoryCache cache, // NUEVO: Inyectar la Caché
-        ILogger<Validador_solicitud> logger) // NUEVO: Inyectar el logger
+        IMemoryCache cache,
+        ILogger<Validador_solicitud> logger,
+        CacheInvalidator invalidator)
     {
         _reglaDAO = reglaDAO;
         _subtipoDAO = subtipoDAO;
         _reglaCategoriaDAO = reglaCategoriaDAO;
         _empresaDAO = empresaDAO;
         _httpClient = httpClient;
+
+        _invalidator = invalidator;
         _cache = cache; // Asignarlo
         _reglaComentarioDAO = reglaComentarioDAO;
         _logger = logger; // Asignar logger
+
     }
 
     public async Task<List<ValidationError>> ValidarAsync(Solicitud s)
@@ -140,100 +139,54 @@ public class Validador_solicitud
         {
             return regla.TipoValidacion switch
             {
-                //eliminar
-                "OBLIGATORIO_ENTERO" => EvalObligatorioEntero(regla, s),
-                //eliminar
-                "OBLIGATORIO_TEXTO" => EvalObligatorioTexto(regla, s),
-                //eliminar
-                "OBLIGATORIO_FECHA" => EvalObligatorioFecha(regla, s),
-                //eliminar
-                "FORMATO_EMAIL" => EvalFormatoEmail(regla, s),
-                //eliminar
-                "FORMATO_ENTERO_POSITIVO" => EvalEnteroPositivo(regla, s),
-
                 "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
-                //cambiar a numero < x
-                "FORMATO_DECIMAL_NEGATIVO" => EvalDecimalNegativo(regla, s),
-                //cambiar a numero > x
-                "FORMATO_DECIMAL_POSITIVO" => EvalDecimalPositivo(regla, s),
-                //Cambiar a campo contiene x (current request estatus contiene...)  
-                "FORMATO_ESTADO_VALIDO" => EvalEstadoValido(regla, s),
-                //eliminar
-                "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
-                
-                "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s), 
-                //añadir longitud minima
+
+                // Antiguo DECIMAL_NEGATIVO
+                "FORMATO_NUMERO_MENOR_QUE" => EvalNumeroMenorQue(regla, s),
+
+                // Antiguo DECIMAL_POSITIVO
+                "FORMATO_NUMERO_MAYOR_QUE" => EvalNumeroMayorQue(regla, s),
+
+                // Antiguo ESTADO_VALIDO
+                "FORMATO_CAMPO_CONTIENE" => EvalCampoContiene(regla, s),
+
+                "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s),
+
+                // Añadido
+                "FORMATO_LONGITUD_MINIMA" => EvalLongitudMinima(regla, s),
 
                 "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
-                //cambiar a fecha menor que y añadir mayor que
-                "FORMATO_FECHA_FUTURA" => EvalFechaFutura(regla, s),
 
-                //no entiendo la regla, diria eliminar pero ns
-                "FORMATO_FECHA_FUTURA_DIAS" => EvalFechaFuturaDias(regla, s),
+                // Antiguo FECHA_FUTURA
+                "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
+
+                // Añadido
+                "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
 
                 "FORMATO_FECHA_MINIMA" => EvalFechaMinima(regla, s),
-                //añadir fecha maxima
-                //eliminar
-                "FORMATO_REGEX" => EvalRegex(regla, s),
-                //eliminar
-                "FORMATO_CONTIENE_ESPACIO" => EvalContieneEspacio(regla, s),
+
+                // Añadido
+                "FORMATO_FECHA_MAXIMA" => EvalFechaMaxima(regla, s),
 
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
 
-                //eliminar
-                "SUBTIPO_VALIDO" => EvalSubtipoValido(regla, s, subtiposValidos),
-
                 "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
+
                 _ => false
             };
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex,
+                "Fallo evaluando regla {Codigo} ({Tipo}) para solicitud {IdSolicitud}",
+                regla.Codigo, regla.TipoValidacion, s.IdSolicitud);
             return false;
         }
     }
-
-    private bool EvalObligatorioEntero(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is int intVal)
-            return intVal == 0;
-        return true; 
-    }
-
-    private bool EvalObligatorioTexto(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is string strVal)
-            return string.IsNullOrWhiteSpace(strVal);
-        return valor == null; 
-    }
-
-    private bool EvalObligatorioFecha(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is DateTime dt)
-            return dt == default || dt == DateTime.MinValue;
-        if (valor == null)
-            return true; 
-        return true; 
-    }
-
-    private bool EvalFormatoEmail(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor))
-            return false; 
-        return !EmailRegex.IsMatch(valor);
-    }
-
-    private bool EvalEnteroPositivo(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is int intVal)
-            return intVal <= 0;
-        return false;
-    }
+    // ==========================================
+    // MÉTODOS DE VALIDACIÓN
+    // Retornan TRUE si la regla FALLA (hay error)
+    // ==========================================
 
     private bool EvalRangoMax(ReglaValidacion regla, Solicitud s)
     {
@@ -248,64 +201,42 @@ public class Validador_solicitud
         return false;
     }
 
-    private bool EvalDecimalNegativo(ReglaValidacion regla, Solicitud s)
+    // La regla exige que el valor sea MENOR que Parametro1. Falla si es >=
+    private bool EvalNumeroMenorQue(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s);
+        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal limite))
+            return false;
+
         if (valor is decimal decVal)
-            return decVal < 0;
+            return decVal >= limite;
+        if (valor is int intVal)
+            return intVal >= limite;
         return false;
     }
 
-    private bool EvalDecimalPositivo(ReglaValidacion regla, Solicitud s)
+    // La regla exige que el valor sea MAYOR que Parametro1. Falla si es <=
+    private bool EvalNumeroMayorQue(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is not decimal decVal)
+        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal limite))
             return false;
 
-        // Caso especial para detalles.AmountInHours: si el subtipo no requiere
-        // HoraInicio (p. ej. ON_CALL / AUSENCIA), AmountInHours = 0 es el valor
-        // valido y la regla no debe disparar. Usamos HoraInicio == TimeSpan.Zero
-        // como senal de "no se ha indicado hora", consistente con la regla de
-        // categoria HORA_INICIO_NO_REQUERIDA.
-        if (string.Equals(regla.CampoRuta, "detalles.AmountInHours", StringComparison.OrdinalIgnoreCase)
-            && (s.detalles?.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero)
-        {
-            return false;
-        }
-
-        return decVal <= 0;
+        if (valor is decimal decVal)
+            return decVal <= limite;
+        if (valor is int intVal)
+            return intVal <= limite;
+        return false;
     }
 
-    private bool EvalEstadoValido(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor))
-            return false; 
-
-        if (string.IsNullOrWhiteSpace(regla.Parametro1))
-            return false;
-
-        var valoresValidos = new HashSet<string>(
-            regla.Parametro1.Split('|', StringSplitOptions.RemoveEmptyEntries),
-            StringComparer.OrdinalIgnoreCase);
-
-        return !valoresValidos.Contains(valor.Trim());
-    }
-
-    private bool EvalValorIgual(ReglaValidacion regla, Solicitud s)
+    // La regla exige que el campo contenga el texto de Parametro1. Falla si no lo contiene.
+    private bool EvalCampoContiene(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s) as string;
         if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
             return false;
-        return string.Equals(valor.Trim(), regla.Parametro1.Trim(), StringComparison.OrdinalIgnoreCase);
-    }
 
-    private bool EvalSoloDigitos(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor))
-            return false;
-        return valor.All(char.IsDigit);
+        return !valor.Contains(regla.Parametro1, StringComparison.OrdinalIgnoreCase);
     }
 
     private bool EvalLongitudMax(ReglaValidacion regla, Solicitud s)
@@ -316,6 +247,16 @@ public class Validador_solicitud
         if (!int.TryParse(regla.Parametro1, out int maxLen))
             return false;
         return valor.Length > maxLen;
+    }
+
+    private bool EvalLongitudMinima(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false;
+        if (!int.TryParse(regla.Parametro1, out int minLen))
+            return false;
+        return valor.Length < minLen;
     }
 
     private bool EvalFechaAnteriorACampo(ReglaValidacion regla, Solicitud s)
@@ -331,22 +272,28 @@ public class Validador_solicitud
         return valorFecha.Value < valorRef.Value;
     }
 
-    private bool EvalFechaFutura(ReglaValidacion regla, Solicitud s)
+    // La fecha debe ser MENOR que la fecha indicada en Parametro1. Falla si es >=
+    private bool EvalFechaMenorQue(ReglaValidacion regla, Solicitud s)
     {
         var fecha = ObtenerFecha(regla.CampoRuta, s);
         if (fecha == null || fecha.Value == DateTime.MinValue)
             return false;
-        return fecha.Value > DateTime.Now;
+        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime limite))
+            return false;
+
+        return fecha.Value >= limite;
     }
 
-    private bool EvalFechaFuturaDias(ReglaValidacion regla, Solicitud s)
+    // La fecha debe ser MAYOR que la fecha indicada en Parametro1. Falla si es <=
+    private bool EvalFechaMayorQue(ReglaValidacion regla, Solicitud s)
     {
         var fecha = ObtenerFecha(regla.CampoRuta, s);
         if (fecha == null || fecha.Value == DateTime.MinValue)
             return false;
-        if (!int.TryParse(regla.Parametro1, out int dias))
+        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime limite))
             return false;
-        return fecha.Value > DateTime.Now.AddDays(dias);
+
+        return fecha.Value <= limite;
     }
 
     private bool EvalFechaMinima(ReglaValidacion regla, Solicitud s)
@@ -354,26 +301,20 @@ public class Validador_solicitud
         var fecha = ObtenerFecha(regla.CampoRuta, s);
         if (fecha == null || fecha.Value == DateTime.MinValue)
             return false;
-        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out DateTime fechaMin))
+        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fechaMin))
             return false;
         return fecha.Value < fechaMin;
     }
 
-    private bool EvalRegex(ReglaValidacion regla, Solicitud s)
+    // La fecha no puede superar un máximo fijo. Falla si es >
+    private bool EvalFechaMaxima(ReglaValidacion regla, Solicitud s)
     {
-        var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
+        var fecha = ObtenerFecha(regla.CampoRuta, s);
+        if (fecha == null || fecha.Value == DateTime.MinValue)
             return false;
-        return !Regex.IsMatch(valor.Trim(), regla.Parametro1);
-    }
-
-    private bool EvalContieneEspacio(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor))
+        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fechaMax))
             return false;
-        return !valor.Trim().Contains(' ');
+        return fecha.Value > fechaMax;
     }
 
     private bool EvalMultiplo(ReglaValidacion regla, Solicitud s)
@@ -386,12 +327,12 @@ public class Validador_solicitud
         return (decVal % multiplo) != 0;
     }
 
-    private bool EvalSubtipoValido(ReglaValidacion regla, Solicitud s, HashSet<string> subtiposValidos)
+    private bool EvalValorIgual(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor))
-            return false; 
-        return !subtiposValidos.Contains(valor.Trim());
+        if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
+            return false;
+        return string.Equals(valor.Trim(), regla.Parametro1.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     private object? ObtenerValor(string campoRuta, Solicitud s)
@@ -447,13 +388,6 @@ public class Validador_solicitud
     // EVALUACION DE REGLAS POR CATEGORIA
     // Cada metodo retorna true si la regla FALLA (se debe agregar error)
     // =========================================================================
-
-    /// <summary>
-    /// Evalua una regla de categoria sobre una solicitud.
-    /// Retorna true si la regla FALLA (hay error).
-    /// El parametro 'subtipo' es la clasificacion canonica desde BD
-    /// (EsFestivo / EsFinDeSemana) usada cuando aplica.
-    /// </summary>
     private bool EvaluarReglaCategoria(ReglaCategoria regla, Solicitud s, SubtipoValido? subtipo)
     {
         try
@@ -479,37 +413,8 @@ public class Validador_solicitud
         }
     }
 
-    /// <summary>
-    /// Determina si un subtipo cuenta como "festivo" usando primero el flag
-    /// canonico de BD (EsFestivo) y, si no esta marcado, un fallback textual
-    /// con los tokens que aparecen realmente en los codigos GTOR:
-    /// "FEST" (cubre FEST, FESTIVO, FESTIVA), "HOLIDAY".
-    /// </summary>
-    private static bool SubtipoEsFestivo(SubtipoValido? subtipo, string? codigoSubtipo)
-    {
-        if (subtipo?.EsFestivo == true) return true;
-        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
-        var codigo = codigoSubtipo.ToUpperInvariant();
-        return codigo.Contains("FEST") || codigo.Contains("HOLIDAY");
-    }
+    //METODOS
 
-    /// <summary>
-    /// Determina si un subtipo cubre fin de semana usando primero el flag
-    /// canonico de BD (EsFinDeSemana) y luego tokens textuales comunes.
-    /// </summary>
-    private static bool SubtipoEsFinDeSemana(SubtipoValido? subtipo, string? codigoSubtipo)
-    {
-        if (subtipo?.EsFinDeSemana == true) return true;
-        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
-        var codigo = codigoSubtipo.ToUpperInvariant();
-        return codigo.Contains("WEEKEND")
-            || codigo.Contains("SATURDAY") || codigo.Contains("SABADO")
-            || codigo.Contains("SUNDAY")   || codigo.Contains("DOMINGO");
-    }
-
-    /// <summary>
-    /// ON_CALL: La fecha de inicio debe ser igual a la fecha de fin.
-    /// </summary>
     private bool EvalCatFechaInicioIgualFin(Solicitud s)
     {
         if (s.detalles?.FechaInicio == null || s.detalles?.FechaFin == null)
@@ -539,14 +444,14 @@ public class Validador_solicitud
     {
         if (s.detalles == null)
             return true;
-        return s.detalles.HoraInicio == TimeSpan.Zero;
+        return (s.detalles.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero;
     }
 
     private bool EvalCatHoraInicioNoRequerida(Solicitud s)
     {
         if (s.detalles == null)
             return false;
-        return s.detalles.HoraInicio.HasValue && s.detalles.HoraInicio.Value != TimeSpan.Zero;
+        return (s.detalles.HoraInicio ?? TimeSpan.Zero) != TimeSpan.Zero;
     }
 
     private bool EvalCatAmountMaxHoras(ReglaCategoria regla, Solicitud s)
@@ -560,10 +465,10 @@ public class Validador_solicitud
 
     private bool EvalCatHoraEnRango(ReglaCategoria regla, Solicitud s)
     {
-        if (s.detalles == null || s.detalles.HoraInicio == TimeSpan.Zero)
-            return false; 
+        if (s.detalles == null || (s.detalles.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero)
+            return false;
 
-        var hora = s.detalles.HoraInicio;
+        var hora = s.detalles.HoraInicio!.Value;
 
         if (!TimeSpan.TryParse(regla.Parametro1, out var inicio) ||
             !TimeSpan.TryParse(regla.Parametro2, out var fin))
@@ -574,10 +479,10 @@ public class Validador_solicitud
 
     private bool EvalCatHoraEnRangoNocturno(ReglaCategoria regla, Solicitud s)
     {
-        if (s.detalles == null || s.detalles.HoraInicio == TimeSpan.Zero)
+        if (s.detalles == null || (s.detalles.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero)
             return false;
 
-        var hora = s.detalles.HoraInicio;
+        var hora = s.detalles.HoraInicio!.Value;
 
         if (!TimeSpan.TryParse(regla.Parametro1, out var inicioNoche) ||
             !TimeSpan.TryParse(regla.Parametro2, out var finNoche))
@@ -624,7 +529,28 @@ public class Validador_solicitud
         var dia = s.detalles.FechaInicio.Value.DayOfWeek;
         return dia >= DayOfWeek.Monday && dia <= DayOfWeek.Friday;
     }
-    
+
+
+    //AUXILIARES
+    private static bool SubtipoEsFestivo(SubtipoValido? subtipo, string? codigoSubtipo)
+    {
+        if (subtipo?.EsFestivo == true) return true;
+        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
+        var codigo = codigoSubtipo.ToUpperInvariant();
+        return codigo.Contains("FEST") || codigo.Contains("HOLIDAY");
+    }
+
+   
+    private static bool SubtipoEsFinDeSemana(SubtipoValido? subtipo, string? codigoSubtipo)
+    {
+        if (subtipo?.EsFinDeSemana == true) return true;
+        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
+        var codigo = codigoSubtipo.ToUpperInvariant();
+        return codigo.Contains("WEEKEND")
+            || codigo.Contains("SATURDAY") || codigo.Contains("SABADO")
+            || codigo.Contains("SUNDAY")   || codigo.Contains("DOMINGO");
+    }
+
     private static string? ParsearCategoriaFallback(string subtipo)
     {
         if (string.IsNullOrWhiteSpace(subtipo))
@@ -647,7 +573,7 @@ public class Validador_solicitud
         if (upper.Contains("AUSENCIA") || upper.Contains("ABSENCE"))
             return "AUSENCIA";
 
-        return null; 
+        return null;
     }
 
     private static string? ParsearTurnoFallback(string subtipo)
@@ -662,101 +588,14 @@ public class Validador_solicitud
         if (upper.Contains("DAY") || upper.Contains("DIA"))
             return "DIA";
 
-        return null; 
+        return null;
     }
 
 
 
-    //-------------------
-    //Eliminar
-    //-------------
-    /*
-    /// <summary>
-    /// Valida el campo CommentsNotes aplicando las reglas almacenadas en la tabla
-    /// ReglasComentario. La logica del motor sigue siendo conditional (CMT-002..004
-    /// dependen del resultado de CMT-001/CMT-002), pero los codigos, mensajes,
-    /// severidades y prefijos de codigo se externalizan a la BD.
-    /// </summary>
-    public async Task<Dictionary<int, List<ValidationError>>> ValidarComentariosLoteAsync(List<Solicitud> solicitudes)
-    {
-        var resultados = new Dictionary<int, List<ValidationError>>();
-        var listaComentarios = new List<string>();
-
-        // 1. Extraemos los comentarios manteniendo el orden exacto de las solicitudes
-        foreach (var s in solicitudes)
-        {
-            resultados[s.IdSolicitud] = new List<ValidationError>();
-            listaComentarios.Add(s.detalles?.CommentsNotes ?? string.Empty);
-        }
-
-        // 2. LLAMADA HTTP MASIVA A LA API DE PYTHON
-        try
-        {
-            var requestPayload = new { comentarios = listaComentarios };
-            var response = await _httpClient.PostAsJsonAsync("/validar-comentarios-lote", requestPayload);
-
-            if (response.IsSuccessStatusCode)
-            {
-                // Recibimos una lista de listas de errores (ej: [[error1], [], [error2, error3]])
-                var erroresIA = await response.Content.ReadFromJsonAsync<List<List<ValidationError>>>();
-
-                if (erroresIA != null && erroresIA.Count == solicitudes.Count)
-                {
-                    // Asignamos los errores devueltos a la solicitud correspondiente
-                    for (int i = 0; i < solicitudes.Count; i++)
-                    {
-                        var idSolicitud = solicitudes[i].IdSolicitud;
-                        if (erroresIA[i] != null && erroresIA[i].Any())
-                        {
-                            resultados[idSolicitud].AddRange(erroresIA[i]);
-                        }
-                    }
-                }
-            }
-        }
-        catch (Exception)
-        {
-            // Se silencia intencionadamente si el servidor de Python está caído
-        }
-
-        return resultados;
-    }
-    */
-
-    //-------------------
-    //Eliminar
-    //-------------
-    /*
-    /// <summary>
-    /// Valida un único comentario directamente contra el endpoint original.
-    /// Ideal para usar en la vista de Edición (Edit) donde solo hay 1 solicitud.
-    /// </summary>
-    public async Task<List<ValidationError>> ValidarComentarioIndividualAsync(Solicitud s)
-    {
-        var textoComentario = s.detalles?.CommentsNotes ?? string.Empty;
-
-        var cacheKey = "CmtApi_" + textoComentario.GetHashCode().ToString("X");
-        var cached = await _cache.GetOrCreateAsync(cacheKey, async entry =>
-        {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
-            try
-            {
-                var response = await _httpClient.PostAsJsonAsync("/validar-comentario", new { texto = textoComentario });
-                if (response.IsSuccessStatusCode)
-                {
-                    return await response.Content.ReadFromJsonAsync<List<ValidationError>>() ?? new List<ValidationError>();
-                }
-            }
-            catch
-            {
-                // Silenciado intencionadamente si falla (timeout, red, etc.)
-            }
-            return new List<ValidationError>();
-        });
-
-        return cached ?? new List<ValidationError>();
-    }
-    */
+    //-----------------
+    //COMENTARIOS
+    //__________________
 
     private List<ValidationError> EvaluarReglasComentario(
     string? textoComentario,
@@ -833,6 +672,7 @@ public class Validador_solicitud
         Severidad = r.Severidad,
         Descripcion = r.Descripcion
     };
+
 
     // =========================================================================
     // MÉTODOS PÚBLICOS CONSUMIDOS POR EL CONTROLADOR

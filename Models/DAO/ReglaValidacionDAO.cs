@@ -1,31 +1,33 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 
 namespace ProyectoExcel.Models.DAO;
 
 /// <summary>
-/// DAO para leer las reglas de validacion desde la tabla ReglasValidacion en Azure SQL.
-/// Solo lee reglas activas, ordenadas por el campo Orden.
-/// Los resultados se cachean en memoria durante 10 minutos.
+/// DAO para la tabla ReglasValidacion (reglas generales).
+/// Maneja CRUD completo + reorder + cache invalidation para el validador.
 /// </summary>
 public class ReglaValidacionDAO
 {
     private readonly DbConnection _db;
     private readonly IMemoryCache _cache;
+    private readonly ILogger<ReglaValidacionDAO> _logger;
     private const string CacheKey = "reglas_validacion";
 
     // Clave usada por Validador_solicitud para su cache de reglas genericas.
     // Debe invalidarse a la par cuando se activa/desactiva una regla.
     private const string CacheKeyValidador = "ReglasGenericas";
 
-    public ReglaValidacionDAO(DbConnection db, IMemoryCache cache)
+    public ReglaValidacionDAO(DbConnection db, IMemoryCache cache, ILogger<ReglaValidacionDAO> logger)
     {
         _db = db;
         _cache = cache;
+        _logger = logger;
     }
 
     /// <summary>
-    /// Obtiene todas las reglas de validacion activas desde la base de datos.
+    /// Obtiene todas las reglas activas, cacheadas 10 minutos.
     /// </summary>
     public async Task<List<ReglaValidacion>> ObtenerReglasActivasAsync()
     {
@@ -49,31 +51,14 @@ public class ReglaValidacionDAO
             using var reader = await cmd.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())
-            {
-                reglas.Add(new ReglaValidacion
-                {
-                    IdRegla = reader.GetInt32(0),
-                    Codigo = reader.GetString(1),
-                    Campo = reader.GetString(2),
-                    Tabla = reader.GetString(3),
-                    Severidad = reader.GetString(4),
-                    Descripcion = reader.GetString(5),
-                    TipoValidacion = reader.GetString(6),
-                    CampoRuta = reader.GetString(7),
-                    Parametro1 = reader.IsDBNull(8) ? null : reader.GetString(8),
-                    Parametro2 = reader.IsDBNull(9) ? null : reader.GetString(9),
-                    Activa = reader.GetBoolean(10),
-                    Orden = reader.GetInt32(11)
-                });
-            }
+                reglas.Add(Mapear(reader));
 
             return reglas;
         }) ?? new List<ReglaValidacion>();
     }
 
     /// <summary>
-    /// Obtiene TODAS las reglas (activas e inactivas) para la vista de
-    /// administracion. No se cachea: los managers necesitan estado en vivo.
+    /// Devuelve TODAS las reglas (activas e inactivas), sin cache.
     /// </summary>
     public async Task<List<ReglaValidacion>> ObtenerTodasAsync()
     {
@@ -92,32 +77,80 @@ public class ReglaValidacionDAO
         using var reader = await cmd.ExecuteReaderAsync();
 
         while (await reader.ReadAsync())
-        {
-            reglas.Add(new ReglaValidacion
-            {
-                IdRegla = reader.GetInt32(0),
-                Codigo = reader.GetString(1),
-                Campo = reader.GetString(2),
-                Tabla = reader.GetString(3),
-                Severidad = reader.GetString(4),
-                Descripcion = reader.GetString(5),
-                TipoValidacion = reader.GetString(6),
-                CampoRuta = reader.GetString(7),
-                Parametro1 = reader.IsDBNull(8) ? null : reader.GetString(8),
-                Parametro2 = reader.IsDBNull(9) ? null : reader.GetString(9),
-                Activa = reader.GetBoolean(10),
-                Orden = reader.GetInt32(11)
-            });
-        }
+            reglas.Add(Mapear(reader));
 
         return reglas;
     }
 
+    public async Task<ReglaValidacion?> ObtenerPorIdAsync(int idRegla)
+    {
+        const string query = @"
+            SELECT IdRegla, Codigo, Campo, Tabla, Severidad, Descripcion,
+                   TipoValidacion, CampoRuta, Parametro1, Parametro2, Activa, Orden
+            FROM ReglasValidacion
+            WHERE IdRegla = @IdRegla";
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+
+        using var cmd = new SqlCommand(query, connection);
+        cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+
+        using var reader = await cmd.ExecuteReaderAsync();
+        return await reader.ReadAsync() ? Mapear(reader) : null;
+    }
+
     /// <summary>
-    /// Cambia el estado Activa de una regla. Invalida la cache local y la
-    /// cache del validador para que el cambio surta efecto inmediato.
-    /// Devuelve true si se actualizo un registro.
+    /// Inserta una nueva regla. Si Orden es 0, se calcula como MAX+1.
+    /// Devuelve el IdRegla generado.
     /// </summary>
+    public async Task<int> CrearAsync(ReglaValidacion regla)
+    {
+        const string sql = @"
+            INSERT INTO ReglasValidacion
+                (Codigo, Campo, Tabla, Severidad, Descripcion, TipoValidacion,
+                 CampoRuta, Parametro1, Parametro2, Activa, Orden)
+            OUTPUT INSERTED.IdRegla
+            VALUES
+                (@Codigo, @Campo, @Tabla, @Severidad, @Descripcion, @TipoValidacion,
+                 @CampoRuta, @Parametro1, @Parametro2, @Activa,
+                 CASE WHEN @Orden = 0
+                      THEN ISNULL((SELECT MAX(Orden) FROM ReglasValidacion), 0) + 1
+                      ELSE @Orden END);";
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+
+        using var cmd = new SqlCommand(sql, connection);
+        AnadirParametros(cmd, regla);
+
+        var idGenerado = (int)(await cmd.ExecuteScalarAsync() ?? 0);
+        InvalidarCache();
+        return idGenerado;
+    }
+
+    /// <summary>
+    /// Elimina una regla. Devuelve el registro tal como estaba antes (para auditoria)
+    /// o null si no existia.
+    /// </summary>
+    public async Task<ReglaValidacion?> EliminarAsync(int idRegla)
+    {
+        var regla = await ObtenerPorIdAsync(idRegla);
+        if (regla == null) return null;
+
+        const string sql = "DELETE FROM ReglasValidacion WHERE IdRegla = @IdRegla";
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+
+        using var cmd = new SqlCommand(sql, connection);
+        cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+
+        var filas = await cmd.ExecuteNonQueryAsync();
+        if (filas > 0) InvalidarCache();
+        return filas > 0 ? regla : null;
+    }
+
     public async Task<bool> ActualizarActivaAsync(int idRegla, bool activa)
     {
         return await EjecutarActualizacionAsync(
@@ -126,9 +159,6 @@ public class ReglaValidacionDAO
             idRegla);
     }
 
-    /// <summary>
-    /// Cambia la severidad de una regla (ERROR / WARNING / INFO).
-    /// </summary>
     public async Task<bool> ActualizarSeveridadAsync(int idRegla, string severidad)
     {
         return await EjecutarActualizacionAsync(
@@ -137,10 +167,6 @@ public class ReglaValidacionDAO
             idRegla);
     }
 
-    /// <summary>
-    /// Cambia los parametros Parametro1 y Parametro2 de una regla.
-    /// null o string vacio se guardan como NULL en la BD.
-    /// </summary>
     public async Task<bool> ActualizarParametrosAsync(int idRegla, string? parametro1, string? parametro2)
     {
         const string query = @"
@@ -159,20 +185,52 @@ public class ReglaValidacionDAO
         cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
         var filas = await cmd.ExecuteNonQueryAsync();
-
-        if (filas > 0)
-        {
-            _cache.Remove(CacheKey);
-            _cache.Remove(CacheKeyValidador);
-        }
-
+        if (filas > 0) InvalidarCache();
         return filas > 0;
     }
 
     /// <summary>
-    /// Helper interno para los UPDATEs de una sola columna sobre una regla.
-    /// Invalida ambas caches si se modifico algun registro.
+    /// Actualiza el campo Orden de varias reglas a la vez en una transaccion.
+    /// Usado por el reorder drag-and-drop.
     /// </summary>
+    public async Task<int> ActualizarOrdenBatchAsync(IDictionary<int, int> nuevosOrdenes)
+    {
+        if (nuevosOrdenes.Count == 0) return 0;
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+        using var tx = (SqlTransaction)await connection.BeginTransactionAsync();
+
+        var filas = 0;
+        try
+        {
+            const string sql = "UPDATE ReglasValidacion SET Orden = @Orden WHERE IdRegla = @IdRegla";
+            foreach (var (id, orden) in nuevosOrdenes)
+            {
+                using var cmd = new SqlCommand(sql, connection, tx);
+                cmd.Parameters.AddWithValue("@Orden", orden);
+                cmd.Parameters.AddWithValue("@IdRegla", id);
+                filas += await cmd.ExecuteNonQueryAsync();
+            }
+            await tx.CommitAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Fallo en reorden batch de ReglasValidacion ({Cantidad} filas); rollback aplicado",
+                nuevosOrdenes.Count);
+            await tx.RollbackAsync();
+            throw;
+        }
+
+        if (filas > 0) InvalidarCache();
+        return filas;
+    }
+
+    // =========================================================
+    // Helpers
+    // =========================================================
+
     private async Task<bool> EjecutarActualizacionAsync(
         string sql, (string Nombre, object Valor)[] parametros, int idRegla)
     {
@@ -185,13 +243,49 @@ public class ReglaValidacionDAO
         cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
         var filas = await cmd.ExecuteNonQueryAsync();
-
-        if (filas > 0)
-        {
-            _cache.Remove(CacheKey);
-            _cache.Remove(CacheKeyValidador);
-        }
-
+        if (filas > 0) InvalidarCache();
         return filas > 0;
+    }
+
+    private void InvalidarCache()
+    {
+        _cache.Remove(CacheKey);
+        _cache.Remove(CacheKeyValidador);
+    }
+
+    private static void AnadirParametros(SqlCommand cmd, ReglaValidacion r)
+    {
+        cmd.Parameters.AddWithValue("@Codigo", r.Codigo ?? string.Empty);
+        cmd.Parameters.AddWithValue("@Campo", r.Campo ?? string.Empty);
+        cmd.Parameters.AddWithValue("@Tabla", r.Tabla ?? string.Empty);
+        cmd.Parameters.AddWithValue("@Severidad", r.Severidad ?? "WARNING");
+        cmd.Parameters.AddWithValue("@Descripcion", r.Descripcion ?? string.Empty);
+        cmd.Parameters.AddWithValue("@TipoValidacion", r.TipoValidacion ?? string.Empty);
+        cmd.Parameters.AddWithValue("@CampoRuta", r.CampoRuta ?? string.Empty);
+        cmd.Parameters.AddWithValue("@Parametro1",
+            string.IsNullOrWhiteSpace(r.Parametro1) ? DBNull.Value : (object)r.Parametro1);
+        cmd.Parameters.AddWithValue("@Parametro2",
+            string.IsNullOrWhiteSpace(r.Parametro2) ? DBNull.Value : (object)r.Parametro2);
+        cmd.Parameters.AddWithValue("@Activa", r.Activa);
+        cmd.Parameters.AddWithValue("@Orden", r.Orden);
+    }
+
+    private static ReglaValidacion Mapear(SqlDataReader reader)
+    {
+        return new ReglaValidacion
+        {
+            IdRegla = reader.GetInt32(0),
+            Codigo = reader.GetString(1),
+            Campo = reader.GetString(2),
+            Tabla = reader.GetString(3),
+            Severidad = reader.GetString(4),
+            Descripcion = reader.GetString(5),
+            TipoValidacion = reader.GetString(6),
+            CampoRuta = reader.GetString(7),
+            Parametro1 = reader.IsDBNull(8) ? null : reader.GetString(8),
+            Parametro2 = reader.IsDBNull(9) ? null : reader.GetString(9),
+            Activa = reader.GetBoolean(10),
+            Orden = reader.GetInt32(11)
+        };
     }
 }

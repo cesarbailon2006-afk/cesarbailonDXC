@@ -1,4 +1,132 @@
 /* ===== GLOBAL ===== */
+:root {
+    --bg-body: #f4f2f7;
+    --bg-card: #ffffff;
+    --bg-subtle: #faf8fd;
+    --text-primary: #2d2d3a;
+    --text-strong: #1a1a2e;
+    --text-muted: #6c757d;
+    --border-soft: rgba(0, 0, 0, 0.06);
+    --accent-1: #5200b3;
+    --accent-2: #7b2ff2;
+    --accent-dark: #2d0066;
+    --table-dark-text: #ffffff;
+    --hover-row: rgba(82, 0, 179, 0.06);
+    --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.06);
+    --shadow-hover: 0 4px 20px rgba(0, 0, 0, 0.1);
+}
+
+html[data-theme="dark"] {
+    --bg-body: #0f0f1a;
+    --bg-card: #1a1a2e;
+    --bg-subtle: #232338;
+    --text-primary: #e4e4ec;
+    --text-strong: #f7f7fb;
+    --text-muted: #9ca3af;
+    --border-soft: rgba(255, 255, 255, 0.08);
+    --accent-1: #8b5cf6;
+    --accent-2: #a78bfa;
+    --accent-dark: #2d0066;
+    --hover-row: rgba(139, 92, 246, 0.1);
+    --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.25);
+    --shadow-hover: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] body,
+html[data-theme="dark"] .bg-light {
+    background: var(--bg-body) !important;
+    color: var(--text-primary);
+}
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .upload-card,
+html[data-theme="dark"] .kpi-card,
+html[data-theme="dark"] .quick-link {
+    background: var(--bg-card) !important;
+    color: var(--text-primary);
+    border-color: var(--border-soft);
+}
+html[data-theme="dark"] .text-muted { color: var(--text-muted) !important; }
+html[data-theme="dark"] .kpi-body h3,
+html[data-theme="dark"] .hero-title,
+html[data-theme="dark"] h1, html[data-theme="dark"] h2, html[data-theme="dark"] h3,
+html[data-theme="dark"] h4, html[data-theme="dark"] h5, html[data-theme="dark"] h6 { color: var(--text-strong); }
+html[data-theme="dark"] .table tbody td,
+html[data-theme="dark"] .table tbody th { background: transparent; color: var(--text-primary); border-color: var(--border-soft); }
+html[data-theme="dark"] .table-hover > tbody > tr:hover > * { background-color: var(--hover-row) !important; color: var(--text-strong); }
+html[data-theme="dark"] .table-striped > tbody > tr:nth-of-type(odd) { background-color: rgba(255,255,255,0.02); }
+html[data-theme="dark"] .table-secondary,
+html[data-theme="dark"] .table-secondary > * { background-color: rgba(255,255,255,0.05) !important; color: var(--text-muted) !important; }
+html[data-theme="dark"] .form-control,
+html[data-theme="dark"] .form-select {
+    background: var(--bg-subtle); color: var(--text-primary); border-color: var(--border-soft);
+}
+html[data-theme="dark"] .form-control::placeholder { color: #6b7280; }
+html[data-theme="dark"] .input-group-text { background: var(--bg-subtle); color: var(--text-muted); border-color: var(--border-soft); }
+html[data-theme="dark"] .modal-content { background: var(--bg-card); color: var(--text-primary); }
+html[data-theme="dark"] .modal-footer.bg-light,
+html[data-theme="dark"] .bg-light { background: var(--bg-subtle) !important; }
+html[data-theme="dark"] pre.bg-light { background: #0d0d18 !important; color: #d1d5db; }
+html[data-theme="dark"] .list-group-item { background: transparent; color: var(--text-primary); border-color: var(--border-soft); }
+html[data-theme="dark"] .quick-link-info { background: rgba(37, 99, 235, 0.15) !important; border-color: rgba(37, 99, 235, 0.4) !important; color: var(--text-primary) !important; }
+html[data-theme="dark"] code { background: #232338; color: #c4b5fd; padding: 1px 5px; border-radius: 4px; }
+html[data-theme="dark"] .footer-custom { background: linear-gradient(135deg, #050510, #0f0f1a); }
+html[data-theme="dark"] .alert-success { background: rgba(34,197,94,0.12); color: #86efac; }
+html[data-theme="dark"] .alert-danger  { background: rgba(239,68,68,0.12); color: #fca5a5; }
+html[data-theme="dark"] .alert-warning { background: rgba(245,158,11,0.12); color: #fcd34d; }
+html[data-theme="dark"] .alert-info    { background: rgba(139, 92, 246, 0.15); color: #c4b5fd; }
+
+html[data-theme="dark"] .nav-tabs .nav-link { color: var(--text-muted); }
+html[data-theme="dark"] .nav-tabs .nav-link.active {
+    background: var(--bg-card); color: var(--text-strong); border-color: var(--border-soft) var(--border-soft) var(--bg-card);
+}
+
+/* Botoncito de toggle tema */
+.theme-toggle {
+    background: rgba(255,255,255,0.15);
+    border: none;
+    color: #fff;
+    border-radius: 8px;
+    padding: 0.35rem 0.6rem;
+    transition: background 0.2s ease;
+    position: relative;
+}
+.theme-toggle:hover { background: rgba(255,255,255,0.25); color: #fff; }
+.theme-toggle #themeIconLight { display: none; }
+html[data-theme="dark"] .theme-toggle #themeIconDark { display: none; }
+html[data-theme="dark"] .theme-toggle #themeIconLight { display: inline-block; }
+
+/* Animaciones sutiles de entrada */
+@keyframes dxc-fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.hero-card, .kpi-card, .card, .table-container, .upload-card {
+    animation: dxc-fade-up 0.32s ease-out;
+}
+
+/* Overlay de carga usable desde cualquier vista */
+.loading-overlay {
+    position: fixed; inset: 0;
+    background: rgba(26, 0, 51, 0.55);
+    backdrop-filter: blur(4px);
+    z-index: 2000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 1.2rem;
+}
+.loading-overlay.active { display: flex; }
+.loading-overlay .spinner {
+    width: 56px; height: 56px;
+    border: 4px solid rgba(255,255,255,0.25);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: dxc-spin 0.85s linear infinite;
+}
+.loading-overlay .spinner-text { color: #fff; font-weight: 600; letter-spacing: 0.5px; }
+@keyframes dxc-spin { to { transform: rotate(360deg); } }
+
 html {
     font-size: 14px;
     position: relative;
@@ -11,9 +139,10 @@ html {
 
 body {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background: #f4f2f7;
+    background: var(--bg-body);
     margin-bottom: 60px;
-    color: #2d2d3a;
+    color: var(--text-primary);
+    transition: background 0.25s ease, color 0.25s ease;
 }
 
 /* ===== NAVBAR ===== */

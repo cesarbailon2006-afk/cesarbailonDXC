@@ -1,5 +1,7 @@
 
 
+using Azure.Extensions.AspNetCore.Configuration.Secrets;
+using Azure.Identity;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.UI;
@@ -8,9 +10,39 @@ using ProyectoExcel.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// =========================================================
+// Azure Key Vault
+// =========================================================
+// Si KeyVault:Uri esta configurado (App Service o dev con variable de entorno),
+// cargamos los secretos del Vault como provider de configuracion. Los nombres
+// de secreto usan "--" en lugar de ":" (ej. ConnectionStrings--DefaultConnection).
+// DefaultAzureCredential resuelve la credencial automaticamente:
+//   - App Service -> Managed Identity
+//   - Visual Studio / VS Code -> cuenta logueada
+//   - Local CLI -> `az login`
+// Si no hay Uri, seguimos con appsettings/user-secrets/env vars habituales.
+var keyVaultUri = builder.Configuration["KeyVault:Uri"];
+if (!string.IsNullOrWhiteSpace(keyVaultUri))
+{
+    builder.Configuration.AddAzureKeyVault(
+        new Uri(keyVaultUri),
+        new DefaultAzureCredential(),
+        new AzureKeyVaultConfigurationOptions
+        {
+            ReloadInterval = TimeSpan.FromMinutes(30)
+        });
+}
+
 // Add services to the container.
 builder.Services.AddControllersWithViews()
     .AddMicrosoftIdentityUI();
+
+// Permitir que el token antiforgery venga por header cuando el request es JSON
+// (los endpoints de reorder envian application/json, no form-data).
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "RequestVerificationToken";
+});
 
 // Cache en memoria para datos de referencia (reglas, subtipos, empresas)
 builder.Services.AddMemoryCache();
@@ -128,20 +160,45 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.HistoricoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EstadisticasDAO>();
 
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpresaValidaDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaComentarioDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaAuditoriaDAO>();
 
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaComentarioDAO>();
+
+// Servicio que sincroniza los CHECK constraints de las 3 tablas de reglas
+// con la lista actual de tipos en TipoReglaMetadata (al arranque de la app).
+builder.Services.AddScoped<TipoValidacionConstraintSync>();
+
+// Invalidador de cache compartido. Singleton porque mantiene un
+// CancellationTokenSource interno que vive mas alla de una peticion HTTP.
+// Lo disparan los DAO cuando hay writes; lo consultan los servicios al
+// cachear (AddExpirationToken).
+builder.Services.AddSingleton<CacheInvalidator>();
+
 
 builder.Services.AddHttpClient<Validador_solicitud>(client =>
 {
     client.BaseAddress = new Uri("https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/"); // URL del servidor Uvicorn (Python)
     client.Timeout = TimeSpan.FromSeconds(5); // evita que un cuelgue de la API Python bloquee la pantalla
 });
-//http://127.0.0.1:8000/docs#/default/detectar_empresas_lote_detectar_empresas_lote
-//https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/
 
 var app = builder.Build();
+
+// =========================================================
+// Sync de CHECK constraints al arrancar
+// Reconcilia la lista de TipoValidacion en BD con la registrada en codigo
+// (TipoReglaMetadata). Asi un dev solo edita C# para anadir un tipo nuevo:
+// el ALTER TABLE se aplica solo al desplegar la nueva version.
+// El servicio gestiona errores internamente; nunca crashea la app aunque
+// la BD este caida o falten permisos.
+// =========================================================
+using (var scope = app.Services.CreateScope())
+{
+    var sync = scope.ServiceProvider.GetRequiredService<TipoValidacionConstraintSync>();
+    await sync.SincronizarAsync();
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -153,6 +210,12 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseRouting();
+
+// Captura SqlException de "BD pausada" y redirige a una pantalla de espera
+// con auto-recarga, en vez de mostrar un 500. Va DESPUES de UseRouting para
+// tener context.Request.Path resuelto, y ANTES de Session/Auth porque
+// Microsoft Identity Web tambien ataca SQL en OnTokenValidated.
+app.UseMiddleware<ProyectoExcel.Filters.DatabasePausedMiddleware>();
 
 app.UseSession();
 app.UseAuthentication();

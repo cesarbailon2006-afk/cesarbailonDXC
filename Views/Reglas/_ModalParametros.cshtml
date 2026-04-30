@@ -1,0 +1,110 @@
+@model ProyectoExcel.Models.ReglaParametrosModalData
+
+<div class="modal fade" id="@Model.ModalId" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="@Model.ActionUrl" method="post" class="form-ajax form-parametros"
+                  data-regla-id="@Model.IdRegla" data-regla-tipo="@Model.ReglaTipoData">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" value="@Model.IdRegla" />
+                @if (!string.IsNullOrEmpty(Model.ExtraHiddenName))
+                {
+                    <input type="hidden" name="@Model.ExtraHiddenName" value="@Model.ExtraHiddenValue" />
+                }
+                <div class="modal-header @(Model.Info.EsEdicionRiesgosa ? "bg-warning text-dark" : "bg-dark text-white")">
+                    <h5 class="modal-title">
+                        <i class="bi bi-pencil-square me-2"></i>
+                        Editar parametros &mdash; @Model.Codigo
+                    </h5>
+                    <button type="button" class="btn-close @(Model.Info.EsEdicionRiesgosa ? "" : "btn-close-white")" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted mb-3">
+                        Tipo: <code>@Model.TipoValidacion</code>. @Model.Descripcion
+                    </p>
+                    @if (!string.IsNullOrEmpty(Model.Info.Advertencia))
+                    {
+                        <div class="alert alert-warning small py-2 mb-3">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            <strong>Precaucion:</strong> @Model.Info.Advertencia
+                        </div>
+                    }
+                    <div class="mb-3">
+                        <label class="form-label">
+                            @Model.Info.EtiquetaP1
+                            @if (!Model.Info.UsaParametro1) { <span class="badge bg-secondary ms-1">no usado</span> }
+                        </label>
+                        @if (Model.Info.TieneOpcionesP1 && Model.Info.UsaParametro1)
+                        {
+                            <select name="parametro1" class="form-select">
+                                @foreach (var opcion in Model.Info.OpcionesP1!)
+                                {
+                                    <option value="@opcion.Valor" selected="@(string.Equals(Model.Parametro1, opcion.Valor, StringComparison.OrdinalIgnoreCase))">
+                                        @opcion.Etiqueta
+                                    </option>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(Model.Parametro1)
+                                     && !Model.Info.OpcionesP1!.Any(o => string.Equals(o.Valor, Model.Parametro1, StringComparison.OrdinalIgnoreCase)))
+                                {
+                                    <option value="@Model.Parametro1" selected disabled>@Model.Parametro1 (valor heredado)</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <input type="text" name="parametro1" class="form-control"
+                                   value="@Model.Parametro1" placeholder="@Model.Info.PlaceholderP1"
+                                   @(Model.Info.UsaParametro1 ? "" : "disabled") />
+                        }
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">
+                            @Model.Info.EtiquetaP2
+                            @if (!Model.Info.UsaParametro2) { <span class="badge bg-secondary ms-1">no usado</span> }
+                        </label>
+                        @if (Model.Info.TieneOpcionesP2 && Model.Info.UsaParametro2)
+                        {
+                            <select name="parametro2" class="form-select">
+                                @foreach (var opcion in Model.Info.OpcionesP2!)
+                                {
+                                    <option value="@opcion.Valor" selected="@(string.Equals(Model.Parametro2, opcion.Valor, StringComparison.OrdinalIgnoreCase))">
+                                        @opcion.Etiqueta
+                                    </option>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(Model.Parametro2)
+                                     && !Model.Info.OpcionesP2!.Any(o => string.Equals(o.Valor, Model.Parametro2, StringComparison.OrdinalIgnoreCase)))
+                                {
+                                    <option value="@Model.Parametro2" selected disabled>@Model.Parametro2 (valor heredado)</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <input type="text" name="parametro2" class="form-control"
+                                   value="@Model.Parametro2" placeholder="@Model.Info.PlaceholderP2"
+                                   @(Model.Info.UsaParametro2 ? "" : "disabled") />
+                        }
+                    </div>
+
+                    <div class="mb-2 border-top pt-3">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-chat-left-text me-1"></i>Razon del cambio
+                            <span class="text-danger">*</span>
+                        </label>
+                        <textarea name="razon" class="form-control" rows="2" required minlength="10"
+                                  placeholder="Por que se hace este cambio? (minimo 10 caracteres)"></textarea>
+                        <div class="form-text">
+                            Queda registrada en auditoria. Util para revisar el "porque" de cada cambio.
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="@(Model.Info.EsEdicionRiesgosa ? "btn btn-warning" : "btn btn-primary")">
+                        <i class="bi bi-save me-1"></i>Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
