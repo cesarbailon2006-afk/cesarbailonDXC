@@ -3,375 +3,265 @@
 
 @{
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
-    var infos = TipoReglaMetadata.TiposGeneralesAgrupados.SelectMany(g => g).ToList();
-    var categorias = TipoReglaMetadata.TiposGeneralesAgrupados.Select(g => g.Key).OrderBy(c => c).ToList();
+    
+    // Clasificamos los tipos indicando a qué "familia de datos" pertenecen (numero, texto, fecha, todos)
+    var tiposDisponibles = new[] {
+        new { Id = "FORMATO_RANGO_MAX", Nombre = "Rango Máximo", Desc = "El número no puede exceder X", TipoDato = "numero" },
+        new { Id = "FORMATO_NUMERO_MENOR_QUE", Nombre = "Número Menor Que (<)", Desc = "El valor debe ser menor que X", TipoDato = "numero" },
+        new { Id = "FORMATO_NUMERO_MAYOR_QUE", Nombre = "Número Mayor Que (>)", Desc = "El valor debe ser mayor que X", TipoDato = "numero" },
+        new { Id = "FORMATO_MULTIPLO", Nombre = "Es Múltiplo", Desc = "El número debe ser múltiplo de X", TipoDato = "numero" },
+        
+        new { Id = "FORMATO_CAMPO_CONTIENE", Nombre = "El campo contiene texto", Desc = "Verifica si incluye una palabra", TipoDato = "texto" },
+        new { Id = "FORMATO_LONGITUD_MAX", Nombre = "Longitud Máxima", Desc = "El texto no puede superar X caracteres", TipoDato = "texto" },
+        new { Id = "FORMATO_LONGITUD_MINIMA", Nombre = "Longitud Mínima", Desc = "El texto debe tener al menos X caracteres", TipoDato = "texto" },
+        
+        new { Id = "FORMATO_FECHA_ANTERIOR_A_CAMPO", Nombre = "Fecha anterior a otro campo", Desc = "Compara dos campos de fecha", TipoDato = "fecha" },
+        new { Id = "FORMATO_FECHA_MENOR_QUE", Nombre = "Fecha menor que (<)", Desc = "La fecha debe ser anterior a X", TipoDato = "fecha" },
+        new { Id = "FORMATO_FECHA_MAYOR_QUE", Nombre = "Fecha mayor que (>)", Desc = "La fecha debe ser posterior a X", TipoDato = "fecha" },
+        new { Id = "FORMATO_FECHA_MINIMA", Nombre = "Fecha Mínima", Desc = "No se permiten fechas anteriores a la indicada", TipoDato = "fecha" },
+        new { Id = "FORMATO_FECHA_MAXIMA", Nombre = "Fecha Máxima", Desc = "No se permiten fechas posteriores a la indicada", TipoDato = "fecha" },
+        
+        new { Id = "FORMATO_VALOR_IGUAL", Nombre = "Valor Exacto", Desc = "El campo debe ser exactamente igual a X", TipoDato = "todos" }
+    };
 }
 
-@*
-   Wizard guiado para crear una regla general. Los 6 pasos viven en un mismo
-   <form> y solo el paso activo es visible. Los inputs de pasos no usados
-   estan disabled para que no viajen al servidor con valores en blanco.
-   El submit final llama al mismo endpoint CrearGeneral que usa el modal
-   clasico, asi que no requiere cambios en el backend.
-
-   Estilos: forzamos que el modal nunca pase del alto de la ventana y que el
-   cuerpo del paso scrollee internamente. Asi el footer (Atras / Siguiente /
-   Crear) siempre queda anclado y visible aunque el paso tenga muchas
-   opciones (especialmente paso 1 con 6 categorias y paso 3 con todos los
-   tipos pre-renderizados).
-*@
-
 <style>
-    /* El wizard usa un elemento form-tag envolviendo todo el contenido del
-       modal (header, progress, body, footer). Por defecto un form es
-       display:block, lo que ROMPE la cadena flex de Bootstrap:
-       .modal-content es flex-column, pero su unico hijo (el form) no
-       propaga flex a sus propios hijos. Resultado del bug anterior: footer
-       fuera del viewport y body sin scroll.
-
-       Solucion: convertimos el #wizardForm en el verdadero contenedor flex,
-       y forzamos al .modal-dialog a tener altura fija (calc(100vh - 1rem))
-       en lugar de auto, para que herede el 100% correctamente. */
-    #modalWizardGeneral .modal-dialog {
-        height: calc(100vh - 1rem);
-        max-height: calc(100vh - 1rem);
-        margin: 0.5rem auto;
-    }
-    #modalWizardGeneral .modal-content {
-        height: 100%;
-        max-height: 100%;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-    }
-    /* El form se convierte en el flex container real */
-    #modalWizardGeneral #wizardForm {
-        display: flex;
-        flex-direction: column;
-        flex: 1 1 auto;
-        min-height: 0;
-        max-height: 100%;
-        overflow: hidden;
-    }
-    #modalWizardGeneral .modal-header {
-        flex-shrink: 0;
-    }
-    #modalWizardGeneral .modal-body {
-        overflow-y: auto;
-        flex: 1 1 auto;
-        min-height: 0;
-    }
-    #modalWizardGeneral .modal-footer {
-        flex-shrink: 0;
-    }
+    #modalWizardGeneral .modal-dialog { height: calc(100vh - 1rem); max-height: calc(100vh - 1rem); margin: 0.5rem auto; }
+    #modalWizardGeneral .modal-content { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+    #modalWizardGeneral #wizardForm { display: flex; flex-direction: column; flex: 1 1 auto; overflow: hidden; }
+    #modalWizardGeneral .modal-body { overflow-y: auto; flex: 1 1 auto; }
+    /* Estilos para que el botón se vea como una tarjeta limpia */
+    .wiz-radio-label { transition: all 0.2s ease; border-width: 2px !important; text-align: left; }
+    .btn-check:checked + .wiz-radio-label { border-color: #0d6efd !important; background-color: #f8f9fa; transform: translateY(-2px); box-shadow: 0 .125rem .25rem rgba(0,0,0,.075); }
+    .btn-check:hover + .wiz-radio-label { border-color: #a5c8fd; }
 </style>
 
 <div class="modal fade" id="modalWizardGeneral" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
-      <form asp-action="CrearGeneral" method="post" class="form-ajax form-crear" data-tipo="general" id="wizardForm">
+      <form asp-action="CrearGeneral" method="post" class="form-ajax form-crear" id="wizardForm">
         @Html.AntiForgeryToken()
+        <input type="hidden" name="Activa" value="true" />
 
-        <div class="modal-header bg-dark text-white">
-          <h5 class="modal-title">
-            <i class="bi bi-magic me-2"></i>
-            Crear regla general — paso <span id="wizardStepLabel">1</span>/6
-          </h5>
+        <div class="modal-header bg-dark text-white flex-shrink-0">
+          <h5 class="modal-title"><i class="bi bi-magic me-2"></i>Crear regla general — paso <span id="wizStepLabel">1</span>/3</h5>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
 
-        @* Barra de progreso indicando el paso actual *@
         <div class="px-4 pt-3 flex-shrink-0">
           <div class="progress" style="height: 6px;">
-            <div id="wizardProgress" class="progress-bar bg-primary" role="progressbar"
-                 style="width: 16.6%;" aria-valuemin="0" aria-valuemax="100"></div>
+            <div id="wizProgress" class="progress-bar bg-primary" style="width: 33%;"></div>
           </div>
         </div>
 
         <div class="modal-body">
 
-          @* ========================================================
-             PASO 1 — Intent / categoria
-             Manager elige a alto nivel "que quiero validar". Se reusa
-             el campo Categoria de TipoReglaInfo.
-             ======================================================== *@
-          <div class="wizard-step" data-step="1">
-            <h6 class="mb-3"><i class="bi bi-question-circle me-1"></i>¿Que quieres validar?</h6>
-            <p class="text-muted small mb-3">
-              Empieza por el caso general. En el siguiente paso afinamos los detalles.
-            </p>
-            <div class="d-flex flex-column gap-2">
-              @foreach (var cat in categorias)
-              {
-                  var safeId = "intent-" + cat.Replace(' ', '-');
-                  <div class="form-check border rounded p-3">
-                      <input class="form-check-input wizard-intent" type="radio"
-                             name="wizardIntent" value="@cat" id="@safeId" />
-                      <label class="form-check-label fw-semibold" for="@safeId">@cat</label>
-                      <div class="small text-muted ms-4">
-                          @switch (cat)
-                          {
-                              case "Obligatoriedad":      <text>Verificar que un campo no esté vacío o nulo.</text> break;
-                              case "Formato de texto":     <text>Email, regex, longitud, dígitos, espacios.</text> break;
-                              case "Formato numerico":     <text>Rangos, signos, múltiplos.</text> break;
-                              case "Fechas":               <text>Futuras, mínimas, anteriores a otro campo.</text> break;
-                              case "Comparaciones":        <text>Igual, en lista, mayor que, contiene…</text> break;
-                              case "Subtipo":              <text>Validar contra catálogo de subtipos.</text> break;
-                              default:                     <text>Otros tipos disponibles.</text> break;
-                          }
-                      </div>
-                  </div>
-              }
-            </div>
-          </div>
-
-          @* ========================================================
-             PASO 2 — CampoRuta
-             Datalist con autocompletado del catalogo. Tabla y Campo
-             se autocompletan a partir del CampoRuta elegido.
-             ======================================================== *@
-          <div class="wizard-step d-none" data-step="2">
-            <h6 class="mb-3"><i class="bi bi-bullseye me-1"></i>¿Sobre qué campo se aplica?</h6>
-            <p class="text-muted small mb-3">
-              Elige el campo del modelo Solicitud que la regla va a evaluar.
-              Puedes escribir o seleccionar de la lista.
-            </p>
-
-            <div class="mb-3">
-              <label class="form-label">CampoRuta <span class="text-danger">*</span></label>
-              <input type="text" name="CampoRuta" class="form-control"
-                     list="wizard-campos-ruta-list"
-                     placeholder="Empleado.NombreEmpleado" />
-              <datalist id="wizard-campos-ruta-list">
-                @foreach (var campo in Model.CamposRutaDisponibles)
-                {
-                    <option value="@campo.Ruta" label="@campo.Etiqueta (@campo.Tipo)"></option>
-                }
-              </datalist>
-              <div class="form-text" id="wizardCampoTipoHint">
-                Tipo detectado: <span class="fw-semibold">—</span>
-              </div>
-            </div>
-
+          <!-- PASO 1: Tipo de Validación -->
+          <div class="wiz-step" data-step="1">
+            <h6 class="mb-3"><i class="bi bi-list-check me-1"></i>1. ¿Qué tipo de validación necesitas?</h6>
             <div class="row g-2">
-              <div class="col-md-6">
-                <label class="form-label small">Tabla lógica <span class="text-danger">*</span></label>
-                <input type="text" name="Tabla" class="form-control form-control-sm" value="Solicitudes" />
-              </div>
-              <div class="col-md-6">
-                <label class="form-label small">Campo (etiqueta corta) <span class="text-danger">*</span></label>
-                <input type="text" name="Campo" class="form-control form-control-sm" placeholder="NombreEmpleado" />
-              </div>
-            </div>
-          </div>
-
-          @* ========================================================
-             PASO 3 — Tipo dentro del intent
-             Pre-renderiza todos los tipos. JS muestra solo los que
-             tengan data-intent igual al elegido en paso 1.
-             ======================================================== *@
-          <div class="wizard-step d-none" data-step="3">
-            <h6 class="mb-3"><i class="bi bi-list-check me-1"></i>Detalle del tipo</h6>
-            <p class="text-muted small mb-3">
-              Elige la variante específica dentro del caso general que escogiste.
-            </p>
-            <div class="d-flex flex-column gap-2">
-              @foreach (var info in infos)
+              @foreach (var tipo in tiposDisponibles)
               {
-                  var safeId = "tipo-" + info.TipoValidacion;
-                  <div class="form-check border rounded p-3 wizard-tipo-option d-none"
-                       data-intent="@info.Categoria">
-                      <input class="form-check-input wizard-tipo" type="radio"
-                             name="TipoValidacion" value="@info.TipoValidacion" id="@safeId" />
-                      <label class="form-check-label fw-semibold" for="@safeId">
-                          @info.EtiquetaParaUI
-                          <code class="ms-2 small text-muted">@info.TipoValidacion</code>
+                  <div class="col-md-6">
+                      <!-- Usamos btn-check de Bootstrap para que sea clickeable sin bugs -->
+                      <input type="radio" class="btn-check wiz-tipo" name="TipoValidacion" id="t-@tipo.Id" value="@tipo.Id" data-familia="@tipo.TipoDato" autocomplete="off">
+                      <label class="btn btn-outline-light text-dark border wiz-radio-label w-100 h-100 p-3" for="t-@tipo.Id">
+                          <div class="fw-bold text-primary mb-1">@tipo.Nombre</div>
+                          <div class="small text-muted">@tipo.Desc</div>
                       </label>
-                      <div class="small text-muted ms-4">
-                          @info.DescripcionAyuda
-                          <span class="ms-1 fst-italic">@info.Ejemplo</span>
-                          @if (!string.IsNullOrEmpty(info.Advertencia))
-                          {
-                              <div class="text-warning mt-1">
-                                  <i class="bi bi-exclamation-triangle me-1"></i>@info.Advertencia
-                              </div>
-                          }
-                      </div>
                   </div>
               }
             </div>
           </div>
 
-          @* ========================================================
-             PASO 4 — Parametros
-             Cada tipo tiene su propio bloque. Los inputs estan
-             initially disabled; JS habilita solo el del tipo elegido.
-             ======================================================== *@
-          <div class="wizard-step d-none" data-step="4">
-            <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>Parámetros</h6>
-            <p class="text-muted small mb-3">
-              Configura los detalles del tipo de regla. Si el tipo no usa
-              parámetros, este paso se completa automáticamente.
-            </p>
-
-            <div id="wizardParamsContainer">
-              @foreach (var info in infos)
-              {
-                  <div class="wizard-params-block d-none" data-tipo="@info.TipoValidacion">
-                      @if (!info.UsaAlgunParametro)
-                      {
-                          <div class="alert alert-info small">
-                              <i class="bi bi-info-circle me-1"></i>
-                              Este tipo no requiere parámetros adicionales. Continúa al siguiente paso.
-                          </div>
-                      }
-                      else
-                      {
-                          if (info.UsaParametro1)
-                          {
-                              <div class="mb-3">
-                                  <label class="form-label">@info.EtiquetaP1 <span class="text-danger">*</span></label>
-                                  @if (info.TieneOpcionesP1)
-                                  {
-                                      <select name="Parametro1" class="form-select wizard-param-input" disabled>
-                                          <option value="">-- elegir --</option>
-                                          @foreach (var op in info.OpcionesP1!)
-                                          {
-                                              <option value="@op.Valor">@op.Etiqueta</option>
-                                          }
-                                      </select>
-                                  }
-                                  else
-                                  {
-                                      <input type="text" name="Parametro1" class="form-control wizard-param-input"
-                                             placeholder="@info.PlaceholderP1" disabled />
-                                  }
-                              </div>
-                          }
-                          if (info.UsaParametro2)
-                          {
-                              <div class="mb-3">
-                                  <label class="form-label">@info.EtiquetaP2 <span class="text-danger">*</span></label>
-                                  @if (info.TieneOpcionesP2)
-                                  {
-                                      <select name="Parametro2" class="form-select wizard-param-input" disabled>
-                                          <option value="">-- elegir --</option>
-                                          @foreach (var op in info.OpcionesP2!)
-                                          {
-                                              <option value="@op.Valor">@op.Etiqueta</option>
-                                          }
-                                      </select>
-                                  }
-                                  else
-                                  {
-                                      <input type="text" name="Parametro2" class="form-control wizard-param-input"
-                                             placeholder="@info.PlaceholderP2" disabled />
-                                  }
-                              </div>
-                          }
-                      }
-                  </div>
-              }
+          <!-- PASO 2: Campo de Actuación -->
+          <div class="wiz-step d-none" data-step="2">
+            <h6 class="mb-3"><i class="bi bi-bullseye me-1"></i>2. ¿Sobre qué campo del Histórico se aplica?</h6>
+            <div class="alert alert-info small py-2"><i class="bi bi-info-circle me-1"></i>Mostrando solo campos compatibles con el tipo de regla elegido.</div>
+            
+            <div class="mb-3">
+              <label class="form-label">Campo a validar <span class="text-danger">*</span></label>
+              <!-- Cambiamos input+datalist por un select nativo para evitar que el usuario escriba algo inválido -->
+              <select name="CampoRuta" id="wizCampoRuta" class="form-select form-select-lg">
+                  <option value="">-- Selecciona un campo --</option>
+                  <!-- Las options se inyectan con JS -->
+              </select>
             </div>
-          </div>
-
-          @* ========================================================
-             PASO 5 — Detalles administrativos
-             Codigo, severidad, descripcion, orden, activa.
-             ======================================================== *@
-          <div class="wizard-step d-none" data-step="5">
-            <h6 class="mb-3"><i class="bi bi-pencil-square me-1"></i>Detalles administrativos</h6>
-            <p class="text-muted small mb-3">
-              Estos campos son los que verás en la lista de reglas y en los
-              mensajes de error mostrados al validar.
-            </p>
-
-            <div class="row g-3">
+            
+            <div class="row g-2 bg-light p-3 rounded border">
               <div class="col-md-6">
-                <label class="form-label">Codigo <span class="text-danger">*</span></label>
-                <input type="text" name="Codigo" class="form-control" placeholder="OBL-050" required />
-                <div class="form-text">Identificador único. Ej: OBL-050, FMT-010, CMP-001.</div>
+                <label class="form-label small text-muted">Tabla Lógica (Autocompletado)</label>
+                <input type="text" name="Tabla" id="wizTabla" class="form-control form-control-sm" readonly />
               </div>
-              <div class="col-md-3">
-                <label class="form-label">Severidad <span class="text-danger">*</span></label>
-                <select name="Severidad" class="form-select" required>
-                  @foreach (var sev in severidades)
-                  {
-                      <option value="@sev">@sev</option>
-                  }
-                </select>
-              </div>
-              <div class="col-md-3">
-                <label class="form-label">Orden <small class="text-muted">(0 = al final)</small></label>
-                <input type="number" name="Orden" class="form-control" value="0" min="0" />
-              </div>
-              <div class="col-12">
-                <label class="form-label">Descripción <span class="text-danger">*</span></label>
-                <input type="text" name="Descripcion" class="form-control"
-                       placeholder="Mensaje al manager cuando la regla falla" required />
-                <div class="form-text">Será visible en la lista de errores. Sé claro: "AmountInHours debe ser ≤ 12 horas".</div>
-              </div>
-              <div class="col-12">
-                <div class="form-check form-switch">
-                  <input class="form-check-input" type="checkbox" role="switch"
-                         id="wizard-activa" name="Activa" value="true" checked />
-                  <label class="form-check-label" for="wizard-activa">Activa al crear</label>
-                </div>
+              <div class="col-md-6">
+                <label class="form-label small text-muted">Campo Corto (Autocompletado)</label>
+                <input type="text" name="Campo" id="wizCampo" class="form-control form-control-sm" readonly />
               </div>
             </div>
           </div>
 
-          @* ========================================================
-             PASO 6 — Resumen
-             Muestra todos los datos y permite confirmar.
-             ======================================================== *@
-          <div class="wizard-step d-none" data-step="6">
-            <h6 class="mb-3"><i class="bi bi-clipboard-check me-1"></i>Resumen y confirmación</h6>
-            <p class="text-muted small mb-3">
-              Revisa los datos antes de crear la regla. Puedes volver atrás
-              para corregir cualquier paso.
-            </p>
+          <!-- PASO 3: Parámetros, Descripción y Severidad -->
+          <div class="wiz-step d-none" data-step="3">
+            <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>3. Configuración Final</h6>
+            
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label text-primary fw-bold">Parámetro (Límite, texto o valor) <span class="text-danger">*</span></label>
+                    <input type="text" name="Parametro1" id="wizParam1" class="form-control" placeholder="Ej: 10, Texto, 2026-01-01..." required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-primary">Parámetro 2 (Opcional)</label>
+                    <input type="text" name="Parametro2" id="wizParam2" class="form-control" placeholder="Si aplica..." />
+                </div>
 
-            <table class="table table-sm">
-              <tbody>
-                <tr><th class="w-25">Caso general</th><td id="resumen-intent">—</td></tr>
-                <tr><th>CampoRuta</th><td id="resumen-camporuta">—</td></tr>
-                <tr><th>Tabla / Campo</th><td id="resumen-tabla-campo">—</td></tr>
-                <tr><th>Tipo de validación</th><td id="resumen-tipo">—</td></tr>
-                <tr><th>Parámetros</th><td id="resumen-parametros">—</td></tr>
-                <tr><th>Código</th><td id="resumen-codigo">—</td></tr>
-                <tr><th>Severidad</th><td id="resumen-severidad">—</td></tr>
-                <tr><th>Descripción</th><td id="resumen-descripcion">—</td></tr>
-                <tr><th>Activa al crear</th><td id="resumen-activa">—</td></tr>
-              </tbody>
-            </table>
+                <div class="col-12 mt-4"><hr /></div>
 
-            <div class="alert alert-info small">
-              <i class="bi bi-info-circle me-1"></i>
-              Al pulsar "Crear regla", se aplicará inmediatamente al validador.
-              Si quieres revisarla antes, déjala desactivada en el paso anterior.
+                <div class="col-md-4">
+                    <label class="form-label">Código <span class="text-danger">*</span></label>
+                    <input type="text" name="Codigo" id="wizCodigo" class="form-control" placeholder="Ej: RGL-100" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Severidad <span class="text-danger">*</span></label>
+                    <select name="Severidad" class="form-select">
+                        @foreach(var s in severidades) { <option value="@s">@s</option> }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Orden</label>
+                    <input type="number" name="Orden" class="form-control" value="0" min="0" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Mensaje de Error <span class="text-danger">*</span></label>
+                    <textarea name="Descripcion" class="form-control" rows="2" placeholder="Ej: La cantidad de horas no puede superar las 8." required></textarea>
+                </div>
             </div>
           </div>
 
         </div>
 
-        <div class="modal-footer d-flex justify-content-between">
-          <div>
-            <button type="button" class="btn btn-link text-secondary" id="wizardBackBtn" disabled>
-              <i class="bi bi-chevron-left"></i> Atrás
-            </button>
-          </div>
-          <div>
-            <button type="button" class="btn btn-secondary me-2" data-bs-dismiss="modal">Cancelar</button>
-            <button type="button" class="btn btn-primary" id="wizardNextBtn">
-              Siguiente <i class="bi bi-chevron-right"></i>
-            </button>
-            <button type="submit" class="btn btn-primary d-none" id="wizardSubmitBtn">
-              <i class="bi bi-save me-1"></i>Crear regla
-            </button>
-          </div>
+        <div class="modal-footer flex-shrink-0 d-flex justify-content-between">
+            <button type="button" class="btn btn-outline-secondary" id="wizBackBtn" disabled><i class="bi bi-chevron-left"></i> Atrás</button>
+            <div>
+                <button type="button" class="btn btn-primary" id="wizNextBtn" disabled>Siguiente <i class="bi bi-chevron-right"></i></button>
+                <button type="submit" class="btn btn-success d-none" id="wizSubmitBtn"><i class="bi bi-save me-1"></i>Crear Regla</button>
+            </div>
         </div>
       </form>
     </div>
   </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const wiz = document.getElementById('modalWizardGeneral');
+    if(!wiz) return;
+
+    let step = 1;
+    const maxSteps = 3;
+    const stepLabel = document.getElementById('wizStepLabel');
+    const progress = document.getElementById('wizProgress');
+    const btnNext = document.getElementById('wizNextBtn');
+    const btnBack = document.getElementById('wizBackBtn');
+    const btnSub = document.getElementById('wizSubmitBtn');
+    const selectCampos = document.getElementById('wizCampoRuta');
+
+    // DICCIONARIO MAESTRO: Campos del HistoricoViewModel mapeados a la ruta del backend y su tipo de dato.
+    const camposHistorico = [
+        // Números
+        { ruta: "IdEmpleado", etiqueta: "IdEmpleado", tabla: "Solicitudes", tipo: "numero" },
+        { ruta: "ManagerID", etiqueta: "ManagerID", tabla: "Solicitudes", tipo: "numero" },
+        { ruta: "IdSolicitud", etiqueta: "IdSolicitud", tabla: "Solicitudes", tipo: "numero" },
+        { ruta: "detalles.AmountInHours", etiqueta: "AmountInHours", tabla: "DetalleSolicitud", tipo: "numero" },
+        
+        // Textos / Bools
+        { ruta: "Empleado.NombreEmpleado", etiqueta: "NombreEmpleado", tabla: "Empleado", tipo: "texto" },
+        { ruta: "Empleado.EmployeeEmail", etiqueta: "EmployeeEmail", tabla: "Empleado", tipo: "texto" },
+        { ruta: "Empleado.CurrentEmployeePayrule", etiqueta: "CurrentEmployeePayrule", tabla: "Empleado", tipo: "texto" },
+        { ruta: "Manager.ManagerName", etiqueta: "ManagerName", tabla: "Manager", tipo: "texto" },
+        { ruta: "Manager.ManagerEmail", etiqueta: "ManagerEmail", tabla: "Manager", tipo: "texto" },
+        { ruta: "RequestSubtype", etiqueta: "RequestSubtype", tabla: "Solicitudes", tipo: "texto" },
+        { ruta: "CurrentRequestStatus", etiqueta: "CurrentRequestStatus", tabla: "Solicitudes", tipo: "texto" },
+        { ruta: "detalles.CodigoDePago", etiqueta: "CodigoDePago", tabla: "DetalleSolicitud", tipo: "texto" },
+        { ruta: "detalles.CommentsNotes", etiqueta: "CommentsNotes", tabla: "DetalleSolicitud", tipo: "texto" },
+        { ruta: "Validada", etiqueta: "Validada", tabla: "Solicitudes", tipo: "texto" }, // Tratado como texto para comparar
+        
+        // Fechas
+        { ruta: "DateCreated", etiqueta: "DateCreated", tabla: "Solicitudes", tipo: "fecha" },
+        { ruta: "DateFirstSubmitted", etiqueta: "DateFirstSubmitted", tabla: "Solicitudes", tipo: "fecha" },
+        { ruta: "CurrentRequestStatusDate", etiqueta: "CurrentRequestStatusDate", tabla: "Solicitudes", tipo: "fecha" },
+        { ruta: "detalles.FechaInicio", etiqueta: "FechaInicio", tabla: "DetalleSolicitud", tipo: "fecha" },
+        { ruta: "detalles.FechaFin", etiqueta: "FechaFin", tabla: "DetalleSolicitud", tipo: "fecha" }
+    ];
+
+    // PASO 1: Al elegir una tarjeta, guardamos su "familia" y habilitamos Siguiente
+    wiz.querySelectorAll('.wiz-tipo').forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            btnNext.disabled = false;
+            
+            // Sugerir prefijo de código
+            const prefix = e.target.value.includes('FECHA') ? 'FCH' : (e.target.value.includes('NUMERO') ? 'NUM' : 'FMT');
+            document.getElementById('wizCodigo').placeholder = `${prefix}-001`;
+
+            // Llenar el select del Paso 2 basado en el tipo elegido
+            const familiaSeleccionada = e.target.dataset.familia;
+            selectCampos.innerHTML = '<option value="">-- Selecciona un campo --</option>';
+            
+            camposHistorico.forEach(campo => {
+                if(familiaSeleccionada === 'todos' || campo.tipo === familiaSeleccionada) {
+                    const opt = document.createElement('option');
+                    opt.value = campo.ruta;
+                    opt.textContent = campo.etiqueta + ` (${campo.tipo})`;
+                    opt.dataset.tabla = campo.tabla;
+                    opt.dataset.etiquetaCorta = campo.etiqueta;
+                    selectCampos.appendChild(opt);
+                }
+            });
+        });
+    });
+
+    // PASO 2: Al seleccionar el campo del desplegable, autocompletamos Tabla y CampoCorto
+    selectCampos.addEventListener('change', function(e) {
+        const option = e.target.options[e.target.selectedIndex];
+        if (option.value) {
+            document.getElementById('wizTabla').value = option.dataset.tabla;
+            document.getElementById('wizCampo').value = option.dataset.etiquetaCorta;
+            btnNext.disabled = false;
+        } else {
+            document.getElementById('wizTabla').value = '';
+            document.getElementById('wizCampo').value = '';
+            btnNext.disabled = true;
+        }
+    });
+
+    // Navegación
+    const renderStep = () => {
+        wiz.querySelectorAll('.wiz-step').forEach(s => s.classList.toggle('d-none', parseInt(s.dataset.step) !== step));
+        stepLabel.textContent = step;
+        progress.style.width = `${(step/maxSteps)*100}%`;
+        
+        btnBack.disabled = (step === 1);
+        btnNext.classList.toggle('d-none', step === maxSteps);
+        btnSub.classList.toggle('d-none', step !== maxSteps);
+
+        // Bloqueos de seguridad al volver o entrar a un paso
+        if (step === 1 && !wiz.querySelector('.wiz-tipo:checked')) btnNext.disabled = true;
+        if (step === 2 && !selectCampos.value) btnNext.disabled = true;
+        if (step === 3) btnNext.disabled = false; // El submit html5 valida required
+    };
+
+    btnNext.addEventListener('click', () => { if (step < maxSteps) { step++; renderStep(); } });
+    btnBack.addEventListener('click', () => { if (step > 1) { step--; renderStep(); } });
+
+    // Resetear wizard al cerrar modal
+    wiz.addEventListener('hidden.bs.modal', () => {
+        document.getElementById('wizardForm').reset();
+        wiz.querySelectorAll('.btn-check').forEach(r => r.checked = false);
+        selectCampos.innerHTML = '<option value="">-- Selecciona un campo --</option>';
+        document.getElementById('wizTabla').value = '';
+        document.getElementById('wizCampo').value = '';
+        step = 1; 
+        btnNext.disabled = true;
+        renderStep();
+    });
+});
+</script>

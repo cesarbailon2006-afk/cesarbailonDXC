@@ -22,13 +22,6 @@ public class Validador_solicitud
 
     private readonly ReglaComentarioDAO _reglaComentarioDAO;
 
-
-    private static readonly Regex EmailRegex = new(
-        @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
-    private static readonly Regex HoraRegex = new(
-        @"^(\d{1,2}):(\d{2})\s*(AM|PM)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
     public Validador_solicitud(
         ReglaValidacionDAO reglaDAO,
         SubtipoValidoDAO subtipoDAO,
