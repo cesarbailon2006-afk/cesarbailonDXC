@@ -65,44 +65,8 @@
         </div>
     }
 
-    @* ============================================================
-       BANNER DE REGLAS ZOMBIE
-       Si el chequeo cacheado del controller detecto reglas con
-       TipoValidacion no registrado, mostramos un alert. El boton
-       de "Auditar ahora" relanza el chequeo y actualiza el banner.
-       ============================================================ *@
-    <div id="zombiesBannerWrapper">
-        @if (Model.Zombies.HayZombies)
-        {
-            <div class="alert alert-warning d-flex align-items-start justify-content-between gap-3 mb-3" role="alert">
-                <div>
-                    <h6 class="mb-1 fw-bold">
-                        <i class="bi bi-exclamation-triangle me-2"></i>
-                        @Model.Zombies.Total regla@(Model.Zombies.Total == 1 ? "" : "s") zombie detectada@(Model.Zombies.Total == 1 ? "" : "s")
-                    </h6>
-                    <small class="text-muted d-block mb-2">
-                        Estas reglas tienen un <code>TipoValidacion</code> no registrado en el sistema, asi que el motor las ignora aunque esten activas.
-                        Ultimo chequeo: @Model.Zombies.FechaChequeo.ToLocalTime().ToString("yyyy-MM-dd HH:mm").
-                    </small>
-                    <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalZombies">
-                        <i class="bi bi-list-ul me-1"></i>Ver listado
-                    </button>
-                </div>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAuditarZombies" title="Re-ejecutar chequeo">
-                    <i class="bi bi-arrow-clockwise"></i>
-                </button>
-            </div>
-        }
-        else
-        {
-            <div class="d-flex justify-content-end mb-2">
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAuditarZombies"
-                        title="Buscar reglas con tipo desconocido (zombies)">
-                    <i class="bi bi-shield-check me-1"></i>Auditar zombies
-                </button>
-            </div>
-        }
-    </div>
+   
+    
 
     @* Modal con el listado detallado de zombies (oculto por defecto) *@
     <div class="modal fade" id="modalZombies" tabindex="-1" aria-hidden="true">
@@ -120,9 +84,6 @@
                         <code>TipoReglaMetadata</code>. Posibles causas: INSERT directo en SQL,
                         rollback parcial, divergencia entre ramas, typos en seeds.
                     </p>
-                    <div id="zombiesListaContenedor">
-                        @{ await Html.RenderPartialAsync("_ZombiesLista", Model.Zombies); }
-                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>

@@ -68,14 +68,7 @@ namespace ProyectoExcel.Controllers
                 Auditoria = await _auditoriaDAO.ObtenerRecientesAsync(50)
             };
 
-            // Chequeo oportunista de zombies (cacheado 24h para no recalcular
-            // en cada carga). Reutilizamos las listas que ya leimos arriba
-            // en lugar de re-consultar la BD.
-            vm.Zombies = await _cache.GetOrCreateAsync(CacheKeyZombies, entry =>
-            {
-                entry.AbsoluteExpirationRelativeToNow = ZombieCacheTtl;
-                return Task.FromResult(DetectarZombies(vm.Generales, vm.Categoria, vm.Comentarios));
-            }) ?? new ReglasZombiesViewModel();
+            
 
             return View(vm);
         }
@@ -88,81 +81,9 @@ namespace ProyectoExcel.Controllers
         // bloquea la via "POST manual"; este chequeo cubre las demas.
         // =========================================================
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AuditarZombies()
-        {
-            var generales = await _reglaDAO.ObtenerTodasAsync();
-            var categoria = await _reglaCategoriaDAO.ObtenerTodasAsync();
-            var comentarios = await _reglaComentarioDAO.ObtenerTodasAsync();
 
-            var resultado = DetectarZombies(generales, categoria, comentarios);
-
-            // Refrescar la cache para que el banner de Index quede al dia.
-            _cache.Set(CacheKeyZombies, resultado, ZombieCacheTtl);
-
-            if (resultado.HayZombies)
-            {
-                _logger.LogWarning(
-                    "Auditoria manual: detectados {Total} zombies (G:{G} C:{C} M:{M})",
-                    resultado.Total, resultado.Generales.Count,
-                    resultado.Categoria.Count, resultado.Comentarios.Count);
-            }
-
-            return Json(new
-            {
-                ok = true,
-                total = resultado.Total,
-                generales = resultado.Generales,
-                categoria = resultado.Categoria,
-                comentarios = resultado.Comentarios,
-                fechaChequeo = resultado.FechaChequeo
-            });
-        }
-
-        private static ReglasZombiesViewModel DetectarZombies(
-            List<ReglaValidacion> generales,
-            List<ReglaCategoria> categoria,
-            List<ReglaComentario> comentarios)
-        {
-            return new ReglasZombiesViewModel
-            {
-                FechaChequeo = DateTime.UtcNow,
-                Generales = generales
-                    .Where(r => !TipoReglaMetadata.EsTipoGeneralValido(r.TipoValidacion))
-                    .Select(r => new ReglaZombieInfo
-                    {
-                        Id = r.IdRegla,
-                        Codigo = r.Codigo,
-                        TipoValidacion = r.TipoValidacion,
-                        Severidad = r.Severidad,
-                        Descripcion = r.Descripcion,
-                        Activa = r.Activa
-                    }).ToList(),
-                Categoria = categoria
-                    .Where(r => !TipoReglaMetadata.EsTipoCategoriaValido(r.TipoValidacion))
-                    .Select(r => new ReglaZombieInfo
-                    {
-                        Id = r.IdReglaCategoria,
-                        Codigo = r.Codigo,
-                        TipoValidacion = r.TipoValidacion,
-                        Severidad = r.Severidad,
-                        Descripcion = r.Descripcion,
-                        Activa = r.Activa
-                    }).ToList(),
-                Comentarios = comentarios
-                    .Where(r => !TipoReglaMetadata.EsTipoComentarioValido(r.TipoValidacion))
-                    .Select(r => new ReglaZombieInfo
-                    {
-                        Id = r.IdReglaComentario,
-                        Codigo = r.Codigo,
-                        TipoValidacion = r.TipoValidacion,
-                        Severidad = r.Severidad,
-                        Descripcion = r.Descripcion,
-                        Activa = r.Activa
-                    }).ToList()
-            };
-        }
+       
+        
 
         // =========================================================
         // REGLAS GENERALES

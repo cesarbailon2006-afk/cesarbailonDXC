@@ -17,7 +17,7 @@ public class ReglasAdminViewModel
     /// Resultado del ultimo chequeo oportunista de reglas zombie (cacheado
     /// 24h en el controller). Se usa para pintar un banner si hay zombies.
     /// </summary>
-    public ReglasZombiesViewModel Zombies { get; set; } = new();
+    
 
     /// <summary>
     /// Valores admitidos en el selector de severidad.
