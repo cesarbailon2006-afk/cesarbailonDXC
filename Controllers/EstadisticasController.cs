@@ -164,5 +164,51 @@ namespace ProyectoExcel.Controllers
 
             return View(model);
         }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AgregarCliente(string nombreCliente)
+        {
+            nombreCliente = nombreCliente?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrEmpty(nombreCliente))
+            {
+                TempData["ErrorCliente"] = "El nombre del cliente no puede estar vacío.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            if (await _empresaDAO.ExisteAsync(nombreCliente))
+            {
+                TempData["ErrorCliente"] = $"El cliente \"{nombreCliente}\" ya existe en la lista.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            await _empresaDAO.InsertarAsync(nombreCliente);
+            TempData["OkCliente"] = $"Cliente \"{nombreCliente}\" añadido correctamente.";
+            return RedirectToAction("Index", new { tab = "empresas" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EliminarCliente(string nombreCliente)
+        {
+            nombreCliente = nombreCliente?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrEmpty(nombreCliente))
+            {
+                TempData["ErrorCliente"] = "No se pudo identificar el cliente a eliminar.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            if (!await _empresaDAO.ExisteAsync(nombreCliente))
+            {
+                TempData["ErrorCliente"] = $"El cliente \"{nombreCliente}\" no existe en la lista.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            await _empresaDAO.EliminarAsync(nombreCliente);
+            TempData["OkCliente"] = $"Cliente \"{nombreCliente}\" eliminado correctamente.";
+            return RedirectToAction("Index", new { tab = "empresas" });
+        }
     }
 }
