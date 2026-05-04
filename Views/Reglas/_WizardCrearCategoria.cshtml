@@ -33,7 +33,17 @@
     #modalWizardCategoria .modal-content { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
     #modalWizardCategoria #wizardCatForm { display: flex; flex-direction: column; flex: 1 1 auto; overflow: hidden; }
     #modalWizardCategoria .modal-body { overflow-y: auto; flex: 1 1 auto; }
-    #modalWizardCategoria .wiz-radio-label { transition: all 0.2s ease; border-width: 2px !important; text-align: left; }
+    #modalWizardCategoria .wiz-radio-label {
+        transition: all 0.2s ease;
+        border-width: 2px !important;
+        text-align: left;
+        /* Bootstrap pone white-space:nowrap en .btn; lo desactivamos para que
+           las descripciones de varias palabras hagan wrap dentro de la tarjeta. */
+        white-space: normal !important;
+        overflow-wrap: break-word;
+        word-break: break-word;
+    }
+    #modalWizardCategoria .wiz-radio-label > div { white-space: normal; overflow-wrap: break-word; word-break: break-word; }
     #modalWizardCategoria .btn-check:checked + .wiz-radio-label { border-color: #0d6efd !important; background-color: #f8f9fa; transform: translateY(-2px); box-shadow: 0 .125rem .25rem rgba(0,0,0,.075); }
     #modalWizardCategoria .btn-check:hover + .wiz-radio-label { border-color: #a5c8fd; }
     #modalWizardCategoria .subtipos-preview { max-height: 200px; overflow-y: auto; }
