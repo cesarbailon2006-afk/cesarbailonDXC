@@ -1,7 +1,6 @@
 using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -15,9 +14,6 @@ public class Validador_solicitud
     private readonly ReglaValidacionDAO _reglaDAO;
     private readonly SubtipoValidoDAO _subtipoDAO;
     private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
-    private readonly EmpresaValidaDAO _empresaDAO;
-    private readonly ReglaComentarioDAO _reglaComentarioDAO;
-    private readonly PrefijoEmpresaDAO _prefijoDAO;
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache; // NUEVO: Motor de Caché
     private readonly ILogger<Validador_solicitud> _logger;
@@ -26,19 +22,10 @@ public class Validador_solicitud
     private static readonly Regex HoraRegex = new(
         @"^(\d{1,2}):(\d{2})\s*(AM|PM)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    // Captura el pais (ES|PT) y el prefijo de letras del codigo WBS.
-    // Ej: ES1-8BB31.01.02 => pais "ES", prefijo "BB"
-    //     PT1-2NB45       => pais "PT", prefijo "NB"
-    private static readonly Regex CodigoWbsRegex = new(
-        @"(ES|PT)1-\d([A-Z]{2,4})\d", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
     public Validador_solicitud(
         ReglaValidacionDAO reglaDAO,
         SubtipoValidoDAO subtipoDAO,
         ReglaCategoriaDAO reglaCategoriaDAO,
-        EmpresaValidaDAO empresaDAO,
-        ReglaComentarioDAO reglaComentarioDAO,
-        PrefijoEmpresaDAO prefijoDAO,
         HttpClient httpClient,
         IMemoryCache cache,
         ILogger<Validador_solicitud> logger,
@@ -47,9 +34,6 @@ public class Validador_solicitud
         _reglaDAO = reglaDAO;
         _subtipoDAO = subtipoDAO;
         _reglaCategoriaDAO = reglaCategoriaDAO;
-        _empresaDAO = empresaDAO;
-        _reglaComentarioDAO = reglaComentarioDAO;
-        _prefijoDAO = prefijoDAO;
         _httpClient = httpClient;
         _cache = cache;
         _logger = logger;
@@ -1024,262 +1008,9 @@ public class Validador_solicitud
             }
         }
 
-        // 3. CROSS-CHECK: empresa por codigo (deterministico) vs empresa por IA
-        //    Aqui se materializan las reglas CMT-005 (prefijo nuevo) y
-        //    CMT-006 (discrepancia IA vs codigo).
-        await AplicarCrossCheckEmpresaAsync(solicitudes, listaComentarios, resultados);
-
         return resultados;
     }
 
-    /// <summary>
-    /// Extrae TODOS los codigos WBS del comentario y los resuelve contra
-    /// PrefijosEmpresa usando (Prefijo, Pais) como clave. Devuelve un resultado
-    /// por cada codigo detectado, en orden de aparicion y sin deduplicar. Si el
-    /// par no esta registrado, Empresa viene a null y el llamador puede emitir
-    /// CMT-005. Lista vacia si el comentario no contiene codigo alguno.
-    /// </summary>
-    public async Task<List<(string Prefijo, string Pais, string? Empresa)>> ResolverEmpresasPorCodigoAsync(string? comentario)
-    {
-        var resultados = new List<(string, string, string?)>();
-        if (string.IsNullOrWhiteSpace(comentario))
-            return resultados;
-
-        var matches = CodigoWbsRegex.Matches(comentario);
-        if (matches.Count == 0)
-            return resultados;
-
-        var mapa = await _prefijoDAO.ObtenerMapaAsync();
-        foreach (Match match in matches)
-        {
-            var pais = match.Groups[1].Value.ToUpperInvariant();
-            var prefijo = match.Groups[2].Value.ToUpperInvariant();
-            resultados.Add(mapa.TryGetValue((prefijo, pais), out var empresa)
-                ? (prefijo, pais, empresa)
-                : (prefijo, pais, null));
-        }
-        return resultados;
-    }
-
-    /// <summary>
-    /// Variante de compatibilidad que devuelve solo el primer codigo resuelto.
-    /// Conservada para no romper firmas externas si existieran.
-    /// </summary>
-    public async Task<(string? Prefijo, string? Empresa)> ResolverEmpresaPorCodigoAsync(string? comentario)
-    {
-        var todos = await ResolverEmpresasPorCodigoAsync(comentario);
-        return todos.Count == 0 ? (null, null) : (todos[0].Prefijo, todos[0].Empresa);
-    }
-
-    // Valores que la IA (o nuestro fallback) devuelve cuando no detecta empresa.
-    // Centralizado aqui para no comparar contra literales dispersos por el codigo.
-    private static readonly HashSet<string> EmpresaSinDetectarValores = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Sin detectar",
-        "No detectado",
-        "Desconocido",
-        "Unknown",
-        "N/A",
-        "NA"
-    };
-
-    private static bool EsEmpresaDetectada(string? valor) =>
-        !string.IsNullOrWhiteSpace(valor) && !EmpresaSinDetectarValores.Contains(valor.Trim());
-
-    // Normaliza un nombre de empresa para compararlo de forma tolerante: minuscula
-    // invariante, sin acentos, sin sufijos societarios (S.A., S.L., Lda., Inc.) y
-    // colapsando cualquier no-letra/no-digito a un solo espacio. Asi "Telefonica",
-    // "Telefónica" y "TELEFONICA S.A." quedan como "telefonica".
-    private static readonly Regex SufijosSocietariosRegex = new(
-        @"\b(s\.?a\.?u?\.?|s\.?l\.?u?\.?|lda\.?|inc\.?|ltd\.?|gmbh)\b",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
-    private static readonly Regex NoAlfanumericoRegex = new(
-        @"[^\p{L}\p{N}]+", RegexOptions.Compiled);
-
-    private static string NormalizarNombreEmpresa(string? valor)
-    {
-        if (string.IsNullOrWhiteSpace(valor))
-            return string.Empty;
-
-        var sinAcentos = new string(
-            valor.Normalize(NormalizationForm.FormD)
-                 .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-                 .ToArray()
-        );
-
-        var sinSufijos = SufijosSocietariosRegex.Replace(sinAcentos.ToLowerInvariant(), " ");
-        return NoAlfanumericoRegex.Replace(sinSufijos, " ").Trim();
-    }
-
-    /// <summary>
-    /// Aplica las reglas de cross-check (CMT-005, CMT-006) al lote. Llama a la
-    /// IA para detectar empresas y compara con la empresa resuelta por codigo.
-    /// Los errores se agregan en place al diccionario de resultados.
-    /// Las reglas respetan el flag Activa de ReglasComentario, por lo que se
-    /// pueden desactivar desde la vista de administracion.
-    /// </summary>
-    private async Task AplicarCrossCheckEmpresaAsync(
-        List<Solicitud> solicitudes,
-        List<string> comentarios,
-        Dictionary<int, List<ValidationError>> resultados)
-    {
-        // Cargar reglas activas CMT-005/CMT-006 desde ReglasComentarioTemp.
-        // Esta tabla es un duplicado temporal que contiene tambien las reglas
-        // clasicas; usar la copia evita que la API Python vea los nuevos
-        // TipoValidacion en la tabla original.
-        var reglasComentario = await _cache.GetOrCreateAsync("ReglasComentarioTempActivas", async entry =>
-        {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
-            return await _reglaComentarioDAO.ObtenerTodasDesdeTempAsync();
-        }) ?? new List<ReglaComentario>();
-
-        var reglaPrefijoNuevo = reglasComentario.FirstOrDefault(
-            r => r.Activa && r.TipoValidacion == "COMMENT_PREFIJO_NUEVO");
-        var reglaCrossCheck = reglasComentario.FirstOrDefault(
-            r => r.Activa && r.TipoValidacion == "COMMENT_CROSSCHECK_EMPRESA");
-        var reglaMultiEmpresa = reglasComentario.FirstOrDefault(
-            r => r.Activa && r.TipoValidacion == "COMMENT_CODIGOS_MULTIEMPRESA");
-        var reglaEmpresaInferida = reglasComentario.FirstOrDefault(
-            r => r.Activa && r.TipoValidacion == "COMMENT_EMPRESA_INFERIDA_POR_CODIGO");
-
-        // Si las cuatro reglas estan desactivadas no hace falta llamar a la IA
-        if (reglaPrefijoNuevo == null && reglaCrossCheck == null
-            && reglaMultiEmpresa == null && reglaEmpresaInferida == null)
-            return;
-
-        // Deteccion via IA (lote). Si falla, devuelve "Sin detectar" por fila.
-        List<string> empresasIA;
-        try
-        {
-            empresasIA = await _empresaDAO.ObtenerEmpresasEnLoteAsync(comentarios);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex,
-                "Deteccion de empresa por IA fallo para lote de {N} comentarios; cross-check usara solo codigo WBS",
-                comentarios.Count);
-            empresasIA = comentarios.Select(_ => "Sin detectar").ToList();
-        }
-
-        for (int i = 0; i < solicitudes.Count; i++)
-        {
-            var idSolicitud = solicitudes[i].IdSolicitud;
-            var matches = await ResolverEmpresasPorCodigoAsync(comentarios[i]);
-            var empresaIA = i < empresasIA.Count ? empresasIA[i] : null;
-
-            // Empresas unicas (normalizadas) resueltas por codigo en este comentario.
-            // Usamos normalizacion para que "BBVA" y "BBVA S.A." no cuenten como dos.
-            var empresasResueltasNorm = matches
-                .Where(m => !string.IsNullOrWhiteSpace(m.Empresa))
-                .Select(m => NormalizarNombreEmpresa(m.Empresa))
-                .Where(n => !string.IsNullOrWhiteSpace(n))
-                .Distinct(StringComparer.Ordinal)
-                .ToList();
-
-            // Supresion de CMT-003: si al menos un codigo resolvio una empresa,
-            // la empresa ya se conoce aunque el nombre no aparezca literal.
-            if (empresasResueltasNorm.Count > 0)
-            {
-                resultados[idSolicitud].RemoveAll(e => e.Codigo == "CMT-003");
-            }
-
-            // CMT-008: la empresa la sabemos por el codigo pero el nombre no
-            // esta escrito explicitamente en el texto. Reemplaza el silencio
-            // total que dejaba la supresion de CMT-003: deja rastro (WARNING)
-            // para que se pueda auditar "comentarios informales".
-            if (reglaEmpresaInferida != null && empresasResueltasNorm.Count > 0)
-            {
-                var textoNorm = NormalizarNombreEmpresa(comentarios[i]);
-                // Empresas (nombre original) resueltas por codigo cuyo nombre
-                // normalizado no aparece como substring del texto normalizado.
-                var inferidas = matches
-                    .Where(m => !string.IsNullOrWhiteSpace(m.Empresa))
-                    .Select(m => m.Empresa!)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Where(emp =>
-                    {
-                        var empNorm = NormalizarNombreEmpresa(emp);
-                        return !string.IsNullOrWhiteSpace(empNorm)
-                               && !textoNorm.Contains(empNorm);
-                    })
-                    .ToList();
-
-                if (inferidas.Count > 0)
-                {
-                    var listado = string.Join(", ", inferidas);
-                    resultados[idSolicitud].Add(new ValidationError
-                    {
-                        Codigo = reglaEmpresaInferida.Codigo,
-                        Campo = reglaEmpresaInferida.Campo,
-                        Tabla = reglaEmpresaInferida.Tabla,
-                        Severidad = reglaEmpresaInferida.Severidad,
-                        Descripcion = $"{reglaEmpresaInferida.Descripcion} ({listado})"
-                    });
-                }
-            }
-
-            // CMT-005: emitir uno por cada (Prefijo, Pais) detectado que no este
-            // registrado. Un mismo prefijo en distinto pais cuenta como caso distinto.
-            if (reglaPrefijoNuevo != null)
-            {
-                var paresNoRegistrados = matches
-                    .Where(m => m.Empresa == null)
-                    .Select(m => (m.Prefijo, m.Pais))
-                    .Distinct()
-                    .ToList();
-
-                foreach (var (prefijo, pais) in paresNoRegistrados)
-                {
-                    resultados[idSolicitud].Add(new ValidationError
-                    {
-                        Codigo = reglaPrefijoNuevo.Codigo,
-                        Campo = reglaPrefijoNuevo.Campo,
-                        Tabla = reglaPrefijoNuevo.Tabla,
-                        Severidad = reglaPrefijoNuevo.Severidad,
-                        Descripcion = $"{reglaPrefijoNuevo.Descripcion} (pais: '{pais}', prefijo: '{prefijo}')"
-                    });
-                }
-            }
-
-            // CMT-007: el comentario menciona codigos de empresas distintas entre si
-            // (ej. "trabaje en ES1-8BB... y ES1-7CX..."). Se emite aunque la IA falle.
-            if (reglaMultiEmpresa != null && empresasResueltasNorm.Count > 1)
-            {
-                var listado = string.Join(", ",
-                    matches.Where(m => !string.IsNullOrWhiteSpace(m.Empresa))
-                           .Select(m => m.Empresa)
-                           .Distinct(StringComparer.OrdinalIgnoreCase));
-                resultados[idSolicitud].Add(new ValidationError
-                {
-                    Codigo = reglaMultiEmpresa.Codigo,
-                    Campo = reglaMultiEmpresa.Campo,
-                    Tabla = reglaMultiEmpresa.Tabla,
-                    Severidad = reglaMultiEmpresa.Severidad,
-                    Descripcion = $"{reglaMultiEmpresa.Descripcion} (empresas detectadas: {listado})"
-                });
-            }
-
-            // CMT-006: discrepancia entre codigo e IA. Solo aplica cuando el
-            // comentario resuelve a UNA empresa (para no solapar con CMT-007)
-            // y la IA devuelve otra distinta tras normalizar.
-            if (reglaCrossCheck != null
-                && empresasResueltasNorm.Count == 1
-                && EsEmpresaDetectada(empresaIA)
-                && !empresasResueltasNorm[0].Equals(NormalizarNombreEmpresa(empresaIA), StringComparison.Ordinal))
-            {
-                var empresaCodigoDisplay = matches.First(m => !string.IsNullOrWhiteSpace(m.Empresa)).Empresa;
-                resultados[idSolicitud].Add(new ValidationError
-                {
-                    Codigo = reglaCrossCheck.Codigo,
-                    Campo = reglaCrossCheck.Campo,
-                    Tabla = reglaCrossCheck.Tabla,
-                    Severidad = reglaCrossCheck.Severidad,
-                    Descripcion = $"{reglaCrossCheck.Descripcion} (codigo: '{empresaCodigoDisplay}', IA: '{empresaIA}')"
-                });
-            }
-        }
-    }
     /// <summary>
     /// Valida un único comentario directamente contra el endpoint original.
     /// Ideal para usar en la vista de Edición (Edit) donde solo hay 1 solicitud.

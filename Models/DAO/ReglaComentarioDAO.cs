@@ -12,11 +12,6 @@ namespace ProyectoExcel.Models.DAO;
 /// esta invalidacion, los comentarios validados en los ultimos 10 min
 /// seguirian mostrando resultados con la regla vieja hasta que caduque el
 /// TTL.
-///
-/// La rama Lira_pruebas mantiene una tabla espejo <c>ReglasComentarioTemp</c>
-/// que el motor C# usa para el cross-check de empresa via WBS (CMT-005..008).
-/// El toggle activo/inactivo se propaga a ambas tablas para que la API Python
-/// y el motor C# vean el mismo estado.
 /// </summary>
 public class ReglaComentarioDAO
 {
@@ -31,27 +26,14 @@ public class ReglaComentarioDAO
         _invalidator = invalidator;
     }
 
-    public Task<List<ReglaComentario>> ObtenerTodasAsync() => LeerReglasAsync("ReglasComentario");
-
-    /// <summary>
-    /// Lee las reglas de comentario desde la tabla TEMPORAL (duplicado que
-    /// incluye CMT-005 y CMT-006 para el cross-check, sin afectar la tabla
-    /// que consume la API Python).
-    /// </summary>
-    public Task<List<ReglaComentario>> ObtenerTodasDesdeTempAsync() => LeerReglasAsync("ReglasComentarioTemp");
-
-    private async Task<List<ReglaComentario>> LeerReglasAsync(string tabla)
+    public async Task<List<ReglaComentario>> ObtenerTodasAsync()
     {
         var reglas = new List<ReglaComentario>();
 
-        // Solo permitimos los dos nombres conocidos para evitar inyeccion.
-        if (tabla != "ReglasComentario" && tabla != "ReglasComentarioTemp")
-            throw new ArgumentException("Tabla de reglas no reconocida", nameof(tabla));
-
-        var query = $@"
+        const string query = @"
             SELECT IdReglaComentario, Codigo, Campo, Tabla, Severidad, Descripcion,
                    TipoValidacion, Parametro1, Parametro2, Activa, Orden
-            FROM {tabla}
+            FROM ReglasComentario
             ORDER BY Orden";
 
         using var connection = _db.GetConnection();
@@ -139,45 +121,25 @@ public class ReglaComentarioDAO
     }
 
     /// <summary>
-    /// Activa o desactiva una regla de comentario. Actualiza tanto la tabla
-    /// original (que consume la API Python) como la copia temporal (que usa
-    /// el motor C# de cross-check) e invalida la cache del validador para
-    /// que el cambio surta efecto sin esperar al TTL.
+    /// Activa o desactiva una regla de comentario e invalida la cache del
+    /// validador para que el cambio surta efecto sin esperar al TTL.
     /// </summary>
     public async Task<bool> ActualizarActivaAsync(int idRegla, bool activa)
     {
+        const string sql = AuditContextMarker.SetSql + @"
+            UPDATE ReglasComentario SET Activa = @Activa
+            WHERE IdReglaComentario = @IdRegla";
+
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
 
-        // 1) Actualizar tabla original y recuperar el Codigo para propagar a la Temp
-        string? codigo;
-        const string sqlOriginal = AuditContextMarker.SetSql + @"
-            UPDATE ReglasComentario SET Activa = @Activa
-            OUTPUT inserted.Codigo
-            WHERE IdReglaComentario = @IdRegla";
+        using var cmd = new SqlCommand(sql, connection);
+        cmd.Parameters.AddWithValue("@Activa", activa);
+        cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
-        using (var cmd = new SqlCommand(sqlOriginal, connection))
-        {
-            cmd.Parameters.AddWithValue("@Activa", activa);
-            cmd.Parameters.AddWithValue("@IdRegla", idRegla);
-            codigo = (string?)await cmd.ExecuteScalarAsync();
-        }
-
-        if (string.IsNullOrEmpty(codigo))
-            return false;
-
-        // 2) Propagar a la copia temporal por Codigo (los IDs pueden diferir
-        //    porque son IDENTITY independientes en cada tabla).
-        const string sqlTemp = "UPDATE ReglasComentarioTemp SET Activa = @Activa WHERE Codigo = @Codigo";
-        using (var cmd = new SqlCommand(sqlTemp, connection))
-        {
-            cmd.Parameters.AddWithValue("@Activa", activa);
-            cmd.Parameters.AddWithValue("@Codigo", codigo);
-            await cmd.ExecuteNonQueryAsync();
-        }
-
-        _invalidator.InvalidateCmtApi();
-        return true;
+        var filas = await cmd.ExecuteNonQueryAsync();
+        if (filas > 0) _invalidator.InvalidateCmtApi();
+        return filas > 0;
     }
 
     public async Task<bool> ActualizarSeveridadAsync(int idRegla, string severidad)

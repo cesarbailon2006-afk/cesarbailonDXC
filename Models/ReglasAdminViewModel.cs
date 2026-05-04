@@ -4,8 +4,8 @@ namespace ProyectoExcel.Models;
 
 /// <summary>
 /// ViewModel para la pantalla de administracion de reglas.
-/// Agrupa las 3 familias de reglas + auditoria reciente + prefijos de empresa
-/// para mostrarlas en una sola pagina con pestanas.
+/// Agrupa las 3 familias de reglas + auditoria reciente para mostrarlas en
+/// una sola pagina con pestanas.
 /// </summary>
 public class ReglasAdminViewModel
 {
@@ -13,10 +13,6 @@ public class ReglasAdminViewModel
     public List<ReglaCategoria> Categoria { get; set; } = new();
     public List<ReglaComentario> Comentarios { get; set; } = new();
 
-    // === De Lira_pruebas: prefijos WBS para cross-check de empresa ===
-    public List<PrefijoEmpresa> Prefijos { get; set; } = new();
-
-    // === De Osman: auditoria reciente ===
     public List<ReglaAuditoria> Auditoria { get; set; } = new();
 
     /// <summary>
@@ -24,12 +20,6 @@ public class ReglasAdminViewModel
     /// </summary>
     public static readonly string[] SeveridadesDisponibles =
         new[] { "ERROR", "WARNING" };
-
-    /// <summary>
-    /// Paises soportados para prefijos WBS. Se sincroniza con el regex del validador
-    /// y con las opciones del seed SQL.
-    /// </summary>
-    public static readonly string[] PaisesDisponibles = new[] { "ES", "PT" };
 
     /// <summary>Tipos de validacion disponibles para reglas generales (para el select de alta).</summary>
     public IEnumerable<string> TiposGenerales => TipoReglaMetadata.TiposGenerales;

@@ -789,9 +789,8 @@ public static class TipoReglaMetadata
     // =========================================================================
     // SUGERENCIA AUTOMATICA DE CODIGO
     // -------------------------------------------------------------------------
-    // En reglas generales el manager solo distingue dos clases: OBL
-    // (obligatoriedad) y FMT (cualquier validacion de formato/comparacion/
-    // catalogo/cross-check). En reglas por categoria el prefijo es siempre CAT.
+    // En reglas generales el prefijo siempre es FMT (cualquier validacion de
+    // formato/comparacion/catalogo). En reglas por categoria es siempre CAT.
     // Si el manager no escribe codigo al crear, lo generamos como
     // {prefijo}-{NNN} con NNN = max numero existente con ese prefijo + 1.
     // =========================================================================

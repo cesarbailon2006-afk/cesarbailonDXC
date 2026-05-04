@@ -161,7 +161,6 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.EstadisticasDAO>();
 
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpresaValidaDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaComentarioDAO>();
-builder.Services.AddScoped<ProyectoExcel.Models.DAO.PrefijoEmpresaDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaAuditoriaDAO>();
 
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();

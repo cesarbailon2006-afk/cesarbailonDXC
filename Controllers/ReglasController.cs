@@ -23,7 +23,6 @@ namespace ProyectoExcel.Controllers
         private readonly ReglaValidacionDAO _reglaDAO;
         private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
         private readonly ReglaComentarioDAO _reglaComentarioDAO;
-        private readonly PrefijoEmpresaDAO _prefijoDAO;
         private readonly ReglaAuditoriaDAO _auditoriaDAO;
         private readonly SubtipoValidoDAO _subtipoDAO;
         private readonly ILogger<ReglasController> _logger;
@@ -31,8 +30,6 @@ namespace ProyectoExcel.Controllers
         private static readonly HashSet<string> SeveridadesValidas =
             new(ReglasAdminViewModel.SeveridadesDisponibles, StringComparer.OrdinalIgnoreCase);
 
-        private static readonly HashSet<string> PaisesValidos =
-            new(ReglasAdminViewModel.PaisesDisponibles, StringComparer.OrdinalIgnoreCase);
         // Captura "-COPY" o "-COPY-N" al final del codigo. Se usa para incrementar
         // el contador en duplicaciones sucesivas en lugar de concatenar "2".
         private static readonly Regex SufijoCopiaRegex =
@@ -42,7 +39,6 @@ namespace ProyectoExcel.Controllers
             ReglaValidacionDAO reglaDAO,
             ReglaCategoriaDAO reglaCategoriaDAO,
             ReglaComentarioDAO reglaComentarioDAO,
-            PrefijoEmpresaDAO prefijoDAO,
             ReglaAuditoriaDAO auditoriaDAO,
             SubtipoValidoDAO subtipoDAO,
             ILogger<ReglasController> logger)
@@ -50,7 +46,6 @@ namespace ProyectoExcel.Controllers
             _reglaDAO = reglaDAO;
             _reglaCategoriaDAO = reglaCategoriaDAO;
             _reglaComentarioDAO = reglaComentarioDAO;
-            _prefijoDAO = prefijoDAO;
             _auditoriaDAO = auditoriaDAO;
             _subtipoDAO = subtipoDAO;
             _logger = logger;
@@ -63,7 +58,6 @@ namespace ProyectoExcel.Controllers
                 Generales = await _reglaDAO.ObtenerTodasAsync(),
                 Categoria = await _reglaCategoriaDAO.ObtenerTodasAsync(),
                 Comentarios = await _reglaComentarioDAO.ObtenerTodasAsync(),
-                Prefijos = await _prefijoDAO.ObtenerTodosAsync(),
                 Auditoria = await _auditoriaDAO.ObtenerRecientesAsync(50),
                 SubtiposPorCategoria = await CargarSubtiposPorCategoriaAsync()
             };
@@ -612,54 +606,6 @@ namespace ProyectoExcel.Controllers
             if (filas > 0)
                 await Auditar(TablaComentario, null, null, "REORDENAR", null, Serializar(items));
             return Resultado(filas > 0, $"Orden actualizado ({filas} reglas).", "No se pudo actualizar el orden.");
-        }
-
-        // =========================================================
-        // PREFIJOS DE EMPRESA (PrefijosEmpresa)
-        // =========================================================
-
-        /// <summary>
-        /// Alta/reactivacion de un prefijo WBS -> Empresa en el catalogo usado
-        /// por el cross-check determinista. Valida formato del prefijo, pais
-        /// soportado y no-vacio del nombre de empresa. Responde JSON/redirect
-        /// segun sea AJAX.
-        /// </summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AgregarPrefijo(string prefijo, string pais, string empresa)
-        {
-            prefijo = (prefijo ?? string.Empty).Trim();
-            pais = (pais ?? string.Empty).Trim();
-            empresa = (empresa ?? string.Empty).Trim();
-
-            if (prefijo.Length < 2 || prefijo.Length > 4
-                || !System.Text.RegularExpressions.Regex.IsMatch(prefijo, @"^[A-Za-z]+$"))
-                return Resultado(false, "", "El prefijo debe tener 2-4 letras (A-Z).");
-
-            if (!PaisesValidos.Contains(pais))
-                return Resultado(false, "", "Pais no soportado. Usa ES o PT.");
-
-            if (string.IsNullOrWhiteSpace(empresa) || empresa.Length > 100)
-                return Resultado(false, "", "Nombre de empresa obligatorio (max 100 caracteres).");
-
-            var ok = await _prefijoDAO.UpsertAsync(prefijo, pais, empresa);
-            return Resultado(ok,
-                $"Prefijo {prefijo.ToUpperInvariant()} ({pais.ToUpperInvariant()}) registrado como '{empresa}'.",
-                "No se pudo registrar el prefijo.");
-        }
-
-        /// <summary>
-        /// Activa o desactiva un prefijo existente. No se borra nunca para
-        /// preservar historico de errores CMT-005 emitidos.
-        /// </summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> TogglePrefijo(int id, bool activo)
-        {
-            var ok = await _prefijoDAO.ActualizarActivoAsync(id, activo);
-            return Resultado(ok,
-                activo ? $"Prefijo #{id} activado." : $"Prefijo #{id} desactivado.",
-                $"No se pudo actualizar el prefijo #{id}.");
         }
 
         // =========================================================
