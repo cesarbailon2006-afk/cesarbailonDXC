@@ -645,8 +645,7 @@ public class Validador_solicitud
                 "COMMENT_EMPRESA_VALIDA" => EvalCmtEmpresaValida(iaResult, empresasValidasNormalizadas),
                 "COMMENT_DESCRIPCION_REQUERIDA" => EvalCmtDescripcionRequerida(regla, iaResult),
                 "COMMENT_CONTIENE" => EvalCmtContiene(regla, s),
-                "COMMENT_NO_CONTIENE" => EvalCmtNoContiene(regla, s), // <--- NUEVA REGLA
-                _ => false
+                "COMMENT_NO_CONTIENE" => EvalCmtNoContiene(regla, s), 
             };
         }
         catch (Exception ex)

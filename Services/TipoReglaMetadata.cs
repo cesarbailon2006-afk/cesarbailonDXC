@@ -514,7 +514,8 @@ public static class TipoReglaMetadata
             EtiquetaHumana = "Descripcion (no solo codigo y empresa)",
             Categoria = GrupoComentarioContenido,
             DescripcionAyuda = "Dispara si tras quitar el codigo y la empresa no queda nada descriptivo.",
-            Ejemplo = "Ej: Solo 'ES1-1AB BBVA' no basta; falta motivo del trabajo."
+            Ejemplo = "Ej: Solo 'ES1-1AB BBVA' no basta; falta motivo del trabajo.",
+            UsaParametro1 = true
         },
 
         ["COMMENT_PREFIJO_CODIGO"] = new()
@@ -529,6 +530,28 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "ES1-|PT1",
             Nivel = NivelSeguridadEdicion.Precaucion,
             Advertencia = "Los prefijos se comparan al inicio de cada token. Espacios o caracteres extra los invalidan."
+        },
+        ["COMMENT_CONTIENE"] = new()
+        {
+            TipoValidacion = "COMMENT_CONTIENE",
+            EtiquetaHumana = "Debe Contener",
+            Categoria = GrupoComentarioContenido,
+            DescripcionAyuda = "El comentario tiene que incluir obligatoriamente una palabra o frase exacta.",
+            Ejemplo = "Ej: Urgente",
+            UsaParametro1 = true, // ¡ESTO ES LO QUE PERMITE GUARDAR EL PARÁMETRO!
+            EtiquetaP1 = "Palabra o frase",
+            PlaceholderP1 = "Ej: Urgente"
+        },
+        ["COMMENT_NO_CONTIENE"] = new()
+        {
+            TipoValidacion = "COMMENT_NO_CONTIENE",
+            EtiquetaHumana = "No Debe Contener",
+            Categoria = GrupoComentarioContenido,
+            DescripcionAyuda = "Falla si el empleado escribe una palabra o frase específica que no está permitida.",
+            Ejemplo = "Ej: Insulto",
+            UsaParametro1 = true, // ¡ESTO ES LO QUE PERMITE GUARDAR EL PARÁMETRO!
+            EtiquetaP1 = "Palabra prohibida",
+            PlaceholderP1 = "Ej: palabra"
         }
     };
 

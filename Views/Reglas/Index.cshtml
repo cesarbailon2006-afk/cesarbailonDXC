@@ -635,29 +635,26 @@
             }
 
             function enviarFormAjax(form, onSuccess, onError) {
-                fetch(form.action, {
-                    method: 'POST',
-                    body: new FormData(form),
-                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-                })
-                .then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status))
-                .then(data => {
-                        mostrarToast(data.mensaje, data.tipo);
-                        if (data.ok) {
-                            const fila = btn.closest('tr');
-                            fila.style.transition = 'opacity 0.3s ease';
-                            fila.style.opacity = '0';
-                            setTimeout(() => {
-                                fila.remove();      
-                                aplicarFiltros();   
-                            }, 300);
-                        }
-                    })
-                .catch(err => {
-                    mostrarToast('Error de red: ' + err, 'danger');
-                    if (onError) onError(null);
-                });
-            }
+    fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+    })
+    .then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status))
+    .then(data => {
+        mostrarToast(data.mensaje, data.tipo);
+        if (data.ok) {
+            // ✅ Si todo va bien, ejecutamos la función de éxito que recarga la página
+            if (onSuccess) onSuccess(data);
+        } else {
+            if (onError) onError(data);
+        }
+    })
+    .catch(err => {
+        mostrarToast('Error de red: ' + err, 'danger');
+        if (onError) onError(null);
+    });
+}
 
             // --- Toggle de Activa ---------------------------------------------
             document.querySelectorAll('.form-toggle .toggle-regla').forEach(function (sw) {
