@@ -377,12 +377,19 @@
         <!-- PESTANA: REGLAS DE COMENTARIOS                                -->
         <!-- ============================================================ -->
         <div class="tab-pane fade" id="tab-comentarios" role="tabpanel">
-            <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
-                <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorComentarios">@Model.Comentarios.Count</span> visibles</small>
-                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearComentario">
-                    <i class="bi bi-plus-circle me-1"></i>Nueva regla
-                </button>
-            </div>
+    <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+        <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorComentarios">@Model.Comentarios.Count</span> visibles</small>
+        
+        <div class="btn-group">
+            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardComentario" title="Asistente paso a paso">
+                <i class="bi bi-magic me-1"></i>Crear guiado
+            </button>
+            <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearComentario" title="Formulario rápido">
+                <i class="bi bi-plus-circle me-1"></i>Crear rápido
+            </button>
+        </div>
+    </div>
+  
             <div class="table-container" style="border: none; border-radius: 0;">
                 <table class="table table-hover mb-0 align-middle tabla-reglas" data-tabla="comentario" style="width: 100%;">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
@@ -566,8 +573,9 @@
 @await Html.PartialAsync("_ModalCrearComentario", Model)
 
 <!-- Wizard guiado para reglas generales (alternativa al modal clasico) -->
-@await Html.PartialAsync("_WizardCrearGeneral", Model)m
+@await Html.PartialAsync("_WizardCrearGeneral", Model)
 @await Html.PartialAsync("_WizardCrearCategoria", Model)
+@await Html.PartialAsync("_WizardCrearComentario", Model)
 
 <!-- Contenedor de toasts para feedback de las acciones AJAX -->
 <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;" id="toasts-container"></div>
@@ -634,10 +642,17 @@
                 })
                 .then(r => r.ok ? r.json() : Promise.reject('HTTP ' + r.status))
                 .then(data => {
-                    mostrarToast(data.mensaje || 'OK', data.tipo || 'success');
-                    if (data.ok && onSuccess) onSuccess(data);
-                    else if (!data.ok && onError) onError(data);
-                })
+                        mostrarToast(data.mensaje, data.tipo);
+                        if (data.ok) {
+                            const fila = btn.closest('tr');
+                            fila.style.transition = 'opacity 0.3s ease';
+                            fila.style.opacity = '0';
+                            setTimeout(() => {
+                                fila.remove();      
+                                aplicarFiltros();   
+                            }, 300);
+                        }
+                    })
                 .catch(err => {
                     mostrarToast('Error de red: ' + err, 'danger');
                     if (onError) onError(null);
@@ -744,24 +759,31 @@
                 });
             });
 
-            // --- Eliminar regla (confirm + razon + POST) -----------------------
-            // La eliminacion exige una razon de minimo 10 caracteres que se
-            // guarda en auditoria. Se hace con prompt() para no inflar la
-            // pagina con un modal por cada regla.
+            // --- Eliminar regla (confirm + razon + POST) SIN RECARGAR -----------------------
             document.querySelectorAll('.btn-eliminar').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     const codigo = btn.dataset.codigo || ('#' + btn.dataset.id);
                     if (!confirm(`Eliminar regla ${codigo}? Esta accion no se puede deshacer.`)) return;
+                    
                     const razon = prompt('Razon de la eliminacion (minimo 10 caracteres):');
                     if (razon === null) return; // cancelado
+                    
                     if (razon.trim().length < 10) {
                         mostrarToast('Razon obligatoria (minimo 10 caracteres). Eliminacion cancelada.', 'warning');
                         return;
                     }
+                    
                     const body = new FormData();
                     body.append('__RequestVerificationToken', token);
                     body.append('id', btn.dataset.id);
                     body.append('razon', razon.trim());
+                    
+                    // Cambiamos el estilo del botón mientras borra
+                    const icono = btn.querySelector('i');
+                    const claseOriginal = icono.className;
+                    icono.className = 'spinner-border spinner-border-sm';
+                    btn.disabled = true;
+
                     fetch(btn.dataset.action, {
                         method: 'POST', body: body,
                         headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
@@ -770,12 +792,26 @@
                     .then(data => {
                         mostrarToast(data.mensaje, data.tipo);
                         if (data.ok) {
-                            btn.closest('tr').style.transition = 'opacity 0.3s ease';
-                            btn.closest('tr').style.opacity = '0';
-                            setTimeout(() => window.location.reload(), 500);
+                            const fila = btn.closest('tr');
+                            fila.style.transition = 'all 0.4s ease';
+                            fila.style.opacity = '0';
+                            fila.style.transform = 'translateX(-20px)'; // Pequeño efecto al borrar
+                            
+                            setTimeout(() => {
+                                fila.remove();      // Destruimos la fila del HTML
+                                aplicarFiltros();   // Recalculamos los números de las pestañas al instante
+                            }, 400);
+                        } else {
+                            // Si falla, restauramos el botón
+                            icono.className = claseOriginal;
+                            btn.disabled = false;
                         }
                     })
-                    .catch(err => mostrarToast('Error de red: ' + err, 'danger'));
+                    .catch(err => {
+                        mostrarToast('Error de red: ' + err, 'danger');
+                        icono.className = claseOriginal;
+                        btn.disabled = false;
+                    });
                 });
             });
 
@@ -804,39 +840,7 @@
                 // Estado inicial: oculto hasta que el usuario elija un tipo.
             });
 
-            // --- Auditoria manual de reglas zombie ---------------------------
-            // Vuelve a ejecutar el chequeo en el servidor, refresca el banner
-            // y abre el modal con el listado actualizado.
-            const btnAuditar = document.getElementById('btnAuditarZombies');
-            if (btnAuditar) {
-                btnAuditar.addEventListener('click', function () {
-                    const body = new FormData();
-                    body.append('__RequestVerificationToken', token);
-                    btnAuditar.disabled = true;
-                    btnAuditar.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Buscando...';
-                    fetch('@Url.Action("AuditarZombies")', {
-                        method: 'POST', body: body,
-                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-                    })
-                    .then(r => r.json())
-                    .then(data => {
-                        const msg = data.total === 0
-                            ? 'No se detectaron reglas zombie.'
-                            : `${data.total} regla(s) zombie detectada(s). Recarga para ver el banner.`;
-                        const tipo = data.total === 0 ? 'success' : 'warning';
-                        mostrarToast(msg, tipo);
-                        // Recarga la pagina para que el banner refleje el nuevo estado.
-                        if (data.total > 0) {
-                            setTimeout(() => window.location.reload(), 1200);
-                        }
-                    })
-                    .catch(err => mostrarToast('Error de red: ' + err, 'danger'))
-                    .finally(() => {
-                        btnAuditar.disabled = false;
-                        btnAuditar.innerHTML = '<i class="bi bi-arrow-clockwise"></i>';
-                    });
-                });
-            }
+            
 
             // --- Wizard guiado para crear regla general ----------------------
             // Modal con 6 pasos. Se gestiona aqui el state completo: paso
@@ -1093,6 +1097,8 @@
             filtroSeveridad?.addEventListener('change', aplicarFiltros);
             filtroEstado?.addEventListener('change', aplicarFiltros);
 
+        
+        
         })();
     </script>
 }

@@ -168,9 +168,6 @@ namespace ProyectoExcel.Controllers
             var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
             if (errorValidacion != null) return Resultado(false, "", errorValidacion);
 
-            var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.General);
-            if (errorTipo != null) return Resultado(false, "", errorTipo);
-
             var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
             regla.Parametro1 = p1;
@@ -335,10 +332,7 @@ namespace ProyectoExcel.Controllers
             var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
             if (errorValidacion != null) return Resultado(false, "", errorValidacion);
             if (string.IsNullOrWhiteSpace(regla.Categoria))
-                return Resultado(false, "", "La categoria es obligatoria.");
-
-            var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.Categoria);
-            if (errorTipo != null) return Resultado(false, "", errorTipo);
+                return Resultado(false, "", "La categoría es obligatoria.");
 
             var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
@@ -352,7 +346,7 @@ namespace ProyectoExcel.Controllers
             {
                 regla.IdReglaCategoria = idNuevo;
                 await Auditar(TablaCategoria, idNuevo, regla.Codigo, "CREAR", null, Serializar(regla));
-                return Resultado(true, $"Regla de categoria creada con id #{idNuevo}.", "");
+                return Resultado(true, $"Regla de categoría creada con id #{idNuevo}.", "");
             }
             return Resultado(false, "", "No se pudo crear la regla.");
         }
@@ -503,9 +497,6 @@ namespace ProyectoExcel.Controllers
         {
             var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
             if (errorValidacion != null) return Resultado(false, "", errorValidacion);
-
-            var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.Comentario);
-            if (errorTipo != null) return Resultado(false, "", errorTipo);
 
             var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
