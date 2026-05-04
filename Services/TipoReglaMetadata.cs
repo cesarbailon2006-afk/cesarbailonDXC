@@ -36,8 +36,8 @@ public class TipoReglaInfo
 
     /// <summary>
     /// Nombre legible para humanos. Se muestra en el dropdown de seleccion
-    /// en lugar del identificador tecnico (ej. "Texto obligatorio" en vez
-    /// de "OBLIGATORIO_TEXTO"). Si esta vacio se muestra el identificador.
+    /// en lugar del identificador tecnico (ej. "Numero mayor que (>)" en vez
+    /// de "FORMATO_NUMERO_MAYOR_QUE"). Si esta vacio se muestra el identificador.
     /// </summary>
     public string EtiquetaHumana { get; init; } = string.Empty;
 
@@ -130,46 +130,6 @@ public static class TipoReglaMetadata
 
     private static readonly Dictionary<string, TipoReglaInfo> Generales = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["OBLIGATORIO_ENTERO"] = new()
-        {
-            TipoValidacion = "OBLIGATORIO_ENTERO",
-            EtiquetaHumana = "Numero entero obligatorio",
-            Categoria = GrupoObligatoriedad,
-            DescripcionAyuda = "Dispara si el numero entero es 0 o nulo.",
-            Ejemplo = "Ej: ManagerID no puede ser 0."
-        },
-        ["OBLIGATORIO_TEXTO"] = new()
-        {
-            TipoValidacion = "OBLIGATORIO_TEXTO",
-            EtiquetaHumana = "Texto obligatorio",
-            Categoria = GrupoObligatoriedad,
-            DescripcionAyuda = "Dispara si el texto esta vacio o es nulo.",
-            Ejemplo = "Ej: NombreEmpleado obligatorio."
-        },
-        ["OBLIGATORIO_FECHA"] = new()
-        {
-            TipoValidacion = "OBLIGATORIO_FECHA",
-            EtiquetaHumana = "Fecha obligatoria",
-            Categoria = GrupoObligatoriedad,
-            DescripcionAyuda = "Dispara si la fecha es nula o el valor minimo.",
-            Ejemplo = "Ej: DateCreated debe estar."
-        },
-        ["FORMATO_EMAIL"] = new()
-        {
-            TipoValidacion = "FORMATO_EMAIL",
-            EtiquetaHumana = "Email valido",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "Dispara si el texto no parece un email valido.",
-            Ejemplo = "Ej: empleado@dxc.com."
-        },
-        ["FORMATO_ENTERO_POSITIVO"] = new()
-        {
-            TipoValidacion = "FORMATO_ENTERO_POSITIVO",
-            EtiquetaHumana = "Entero positivo (>0)",
-            Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "Dispara si el entero es <= 0.",
-            Ejemplo = "Ej: IdSolicitud > 0."
-        },
         ["FORMATO_NUMERO_MENOR_QUE"] = new()
         {
             TipoValidacion = "FORMATO_NUMERO_MENOR_QUE",
@@ -200,14 +160,6 @@ public static class TipoReglaMetadata
             DescripcionAyuda = "Dispara si el texto contiene caracteres no numericos.",
             Ejemplo = "Ej: ID empleado solo digitos."
         },
-        ["FORMATO_CONTIENE_ESPACIO"] = new()
-        {
-            TipoValidacion = "FORMATO_CONTIENE_ESPACIO",
-            EtiquetaHumana = "Debe contener espacio",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "Dispara si el texto NO contiene un espacio.",
-            Ejemplo = "Ej: Nombre completo (al menos 2 palabras)."
-        },
         ["FORMATO_FECHA_MENOR_QUE"] = new()
         {
             TipoValidacion = "FORMATO_FECHA_MENOR_QUE",
@@ -230,21 +182,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Fecha de referencia ISO (vacio = ahora)",
             PlaceholderP1 = "Ej: 2026-01-01"
         },
-        ["SUBTIPO_VALIDO"] = new()
-        {
-            // Antes vivia en GrupoSubtipo como su propio intent, pero solo
-            // existia un tipo en ese grupo y aplicaba unicamente al campo
-            // RequestSubtype, lo que hacia el intent confuso. Lo movemos a
-            // Comparaciones porque semanticamente "valor en lista contra
-            // catalogo dinamico" es una variante de comparacion contra una
-            // lista de valores validos.
-            TipoValidacion = "SUBTIPO_VALIDO",
-            EtiquetaHumana = "Subtipo registrado en catalogo",
-            Categoria = GrupoComparacion,
-            DescripcionAyuda = "Dispara si el subtipo no esta en la lista de SubtiposValidos. Aplica unicamente sobre el campo RequestSubtype.",
-            Ejemplo = "Ej: el codigo del subtipo debe estar registrado en BD."
-        },
-
         ["FORMATO_RANGO_MAX"] = new()
         {
             TipoValidacion = "FORMATO_RANGO_MAX",
@@ -307,18 +244,6 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "Ej: 0.5"
         },
 
-        ["FORMATO_ESTADO_VALIDO"] = new()
-        {
-            TipoValidacion = "FORMATO_ESTADO_VALIDO",
-            EtiquetaHumana = "Estado dentro de lista permitida",
-            Categoria = GrupoComparacion,
-            DescripcionAyuda = "Dispara si el valor no esta en la lista permitida.",
-            Ejemplo = "Ej: estado debe ser APPROVED, REJECTED o PENDING.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Valores validos (separados por | )",
-            PlaceholderP1 = "APPROVED|REJECTED|PENDING"
-        },
-
         ["FORMATO_VALOR_IGUAL"] = new()
         {
             TipoValidacion = "FORMATO_VALOR_IGUAL",
@@ -345,20 +270,6 @@ public static class TipoReglaMetadata
             Advertencia = "Este parametro es un nombre interno del modelo de Solicitud. Si lo cambias a un campo que no existe, la regla quedara deshabilitada en silencio."
         },
 
-        ["FORMATO_REGEX"] = new()
-        {
-            TipoValidacion = "FORMATO_REGEX",
-            EtiquetaHumana = "Patron regex",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "Dispara si el texto NO encaja con la expresion regular.",
-            Ejemplo = "Ej: codigo tipo ABC-123 con patron ^[A-Z]{3}-\\d+$.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Patron (regex)",
-            PlaceholderP1 = "^[A-Z]{3}-\\d+$",
-            Nivel = NivelSeguridadEdicion.Peligroso,
-            Advertencia = "Una regex mal formada puede dejar pasar datos invalidos o bloquear entradas validas. Prueba el patron en regex101 antes de guardar."
-        },
-
         ["COMPARAR_CAMPO"] = new()
         {
             TipoValidacion = "COMPARAR_CAMPO",
@@ -382,6 +293,7 @@ public static class TipoReglaMetadata
                 new OpcionParametro("MENOR_IGUAL", "<= (menor o igual)"),
                 new OpcionParametro("EN_LISTA",    "IN (en lista, separar con |)"),
                 new OpcionParametro("EMPIEZA_CON", "STARTSWITH (empieza con)"),
+                new OpcionParametro("TERMINA_CON", "ENDSWITH (termina con)"),
                 new OpcionParametro("CONTIENE",    "CONTAINS (contiene)")
             },
             Nivel = NivelSeguridadEdicion.Precaucion,
@@ -447,31 +359,7 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "Ej: 5"
         },
 
-        // --- Texto: prefijo / sufijo / contiene ---
-        ["FORMATO_PREFIJO"] = new()
-        {
-            TipoValidacion = "FORMATO_PREFIJO",
-            EtiquetaHumana = "Empieza por (prefijo)",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "El texto debe comenzar con la cadena indicada.",
-            Ejemplo = "Ej: codigo empieza por 'WBS-'",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Prefijo requerido",
-            PlaceholderP1 = "Ej: WBS-"
-        },
-
-        ["FORMATO_SUFIJO"] = new()
-        {
-            TipoValidacion = "FORMATO_SUFIJO",
-            EtiquetaHumana = "Termina por (sufijo)",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "El texto debe terminar con la cadena indicada.",
-            Ejemplo = "Ej: archivo termina en '.pdf'",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Sufijo requerido",
-            PlaceholderP1 = "Ej: .pdf"
-        },
-
+        // --- Texto: contiene ---
         ["FORMATO_CONTIENE"] = new()
         {
             TipoValidacion = "FORMATO_CONTIENE",
@@ -482,46 +370,6 @@ public static class TipoReglaMetadata
             UsaParametro1 = true,
             EtiquetaP1 = "Subcadena requerida",
             PlaceholderP1 = "Ej: urgente"
-        },
-
-        ["FORMATO_NO_CONTIENE"] = new()
-        {
-            TipoValidacion = "FORMATO_NO_CONTIENE",
-            EtiquetaHumana = "NO debe contener subcadena",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "El texto NO debe contener la subcadena. Util para detectar palabras prohibidas.",
-            Ejemplo = "Ej: comentario sin 'TBD'",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Subcadena prohibida",
-            PlaceholderP1 = "Ej: TBD"
-        },
-
-        // --- Texto: forma del contenido ---
-        ["FORMATO_MAYUSCULAS"] = new()
-        {
-            TipoValidacion = "FORMATO_MAYUSCULAS",
-            EtiquetaHumana = "Texto en mayusculas",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "Todas las letras del texto deben estar en mayusculas.",
-            Ejemplo = "Ej: 'APPROVED', no 'Approved'"
-        },
-
-        ["FORMATO_ALFANUMERICO"] = new()
-        {
-            TipoValidacion = "FORMATO_ALFANUMERICO",
-            EtiquetaHumana = "Solo letras y digitos",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "El texto solo puede contener letras (A-Z, a-z) y digitos (0-9). Sin espacios ni simbolos.",
-            Ejemplo = "Ej: 'ABC123', 'codigo42'"
-        },
-
-        ["FORMATO_SIN_ESPACIOS"] = new()
-        {
-            TipoValidacion = "FORMATO_SIN_ESPACIOS",
-            EtiquetaHumana = "Sin espacios",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "El texto no debe contener ningun espacio (en blanco, tab, salto de linea).",
-            Ejemplo = "Ej: 'sinespacios' valido, 'con espacios' invalido"
         },
 
         // --- Fechas: complementos de las existentes ---
@@ -563,30 +411,6 @@ public static class TipoReglaMetadata
         },
 
         // --- Comparaciones: complementos ---
-        ["FORMATO_VALOR_DISTINTO"] = new()
-        {
-            TipoValidacion = "FORMATO_VALOR_DISTINTO",
-            EtiquetaHumana = "Valor distinto de X",
-            Categoria = GrupoComparacion,
-            DescripcionAyuda = "El valor del campo NO debe coincidir con el valor indicado.",
-            Ejemplo = "Ej: estado != 'CANCELADO'",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Valor prohibido",
-            PlaceholderP1 = "Ej: CANCELADO"
-        },
-
-        ["FORMATO_NO_EN_LISTA"] = new()
-        {
-            TipoValidacion = "FORMATO_NO_EN_LISTA",
-            EtiquetaHumana = "Valor NO en lista (lista negra)",
-            Categoria = GrupoComparacion,
-            DescripcionAyuda = "El valor del campo NO debe estar en la lista (separar con |). Util para vetar valores conocidos.",
-            Ejemplo = "Ej: estado no en 'BORRADOR|TBD|N/A'",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Valores prohibidos (separados por | )",
-            PlaceholderP1 = "BORRADOR|TBD|N/A"
-        },
-
         ["COMPARAR_CAMPO_DISTINTO"] = new()
         {
             TipoValidacion = "COMPARAR_CAMPO_DISTINTO",
@@ -973,16 +797,13 @@ public static class TipoReglaMetadata
     // =========================================================================
 
     /// <summary>
-    /// Prefijo de codigo sugerido para un tipo de regla general: "OBL" si
-    /// el tipo es de obligatoriedad, "FMT" en cualquier otro caso.
+    /// Prefijo de codigo sugerido para un tipo de regla general. Tras retirar
+    /// los OBLIGATORIO_* todos los tipos generales son de formato/comparacion,
+    /// asi que el prefijo es siempre "FMT". Se mantiene la firma con
+    /// tipoValidacion por si se reintroducen prefijos especificos en el
+    /// futuro.
     /// </summary>
-    public static string PrefijoCodigoGeneral(string? tipoValidacion)
-    {
-        if (!string.IsNullOrWhiteSpace(tipoValidacion)
-            && tipoValidacion.StartsWith("OBLIGATORIO_", System.StringComparison.OrdinalIgnoreCase))
-            return "OBL";
-        return "FMT";
-    }
+    public static string PrefijoCodigoGeneral(string? tipoValidacion) => "FMT";
 
     /// <summary>Prefijo de codigo para todas las reglas por categoria.</summary>
     public const string PrefijoCodigoCategoria = "CAT";

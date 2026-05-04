@@ -23,9 +23,6 @@ public class Validador_solicitud
     private readonly ILogger<Validador_solicitud> _logger;
     private readonly CacheInvalidator _invalidator;
 
-    private static readonly Regex EmailRegex = new(
-        @"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-
     private static readonly Regex HoraRegex = new(
         @"^(\d{1,2}):(\d{2})\s*(AM|PM)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -152,112 +149,48 @@ public class Validador_solicitud
         {
             return regla.TipoValidacion switch
             {
-
-
-                //eliminar
-                "OBLIGATORIO_ENTERO" => EvalObligatorioEntero(regla, s),
-
-                //eliminar
-                "OBLIGATORIO_TEXTO" => EvalObligatorioTexto(regla, s),
-
-                //eliminar
-                "OBLIGATORIO_FECHA" => EvalObligatorioFecha(regla, s),
-
-                //eliminar"
-                "FORMATO_EMAIL" => EvalFormatoEmail(regla, s),
-
-                //eliminar
-                "FORMATO_ENTERO_POSITIVO" => EvalEnteroPositivo(regla, s),
-
-                // posible mejora en rango
-                // Hay rango min
-                "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
-
-                // Nuevos nombres alineados con main: parametrizables via Parametro1.
+                // ========================================================
+                // NUMEROS (parametrizables, alineados con main)
+                // ========================================================
                 "FORMATO_NUMERO_MENOR_QUE" => EvalNumeroMenorQue(regla, s),
                 "FORMATO_NUMERO_MAYOR_QUE" => EvalNumeroMayorQue(regla, s),
                 // Aliases legacy: redirigen al nuevo evaluador con limite implicito 0.
-                // Mantenidos un release para que las reglas en BD sigan funcionando si
-                // el script de migracion (MigrarTiposValidacion_NumeroFecha.sql) aun no
-                // se ha ejecutado.
+                // Se retiraran cuando se ejecute MigrarTiposValidacion_NumeroFecha.sql.
                 "FORMATO_DECIMAL_NEGATIVO" => EvalNumeroMenorQue(regla, s),
                 "FORMATO_DECIMAL_POSITIVO" => EvalNumeroMayorQue(regla, s),
-
-                //Cambiar a campo contiene x (current request estatus contiene...)
-                // Hacer el mensaje mas especifico
-                "FORMATO_ESTADO_VALIDO" => EvalEstadoValido(regla, s),
-
-                //eliminar
-                // Solo digitos podria conservarse, este se eliminaria en caso de bloquear o filtrar de un modo u otro los tipos de valores numericos.
+                "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
+                "FORMATO_RANGO_MIN" => EvalRangoMin(regla, s),
+                "FORMATO_RANGO" => EvalRango(regla, s),
+                "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
                 "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
 
-                // Existe una minima? si no , hacer un duplicado de longitud maxima, solo que la nueva sea un minimo, estas permitiendo un rango
-
-                //Existe, esta mas abajo
+                // ========================================================
+                // TEXTO
+                // ========================================================
                 "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s),
+                "FORMATO_LONGITUD_MIN" => EvalLongitudMin(regla, s),
+                "FORMATO_LONGITUD_EXACTA" => EvalLongitudExacta(regla, s),
+                "FORMATO_CONTIENE" => EvalContiene(regla, s),
+                "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
 
-                //Existe, esta mas abajo
-                "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
-
-                // Nuevos nombres alineados con main: parametrizables via Parametro1.
+                // ========================================================
+                // FECHAS (parametrizables, alineados con main)
+                // ========================================================
                 "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
                 "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
                 // Alias legacy: FORMATO_FECHA_FUTURA == "fecha mayor que ahora".
                 "FORMATO_FECHA_FUTURA" => EvalFechaMayorQue(regla, s),
-
-                
-                //Revisar funcionamiento actual de fecha futura, no se si añade dias a la fecha actual o a la fecha indicada en el campo
                 "FORMATO_FECHA_FUTURA_DIAS" => EvalFechaFuturaDias(regla, s),
-
-                // Ver como se comporta actualmente y revisar si es necesario cambiar a fecha entre dos campos
                 "FORMATO_FECHA_MINIMA" => EvalFechaMinima(regla, s),
-
-                //añadir fecha maxima//eliminar
-                "FORMATO_REGEX" => EvalRegex(regla, s),
-
-                //eliminar
-                "FORMATO_CONTIENE_ESPACIO" => EvalContieneEspacio(regla, s),
-
-                //Ver si esta es necesario o no
-                // Se usaba originalmente pensado para horas, pero no se sabe si se puede aplicar a otros campos
-                "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
-
-
-                //eliminar
-                //"SUBTIPO_VALIDO" => EvalSubtipoValido(regla, s, subtiposValidos),
-
-                // Ver si se puede aclarar en el wizard sobre que valor debe igualar o si se puede cambiar a comparar campo (comparar que un campo tenga el mismo valor que otro campo)
-                "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
-
-                // Ver como se comporta este evaluador
-                "COMPARAR_CAMPO" => EvalCompararCampo(regla, s),
-
-                // === Nuevos metodos de evaluacion (paquete completo) ===
-                "FORMATO_RANGO_MIN" => EvalRangoMin(regla, s),
-                "FORMATO_RANGO" => EvalRango(regla, s),
-                "FORMATO_LONGITUD_MIN" => EvalLongitudMin(regla, s),
-                "FORMATO_LONGITUD_EXACTA" => EvalLongitudExacta(regla, s),
-                "FORMATO_PREFIJO" => EvalPrefijo(regla, s),
-                "FORMATO_SUFIJO" => EvalSufijo(regla, s),
-                "FORMATO_CONTIENE" => EvalContiene(regla, s),
-
-                // El nombre FORMATO_NO_CONTIENE es un poco confuso porque la regla dispara si el valor CONTIENE el substring prohibido. Se podria cambiar a "FORMATO_CONTIENE_PROHIBIDO" o algo asi para mayor claridad.
-                "FORMATO_NO_CONTIENE" => EvalNoContiene(regla, s),
-                // Es esta necesaria? No es redundante con FORMATO_PREFIJO/SUFIJO/CONTIENE? Podria ser un comodin para casos puntuales que no encajen en las otras categorias de formato de texto.
-                "FORMATO_MAYUSCULAS" => EvalMayusculas(regla, s),
-                // Este tambien es un comodin para validar que el texto solo tenga letras y numeros, sin caracteres especiales ni espacios. Puede ser util para campos tipo codigo o identificador.
-                "FORMATO_ALFANUMERICO" => EvalAlfanumerico(regla, s),
-                // evaluador comodin para validar que un campo no tenga espacios en blanco (ni al inicio, ni al final, ni en medio). Puede ser util para campos tipo codigo o identificador donde no se permiten espacios.
-                "FORMATO_SIN_ESPACIOS" => EvalSinEspacios(regla, s),
-                // Ver que tanto beneficio ofrecen estas dos reglas de formato de fecha adicionales comparadas con las que ya existen (fecha anterior a campo, fecha futura, fecha minima). Podrian ser necesarias para cubrir casos puntuales de validacion de fechas que no encajen en las otras categorias, o podrian ser redundantes.
                 "FORMATO_FECHA_MAXIMA" => EvalFechaMaxima(regla, s),
                 "FORMATO_FECHA_PASADA" => EvalFechaPasada(regla, s),
-                // Este evaluador es similar a COMPARAR_CAMPO pero especializado en comparar fechas y con la logica invertida (dispara si la fecha NO es posterior a la fecha de referencia). Podria ser util para validar que una fecha de inicio sea estrictamente anterior a una fecha de fin, o que una fecha de evento sea posterior a la fecha actual, etc.
+                "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
                 "FORMATO_FECHA_POSTERIOR_A_CAMPO" => EvalFechaPosteriorACampo(regla, s),
-                "FORMATO_VALOR_DISTINTO" => EvalValorDistinto(regla, s),
-                // Ver funcionamiento de no en lista. La idea es que el manager pueda configurar una lista de valores prohibidos para un campo determinado, y la regla dispare si el valor del campo esta en esa lista negra. Puede ser util para validar que un campo no tome ciertos valores no deseados, sin necesidad de crear una regla especifica para cada valor prohibido.
-                "FORMATO_NO_EN_LISTA" => EvalNoEnLista(regla, s),
-                //Aclarar este evaluador
+
+                // ========================================================
+                // COMPARACIONES ENTRE CAMPOS
+                // ========================================================
+                "COMPARAR_CAMPO" => EvalCompararCampo(regla, s),
                 "COMPARAR_CAMPO_DISTINTO" => EvalCompararCampoDistinto(regla, s),
 
                 _ => false
@@ -270,48 +203,6 @@ public class Validador_solicitud
                 regla.Codigo, regla.TipoValidacion, s.IdSolicitud);
             return false;
         }
-    }
-
-    private bool EvalObligatorioEntero(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is int intVal)
-            return intVal == 0;
-        return true; 
-    }
-
-    private bool EvalObligatorioTexto(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is string strVal)
-            return string.IsNullOrWhiteSpace(strVal);
-        return valor == null; 
-    }
-
-    private bool EvalObligatorioFecha(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is DateTime dt)
-            return dt == default || dt == DateTime.MinValue;
-        if (valor == null)
-            return true; 
-        return true; 
-    }
-
-    private bool EvalFormatoEmail(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor))
-            return false; 
-        return !EmailRegex.IsMatch(valor);
-    }
-
-    private bool EvalEnteroPositivo(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is int intVal)
-            return intVal <= 0;
-        return false;
     }
 
     private bool EvalRangoMax(ReglaValidacion regla, Solicitud s)
@@ -386,22 +277,6 @@ public class Validador_solicitud
         return decVal <= limite;
     }
 
-    private bool EvalEstadoValido(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor))
-            return false; 
-
-        if (string.IsNullOrWhiteSpace(regla.Parametro1))
-            return false;
-
-        var valoresValidos = new HashSet<string>(
-            regla.Parametro1.Split('|', StringSplitOptions.RemoveEmptyEntries),
-            StringComparer.OrdinalIgnoreCase);
-
-        return !valoresValidos.Contains(valor.Trim());
-    }
-
     private bool EvalValorIgual(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s) as string;
@@ -414,11 +289,14 @@ public class Validador_solicitud
     /// Tipo generico parametrizable. Lee el valor del campo apuntado por
     /// CampoRuta y lo compara contra Parametro2 usando el operador en
     /// Parametro1 (IGUAL, DISTINTO, MAYOR, MENOR, MAYOR_IGUAL, MENOR_IGUAL,
-    /// EN_LISTA, EMPIEZA_CON, CONTIENE). La regla DISPARA si la condicion se
-    /// cumple (es decir, el manager describe el caso de error).
+    /// EN_LISTA, EMPIEZA_CON, TERMINA_CON, CONTIENE). La regla DISPARA si la
+    /// condicion se cumple (es decir, el manager describe el caso de error).
     /// Si CampoRuta no existe o el operador no se reconoce, retorna false
     /// (regla silenciosamente desactivada). El catch del evaluador padre
     /// loggea cualquier excepcion subyacente.
+    ///
+    /// Nota: EMPIEZA_CON y TERMINA_CON sustituyen a los antiguos
+    /// FORMATO_PREFIJO y FORMATO_SUFIJO (eliminados al alinear con main).
     /// </summary>
     private bool EvalCompararCampo(ReglaValidacion regla, Solicitud s)
     {
@@ -442,6 +320,7 @@ public class Validador_solicitud
                 .Split('|', StringSplitOptions.RemoveEmptyEntries)
                 .Any(v => string.Equals(v.Trim(), valorStr, StringComparison.OrdinalIgnoreCase)),
             "EMPIEZA_CON"  => valorStr.StartsWith(valorComparar, StringComparison.OrdinalIgnoreCase),
+            "TERMINA_CON"  => valorStr.EndsWith(valorComparar, StringComparison.OrdinalIgnoreCase),
             "CONTIENE"     => valorStr.Contains(valorComparar, StringComparison.OrdinalIgnoreCase),
             _ => false
         };
@@ -591,22 +470,6 @@ public class Validador_solicitud
         return fecha.Value < fechaMin;
     }
 
-    private bool EvalRegex(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
-            return false;
-        return !Regex.IsMatch(valor.Trim(), regla.Parametro1);
-    }
-
-    private bool EvalContieneEspacio(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor))
-            return false;
-        return !valor.Trim().Contains(' ');
-    }
-
     private bool EvalMultiplo(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s);
@@ -617,16 +480,8 @@ public class Validador_solicitud
         return (decVal % multiplo) != 0;
     }
 
-    private bool EvalSubtipoValido(ReglaValidacion regla, Solicitud s, HashSet<string> subtiposValidos)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor))
-            return false;
-        return !subtiposValidos.Contains(valor.Trim());
-    }
-
     // =========================================================================
-    // NUEVOS METODOS DE EVALUACION (paquete completo) - Lira_pruebas
+    // EVALUADORES ADICIONALES (Lira_pruebas)
     // Cada Eval* devuelve true si la regla DISPARA (es decir, hay error).
     // =========================================================================
 
@@ -670,60 +525,13 @@ public class Validador_solicitud
         return valor.Length != len;
     }
 
-    // --- Texto: prefijo / sufijo / contiene / no contiene ---
-    private bool EvalPrefijo(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
-        var prefijo = regla.Parametro1;
-        if (string.IsNullOrEmpty(valor) || string.IsNullOrEmpty(prefijo)) return false;
-        return !valor.StartsWith(prefijo, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private bool EvalSufijo(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
-        var sufijo = regla.Parametro1;
-        if (string.IsNullOrEmpty(valor) || string.IsNullOrEmpty(sufijo)) return false;
-        return !valor.EndsWith(sufijo, StringComparison.OrdinalIgnoreCase);
-    }
-
+    // --- Texto: contiene ---
     private bool EvalContiene(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
         var sub = regla.Parametro1;
         if (string.IsNullOrEmpty(valor) || string.IsNullOrEmpty(sub)) return false;
         return !valor.Contains(sub, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private bool EvalNoContiene(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
-        var sub = regla.Parametro1;
-        if (string.IsNullOrEmpty(valor) || string.IsNullOrEmpty(sub)) return false;
-        return valor.Contains(sub, StringComparison.OrdinalIgnoreCase);
-    }
-
-    // --- Texto: forma del contenido ---
-    private bool EvalMayusculas(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
-        if (string.IsNullOrEmpty(valor)) return false;
-        // Dispara si alguna letra esta en minuscula
-        return valor.Any(c => char.IsLetter(c) && !char.IsUpper(c));
-    }
-
-    private bool EvalAlfanumerico(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
-        if (string.IsNullOrEmpty(valor)) return false;
-        return valor.Any(c => !char.IsLetterOrDigit(c));
-    }
-
-    private bool EvalSinEspacios(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
-        if (string.IsNullOrEmpty(valor)) return false;
-        return valor.Any(char.IsWhiteSpace);
     }
 
     // --- Fechas: complementos ---
@@ -754,22 +562,6 @@ public class Validador_solicitud
     }
 
     // --- Comparaciones: complementos ---
-    private bool EvalValorDistinto(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString() ?? string.Empty;
-        var prohibido = regla.Parametro1 ?? string.Empty;
-        return string.Equals(valor.Trim(), prohibido.Trim(), StringComparison.OrdinalIgnoreCase);
-    }
-
-    private bool EvalNoEnLista(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString()?.Trim() ?? string.Empty;
-        var listaNegra = (regla.Parametro1 ?? string.Empty)
-            .Split('|', StringSplitOptions.RemoveEmptyEntries)
-            .Select(x => x.Trim());
-        return listaNegra.Any(v => string.Equals(v, valor, StringComparison.OrdinalIgnoreCase));
-    }
-
     private bool EvalCompararCampoDistinto(ReglaValidacion regla, Solicitud s)
     {
         var v1 = ObtenerValor(regla.CampoRuta, s)?.ToString() ?? string.Empty;

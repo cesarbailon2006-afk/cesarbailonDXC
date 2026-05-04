@@ -34,33 +34,40 @@ ALTER TABLE dbo.ReglasValidacion
 WITH CHECK
 ADD CONSTRAINT CK_ReglasValidacion_TipoValidacion
 CHECK (TipoValidacion IN (
-    'OBLIGATORIO_ENTERO',
-    'OBLIGATORIO_TEXTO',
-    'OBLIGATORIO_FECHA',
-    'FORMATO_EMAIL',
-    'FORMATO_ENTERO_POSITIVO',
-    -- Nuevos nombres parametrizables (alineados con main):
+    -- === Numeros (parametrizables) ===
     'FORMATO_NUMERO_MENOR_QUE',
     'FORMATO_NUMERO_MAYOR_QUE',
-    'FORMATO_FECHA_MENOR_QUE',
-    'FORMATO_FECHA_MAYOR_QUE',
-    -- Aliases legacy (se retiraran cuando se ejecute MigrarTiposValidacion_NumeroFecha.sql):
+    'FORMATO_RANGO_MAX',
+    'FORMATO_RANGO_MIN',
+    'FORMATO_RANGO',
+    'FORMATO_MULTIPLO',
+    'FORMATO_SOLO_DIGITOS',
+    -- Aliases legacy (se retiraran tras ejecutar MigrarTiposValidacion_NumeroFecha.sql):
     'FORMATO_DECIMAL_NEGATIVO',
     'FORMATO_DECIMAL_POSITIVO',
-    'FORMATO_FECHA_FUTURA',
-    'FORMATO_SOLO_DIGITOS',
-    'FORMATO_CONTIENE_ESPACIO',
-    'SUBTIPO_VALIDO',
-    'FORMATO_RANGO_MAX',
+
+    -- === Texto ===
     'FORMATO_LONGITUD_MAX',
+    'FORMATO_LONGITUD_MIN',
+    'FORMATO_LONGITUD_EXACTA',
+    'FORMATO_CONTIENE',
+    'FORMATO_VALOR_IGUAL',
+
+    -- === Fechas (parametrizables) ===
+    'FORMATO_FECHA_MENOR_QUE',
+    'FORMATO_FECHA_MAYOR_QUE',
     'FORMATO_FECHA_FUTURA_DIAS',
     'FORMATO_FECHA_MINIMA',
-    'FORMATO_MULTIPLO',
-    'FORMATO_ESTADO_VALIDO',
-    'FORMATO_VALOR_IGUAL',
+    'FORMATO_FECHA_MAXIMA',
+    'FORMATO_FECHA_PASADA',
     'FORMATO_FECHA_ANTERIOR_A_CAMPO',
-    'FORMATO_REGEX',
-    'COMPARAR_CAMPO'
+    'FORMATO_FECHA_POSTERIOR_A_CAMPO',
+    -- Alias legacy:
+    'FORMATO_FECHA_FUTURA',
+
+    -- === Comparaciones genericas ===
+    'COMPARAR_CAMPO',
+    'COMPARAR_CAMPO_DISTINTO'
 ));
 GO
 
