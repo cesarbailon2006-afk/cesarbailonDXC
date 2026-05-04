@@ -294,8 +294,9 @@ public class Validador_solicitud
     /// Tipo generico parametrizable. Lee el valor del campo apuntado por
     /// CampoRuta y lo compara contra Parametro2 usando el operador en
     /// Parametro1 (IGUAL, DISTINTO, MAYOR, MENOR, MAYOR_IGUAL, MENOR_IGUAL,
-    /// EN_LISTA, EMPIEZA_CON, TERMINA_CON, CONTIENE). La regla DISPARA si la
-    /// condicion se cumple (es decir, el manager describe el caso de error).
+    /// EN_LISTA, NO_EN_LISTA, EMPIEZA_CON, TERMINA_CON, CONTIENE). La regla
+    /// DISPARA si la condicion se cumple (es decir, el manager describe el
+    /// caso de error).
     /// Si CampoRuta no existe o el operador no se reconoce, retorna false
     /// (regla silenciosamente desactivada). El catch del evaluador padre
     /// loggea cualquier excepcion subyacente.
@@ -322,6 +323,14 @@ public class Validador_solicitud
             "MAYOR_IGUAL"  => CompararNumerico(valor, valorComparar, (a, b) => a >= b),
             "MENOR_IGUAL"  => CompararNumerico(valor, valorComparar, (a, b) => a <= b),
             "EN_LISTA"     => valorComparar
+                .Split('|', StringSplitOptions.RemoveEmptyEntries)
+                .Any(v => string.Equals(v.Trim(), valorStr, StringComparison.OrdinalIgnoreCase)),
+            // NO_EN_LISTA es la negacion de EN_LISTA: dispara cuando el valor
+            // NO esta en la lista. Sirve para validar "valores aceptados"
+            // (la lista contiene los valores validos, la regla salta si el
+            // dato es uno desconocido). Sustituye al antiguo
+            // FORMATO_ESTADO_VALIDO eliminado en el Paso B.
+            "NO_EN_LISTA"  => !valorComparar
                 .Split('|', StringSplitOptions.RemoveEmptyEntries)
                 .Any(v => string.Equals(v.Trim(), valorStr, StringComparison.OrdinalIgnoreCase)),
             "EMPIEZA_CON"  => valorStr.StartsWith(valorComparar, StringComparison.OrdinalIgnoreCase),

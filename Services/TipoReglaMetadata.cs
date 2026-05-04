@@ -291,10 +291,11 @@ public static class TipoReglaMetadata
                 new OpcionParametro("MENOR",       "< (menor)"),
                 new OpcionParametro("MAYOR_IGUAL", ">= (mayor o igual)"),
                 new OpcionParametro("MENOR_IGUAL", "<= (menor o igual)"),
-                new OpcionParametro("EN_LISTA",    "IN (en lista, separar con |)"),
-                new OpcionParametro("EMPIEZA_CON", "STARTSWITH (empieza con)"),
-                new OpcionParametro("TERMINA_CON", "ENDSWITH (termina con)"),
-                new OpcionParametro("CONTIENE",    "CONTAINS (contiene)")
+                new OpcionParametro("EN_LISTA",     "IN (en lista, separar con |)"),
+                new OpcionParametro("NO_EN_LISTA",  "NOT IN (NO esta en la lista, separar con |)"),
+                new OpcionParametro("EMPIEZA_CON",  "STARTSWITH (empieza con)"),
+                new OpcionParametro("TERMINA_CON",  "ENDSWITH (termina con)"),
+                new OpcionParametro("CONTIENE",     "CONTAINS (contiene)")
             },
             Nivel = NivelSeguridadEdicion.Precaucion,
             Advertencia = "Compara el valor de CampoRuta contra Valor usando el operador elegido. La regla DISPARA cuando la condicion se cumple (describe el caso de error). Si CampoRuta apunta a un campo inexistente, la regla queda silenciosamente desactivada."

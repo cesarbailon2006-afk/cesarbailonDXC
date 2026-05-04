@@ -27,8 +27,10 @@
 --   FMT-004 (FORMATO_ENTERO_POSITIVO sobre ManagerID)
 --      -> FORMATO_NUMERO_MAYOR_QUE con Parametro1 = '0'
 --   FMT-007 (FORMATO_ESTADO_VALIDO sobre CurrentRequestStatus)
---      -> COMPARAR_CAMPO, Parametro1 = 'EN_LISTA',
+--      -> COMPARAR_CAMPO, Parametro1 = 'NO_EN_LISTA',
 --         Parametro2 = lista que estaba en Parametro1
+--      El operador es NO_EN_LISTA (no EN_LISTA) porque el original disparaba
+--      cuando el valor NO estaba en la lista de "estados validos".
 -- =============================================================================
 
 SET NOCOUNT ON;
@@ -104,10 +106,10 @@ BEGIN TRY
     UPDATE ReglasValidacion
     SET    TipoValidacion = 'COMPARAR_CAMPO',
            Parametro2     = Parametro1,
-           Parametro1     = 'EN_LISTA'
+           Parametro1     = 'NO_EN_LISTA'
     WHERE  Codigo = 'FMT-007'
       AND  TipoValidacion = 'FORMATO_ESTADO_VALIDO';
-    PRINT CONCAT('  FMT-007 (ESTADO_VALIDO -> COMPARAR_CAMPO EN_LISTA): ',
+    PRINT CONCAT('  FMT-007 (ESTADO_VALIDO -> COMPARAR_CAMPO NO_EN_LISTA): ',
                  @@ROWCOUNT, ' filas actualizadas.');
 
     -- =================================================
