@@ -170,21 +170,27 @@ public static class TipoReglaMetadata
             DescripcionAyuda = "Dispara si el entero es <= 0.",
             Ejemplo = "Ej: IdSolicitud > 0."
         },
-        ["FORMATO_DECIMAL_NEGATIVO"] = new()
+        ["FORMATO_NUMERO_MENOR_QUE"] = new()
         {
-            TipoValidacion = "FORMATO_DECIMAL_NEGATIVO",
-            EtiquetaHumana = "Decimal no negativo",
+            TipoValidacion = "FORMATO_NUMERO_MENOR_QUE",
+            EtiquetaHumana = "Numero menor que (<)",
             Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "Dispara si el decimal es negativo.",
-            Ejemplo = "Ej: HorasPagadas no puede ser negativo."
+            DescripcionAyuda = "Dispara si el valor numerico NO es estrictamente menor que el limite. Si el limite esta vacio se asume 0 (equivalente al antiguo 'decimal no negativo').",
+            Ejemplo = "Ej: HorasExtra menor que 5 (limite=5).",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Limite numerico (vacio = 0)",
+            PlaceholderP1 = "Ej: 0, 5, 100..."
         },
-        ["FORMATO_DECIMAL_POSITIVO"] = new()
+        ["FORMATO_NUMERO_MAYOR_QUE"] = new()
         {
-            TipoValidacion = "FORMATO_DECIMAL_POSITIVO",
-            EtiquetaHumana = "Decimal positivo (>0)",
+            TipoValidacion = "FORMATO_NUMERO_MAYOR_QUE",
+            EtiquetaHumana = "Numero mayor que (>)",
             Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "Dispara si el decimal es <= 0.",
-            Ejemplo = "Ej: AmountInHours debe ser > 0."
+            DescripcionAyuda = "Dispara si el valor numerico NO es estrictamente mayor que el limite. Si el limite esta vacio se asume 0 (equivalente al antiguo 'decimal positivo').",
+            Ejemplo = "Ej: AmountInHours mayor que 0 (limite=0).",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Limite numerico (vacio = 0)",
+            PlaceholderP1 = "Ej: 0, 8, 24..."
         },
         ["FORMATO_SOLO_DIGITOS"] = new()
         {
@@ -202,13 +208,27 @@ public static class TipoReglaMetadata
             DescripcionAyuda = "Dispara si el texto NO contiene un espacio.",
             Ejemplo = "Ej: Nombre completo (al menos 2 palabras)."
         },
-        ["FORMATO_FECHA_FUTURA"] = new()
+        ["FORMATO_FECHA_MENOR_QUE"] = new()
         {
-            TipoValidacion = "FORMATO_FECHA_FUTURA",
-            EtiquetaHumana = "Fecha NO en futuro",
+            TipoValidacion = "FORMATO_FECHA_MENOR_QUE",
+            EtiquetaHumana = "Fecha menor que (<)",
             Categoria = GrupoFechas,
-            DescripcionAyuda = "Dispara si la fecha esta en el futuro.",
-            Ejemplo = "Ej: FechaInicio no puede ser despues de hoy."
+            DescripcionAyuda = "Dispara si la fecha NO es estrictamente menor que la referencia. Si la referencia esta vacia se usa la fecha actual (Now).",
+            Ejemplo = "Ej: FechaInicio menor que 2026-12-31.",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Fecha de referencia ISO (vacio = ahora)",
+            PlaceholderP1 = "Ej: 2026-12-31"
+        },
+        ["FORMATO_FECHA_MAYOR_QUE"] = new()
+        {
+            TipoValidacion = "FORMATO_FECHA_MAYOR_QUE",
+            EtiquetaHumana = "Fecha mayor que (>)",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha NO es estrictamente mayor que la referencia. Si la referencia esta vacia se usa la fecha actual (Now). Equivale al antiguo FORMATO_FECHA_FUTURA cuando la referencia esta vacia.",
+            Ejemplo = "Ej: FechaSolicitud mayor que 2026-01-01.",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Fecha de referencia ISO (vacio = ahora)",
+            PlaceholderP1 = "Ej: 2026-01-01"
         },
         ["SUBTIPO_VALIDO"] = new()
         {

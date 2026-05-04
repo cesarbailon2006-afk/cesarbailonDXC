@@ -173,13 +173,15 @@ public class Validador_solicitud
                 // Hay rango min
                 "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
 
-                //cambiar a numero < x
-                // Posibles opciones: duplicar para enteros o solo mantener enteros
-                "FORMATO_DECIMAL_NEGATIVO" => EvalDecimalNegativo(regla, s),
-
-                //cambiar a numero > x
-                // Posibles opciones: duplicar para enteros o solo mantener enteros
-                "FORMATO_DECIMAL_POSITIVO" => EvalDecimalPositivo(regla, s),
+                // Nuevos nombres alineados con main: parametrizables via Parametro1.
+                "FORMATO_NUMERO_MENOR_QUE" => EvalNumeroMenorQue(regla, s),
+                "FORMATO_NUMERO_MAYOR_QUE" => EvalNumeroMayorQue(regla, s),
+                // Aliases legacy: redirigen al nuevo evaluador con limite implicito 0.
+                // Mantenidos un release para que las reglas en BD sigan funcionando si
+                // el script de migracion (MigrarTiposValidacion_NumeroFecha.sql) aun no
+                // se ha ejecutado.
+                "FORMATO_DECIMAL_NEGATIVO" => EvalNumeroMenorQue(regla, s),
+                "FORMATO_DECIMAL_POSITIVO" => EvalNumeroMayorQue(regla, s),
 
                 //Cambiar a campo contiene x (current request estatus contiene...)
                 // Hacer el mensaje mas especifico
@@ -197,8 +199,11 @@ public class Validador_solicitud
                 //Existe, esta mas abajo
                 "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
 
-                //cambiar a fecha anterior que y añadir despues de 
-                "FORMATO_FECHA_FUTURA" => EvalFechaFutura(regla, s),
+                // Nuevos nombres alineados con main: parametrizables via Parametro1.
+                "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
+                "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
+                // Alias legacy: FORMATO_FECHA_FUTURA == "fecha mayor que ahora".
+                "FORMATO_FECHA_FUTURA" => EvalFechaMayorQue(regla, s),
 
                 
                 //Revisar funcionamiento actual de fecha futura, no se si añade dias a la fecha actual o a la fecha indicada en el campo
@@ -322,32 +327,63 @@ public class Validador_solicitud
         return false;
     }
 
-    private bool EvalDecimalNegativo(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is decimal decVal)
-            return decVal < 0;
-        return false;
-    }
-
-    private bool EvalDecimalPositivo(ReglaValidacion regla, Solicitud s)
+    /// <summary>
+    /// Evaluador FORMATO_NUMERO_MENOR_QUE: dispara si el valor numerico NO es
+    /// estrictamente menor que el limite indicado en Parametro1. Si Parametro1
+    /// esta vacio el limite por defecto es 0 (alias del antiguo
+    /// FORMATO_DECIMAL_NEGATIVO con limite implicito 0).
+    /// </summary>
+    private bool EvalNumeroMenorQue(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s);
         if (valor is not decimal decVal)
             return false;
 
+        decimal limite = 0m;
+        if (!string.IsNullOrWhiteSpace(regla.Parametro1)
+            && !decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out limite))
+        {
+            return false;
+        }
+
+        // La regla DISPARA si el valor NO es menor que el limite.
+        return decVal >= limite;
+    }
+
+    /// <summary>
+    /// Evaluador FORMATO_NUMERO_MAYOR_QUE: dispara si el valor numerico NO es
+    /// estrictamente mayor que el limite indicado en Parametro1. Si Parametro1
+    /// esta vacio el limite por defecto es 0 (alias del antiguo
+    /// FORMATO_DECIMAL_POSITIVO con limite implicito 0).
+    /// </summary>
+    private bool EvalNumeroMayorQue(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is not decimal decVal)
+            return false;
+
+        decimal limite = 0m;
+        if (!string.IsNullOrWhiteSpace(regla.Parametro1)
+            && !decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out limite))
+        {
+            return false;
+        }
+
         // Caso especial para detalles.AmountInHours: si el subtipo no requiere
         // HoraInicio (p. ej. ON_CALL / AUSENCIA), AmountInHours = 0 es el valor
         // valido y la regla no debe disparar. Usamos HoraInicio == TimeSpan.Zero
         // como senal de "no se ha indicado hora", consistente con la regla de
-        // categoria HORA_INICIO_NO_REQUERIDA.
-        if (string.Equals(regla.CampoRuta, "detalles.AmountInHours", StringComparison.OrdinalIgnoreCase)
+        // categoria HORA_INICIO_NO_REQUERIDA. Solo aplica cuando el limite es 0
+        // (preservamos el comportamiento original del antiguo DECIMAL_POSITIVO).
+        if (limite == 0m
+            && string.Equals(regla.CampoRuta, "detalles.AmountInHours", StringComparison.OrdinalIgnoreCase)
             && (s.detalles?.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero)
         {
             return false;
         }
 
-        return decVal <= 0;
+        // La regla DISPARA si el valor NO es mayor que el limite.
+        return decVal <= limite;
     }
 
     private bool EvalEstadoValido(ReglaValidacion regla, Solicitud s)
@@ -487,12 +523,51 @@ public class Validador_solicitud
         return valorFecha.Value < valorRef.Value;
     }
 
-    private bool EvalFechaFutura(ReglaValidacion regla, Solicitud s)
+    /// <summary>
+    /// Evaluador FORMATO_FECHA_MENOR_QUE: dispara si la fecha NO es
+    /// estrictamente menor que la fecha de referencia en Parametro1 (ISO
+    /// 8601, p.ej. "2026-12-31"). Si Parametro1 esta vacio se toma
+    /// DateTime.Now como referencia.
+    /// </summary>
+    private bool EvalFechaMenorQue(ReglaValidacion regla, Solicitud s)
     {
         var fecha = ObtenerFecha(regla.CampoRuta, s);
         if (fecha == null || fecha.Value == DateTime.MinValue)
             return false;
-        return fecha.Value > DateTime.Now;
+
+        DateTime referencia = DateTime.Now;
+        if (!string.IsNullOrWhiteSpace(regla.Parametro1)
+            && !DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out referencia))
+        {
+            return false;
+        }
+
+        // La regla DISPARA si la fecha NO es menor que la referencia.
+        return fecha.Value >= referencia;
+    }
+
+    /// <summary>
+    /// Evaluador FORMATO_FECHA_MAYOR_QUE: simetrico a FORMATO_FECHA_MENOR_QUE.
+    /// Dispara si la fecha NO es estrictamente mayor que la fecha de
+    /// referencia en Parametro1 (ISO 8601). Si Parametro1 esta vacio se toma
+    /// DateTime.Now como referencia. Equivale al antiguo
+    /// FORMATO_FECHA_FUTURA cuando Parametro1 esta vacio.
+    /// </summary>
+    private bool EvalFechaMayorQue(ReglaValidacion regla, Solicitud s)
+    {
+        var fecha = ObtenerFecha(regla.CampoRuta, s);
+        if (fecha == null || fecha.Value == DateTime.MinValue)
+            return false;
+
+        DateTime referencia = DateTime.Now;
+        if (!string.IsNullOrWhiteSpace(regla.Parametro1)
+            && !DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out referencia))
+        {
+            return false;
+        }
+
+        // La regla DISPARA si la fecha NO es mayor que la referencia.
+        return fecha.Value <= referencia;
     }
 
     private bool EvalFechaFuturaDias(ReglaValidacion regla, Solicitud s)

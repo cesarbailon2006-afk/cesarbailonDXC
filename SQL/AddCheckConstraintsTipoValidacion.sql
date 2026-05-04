@@ -39,11 +39,17 @@ CHECK (TipoValidacion IN (
     'OBLIGATORIO_FECHA',
     'FORMATO_EMAIL',
     'FORMATO_ENTERO_POSITIVO',
+    -- Nuevos nombres parametrizables (alineados con main):
+    'FORMATO_NUMERO_MENOR_QUE',
+    'FORMATO_NUMERO_MAYOR_QUE',
+    'FORMATO_FECHA_MENOR_QUE',
+    'FORMATO_FECHA_MAYOR_QUE',
+    -- Aliases legacy (se retiraran cuando se ejecute MigrarTiposValidacion_NumeroFecha.sql):
     'FORMATO_DECIMAL_NEGATIVO',
     'FORMATO_DECIMAL_POSITIVO',
+    'FORMATO_FECHA_FUTURA',
     'FORMATO_SOLO_DIGITOS',
     'FORMATO_CONTIENE_ESPACIO',
-    'FORMATO_FECHA_FUTURA',
     'SUBTIPO_VALIDO',
     'FORMATO_RANGO_MAX',
     'FORMATO_LONGITUD_MAX',
