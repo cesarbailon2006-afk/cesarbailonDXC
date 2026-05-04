@@ -154,9 +154,13 @@ public class Validador_solicitud
                 // ========================================================
                 "FORMATO_NUMERO_MENOR_QUE" => EvalNumeroMenorQue(regla, s),
                 "FORMATO_NUMERO_MAYOR_QUE" => EvalNumeroMayorQue(regla, s),
-                // Aliases legacy: redirigen al nuevo evaluador con limite implicito 0.
-                // Se retiraran cuando se ejecute MigrarTiposValidacion_NumeroFecha.sql.
-                "FORMATO_DECIMAL_NEGATIVO" => EvalNumeroMenorQue(regla, s),
+                // Aliases legacy:
+                // - DECIMAL_NEGATIVO disparaba si valor < 0 ("no aceptamos negativos").
+                //   No es equivalente a NUMERO_MENOR_QUE (que dispara si valor NO es
+                //   menor que el limite); mantenemos el evaluador propio.
+                // - DECIMAL_POSITIVO disparaba si valor <= 0, que SI es equivalente a
+                //   NUMERO_MAYOR_QUE con limite=0 (mismo predicado disparador).
+                "FORMATO_DECIMAL_NEGATIVO" => EvalDecimalNegativo(regla, s),
                 "FORMATO_DECIMAL_POSITIVO" => EvalNumeroMayorQue(regla, s),
                 "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
                 "FORMATO_RANGO_MIN" => EvalRangoMin(regla, s),
@@ -178,8 +182,12 @@ public class Validador_solicitud
                 // ========================================================
                 "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
                 "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
-                // Alias legacy: FORMATO_FECHA_FUTURA == "fecha mayor que ahora".
-                "FORMATO_FECHA_FUTURA" => EvalFechaMayorQue(regla, s),
+                // Alias legacy: FORMATO_FECHA_FUTURA disparaba si fecha > Now
+                // (la fecha esta en el futuro, eso es un error). Eso equivale a
+                // EvalFechaMenorQue con referencia=Now (dispara si fecha NO es
+                // menor que Now, es decir, fecha >= Now). NO a EvalFechaMayorQue
+                // (que disparaba para fechas pasadas, el inverso).
+                "FORMATO_FECHA_FUTURA" => EvalFechaMenorQue(regla, s),
                 "FORMATO_FECHA_FUTURA_DIAS" => EvalFechaFuturaDias(regla, s),
                 "FORMATO_FECHA_MINIMA" => EvalFechaMinima(regla, s),
                 "FORMATO_FECHA_MAXIMA" => EvalFechaMaxima(regla, s),
@@ -219,10 +227,23 @@ public class Validador_solicitud
     }
 
     /// <summary>
+    /// Evaluador legacy FORMATO_DECIMAL_NEGATIVO: dispara si el valor decimal
+    /// es estrictamente menor que 0 ("no aceptamos negativos"). Se mantiene
+    /// como evaluador propio porque la semantica NO es equivalente a
+    /// FORMATO_NUMERO_MENOR_QUE (cuyo predicado disparador es el opuesto).
+    /// </summary>
+    private bool EvalDecimalNegativo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is decimal decVal)
+            return decVal < 0;
+        return false;
+    }
+
+    /// <summary>
     /// Evaluador FORMATO_NUMERO_MENOR_QUE: dispara si el valor numerico NO es
     /// estrictamente menor que el limite indicado en Parametro1. Si Parametro1
-    /// esta vacio el limite por defecto es 0 (alias del antiguo
-    /// FORMATO_DECIMAL_NEGATIVO con limite implicito 0).
+    /// esta vacio el limite por defecto es 0.
     /// </summary>
     private bool EvalNumeroMenorQue(ReglaValidacion regla, Solicitud s)
     {
@@ -429,8 +450,8 @@ public class Validador_solicitud
     /// Evaluador FORMATO_FECHA_MAYOR_QUE: simetrico a FORMATO_FECHA_MENOR_QUE.
     /// Dispara si la fecha NO es estrictamente mayor que la fecha de
     /// referencia en Parametro1 (ISO 8601). Si Parametro1 esta vacio se toma
-    /// DateTime.Now como referencia. Equivale al antiguo
-    /// FORMATO_FECHA_FUTURA cuando Parametro1 esta vacio.
+    /// DateTime.Now como referencia. Sirve para validar que una fecha sea
+    /// posterior a un dia concreto.
     /// </summary>
     private bool EvalFechaMayorQue(ReglaValidacion regla, Solicitud s)
     {
