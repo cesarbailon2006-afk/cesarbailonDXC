@@ -65,72 +65,6 @@
         </div>
     }
 
-    @* ============================================================
-       BANNER DE REGLAS ZOMBIE
-       Si el chequeo cacheado del controller detecto reglas con
-       TipoValidacion no registrado, mostramos un alert. El boton
-       de "Auditar ahora" relanza el chequeo y actualiza el banner.
-       ============================================================ *@
-    <div id="zombiesBannerWrapper">
-        @if (Model.Zombies.HayZombies)
-        {
-            <div class="alert alert-warning d-flex align-items-start justify-content-between gap-3 mb-3" role="alert">
-                <div>
-                    <h6 class="mb-1 fw-bold">
-                        <i class="bi bi-exclamation-triangle me-2"></i>
-                        @Model.Zombies.Total regla@(Model.Zombies.Total == 1 ? "" : "s") zombie detectada@(Model.Zombies.Total == 1 ? "" : "s")
-                    </h6>
-                    <small class="text-muted d-block mb-2">
-                        Estas reglas tienen un <code>TipoValidacion</code> no registrado en el sistema, asi que el motor las ignora aunque esten activas.
-                        Ultimo chequeo: @Model.Zombies.FechaChequeo.ToLocalTime().ToString("yyyy-MM-dd HH:mm").
-                    </small>
-                    <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalZombies">
-                        <i class="bi bi-list-ul me-1"></i>Ver listado
-                    </button>
-                </div>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAuditarZombies" title="Re-ejecutar chequeo">
-                    <i class="bi bi-arrow-clockwise"></i>
-                </button>
-            </div>
-        }
-        else
-        {
-            <div class="d-flex justify-content-end mb-2">
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnAuditarZombies"
-                        title="Buscar reglas con tipo desconocido (zombies)">
-                    <i class="bi bi-shield-check me-1"></i>Auditar zombies
-                </button>
-            </div>
-        }
-    </div>
-
-    @* Modal con el listado detallado de zombies (oculto por defecto) *@
-    <div class="modal fade" id="modalZombies" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-scrollable">
-            <div class="modal-content">
-                <div class="modal-header bg-warning text-dark">
-                    <h5 class="modal-title">
-                        <i class="bi bi-shield-exclamation me-2"></i>Reglas zombie
-                    </h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="small text-muted">
-                        Filas en BD cuyo <code>TipoValidacion</code> no esta registrado en
-                        <code>TipoReglaMetadata</code>. Posibles causas: INSERT directo en SQL,
-                        rollback parcial, divergencia entre ramas, typos en seeds.
-                    </p>
-                    <div id="zombiesListaContenedor">
-                        @{ await Html.RenderPartialAsync("_ZombiesLista", Model.Zombies); }
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
     <ul class="nav nav-tabs mb-0" id="reglasTabs" role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link active" id="tab-generales-btn" data-bs-toggle="tab" data-bs-target="#tab-generales" type="button" role="tab">
@@ -1044,40 +978,6 @@
                 if (tipoSelect) tipoSelect.addEventListener('change', refrescarSugerencia);
                 refrescarSugerencia();
             });
-
-            // --- Auditoria manual de reglas zombie ---------------------------
-            // Vuelve a ejecutar el chequeo en el servidor, refresca el banner
-            // y abre el modal con el listado actualizado.
-            const btnAuditar = document.getElementById('btnAuditarZombies');
-            if (btnAuditar) {
-                btnAuditar.addEventListener('click', function () {
-                    const body = new FormData();
-                    body.append('__RequestVerificationToken', token);
-                    btnAuditar.disabled = true;
-                    btnAuditar.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Buscando...';
-                    fetch('@Url.Action("AuditarZombies")', {
-                        method: 'POST', body: body,
-                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-                    })
-                    .then(r => r.json())
-                    .then(data => {
-                        const msg = data.total === 0
-                            ? 'No se detectaron reglas zombie.'
-                            : `${data.total} regla(s) zombie detectada(s). Recarga para ver el banner.`;
-                        const tipo = data.total === 0 ? 'success' : 'warning';
-                        mostrarToast(msg, tipo);
-                        // Recarga la pagina para que el banner refleje el nuevo estado.
-                        if (data.total > 0) {
-                            setTimeout(() => window.location.reload(), 1200);
-                        }
-                    })
-                    .catch(err => mostrarToast('Error de red: ' + err, 'danger'))
-                    .finally(() => {
-                        btnAuditar.disabled = false;
-                        btnAuditar.innerHTML = '<i class="bi bi-arrow-clockwise"></i>';
-                    });
-                });
-            }
 
             // --- Wizard guiado para crear regla general ----------------------
             // Modal con 6 pasos. Se gestiona aqui el state completo: paso

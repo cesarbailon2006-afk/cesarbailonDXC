@@ -16,14 +16,8 @@ public class ReglasAdminViewModel
     // === De Lira_pruebas: prefijos WBS para cross-check de empresa ===
     public List<PrefijoEmpresa> Prefijos { get; set; } = new();
 
-    // === De Osman: auditoria reciente + chequeo de zombies ===
+    // === De Osman: auditoria reciente ===
     public List<ReglaAuditoria> Auditoria { get; set; } = new();
-
-    /// <summary>
-    /// Resultado del ultimo chequeo oportunista de reglas zombie (cacheado
-    /// 24h en el controller). Se usa para pintar un banner si hay zombies.
-    /// </summary>
-    public ReglasZombiesViewModel Zombies { get; set; } = new();
 
     /// <summary>
     /// Valores admitidos en el selector de severidad.

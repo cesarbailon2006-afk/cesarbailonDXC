@@ -16,9 +16,10 @@ namespace ProyectoExcel.Services;
 ///
 /// Estrategia frente a errores:
 ///  1. Se intenta WITH CHECK (estricto). Si pasa, perfecto.
-///  2. Si hay filas que no cumplen (zombies), cae a WITH NOCHECK y deja un
-///     warning en log. La proteccion para nuevos INSERTs sigue activa; el
-///     boton "Auditar zombies" en /Reglas detalla las filas conflictivas.
+///  2. Si hay filas que no cumplen (tipos no registrados), cae a WITH NOCHECK
+///     y deja un warning en log. La proteccion para nuevos INSERTs sigue
+///     activa; las filas conflictivas se pueden listar con el script
+///     SQL/LimpiarTiposObsoletos.sql.
 ///  3. Cualquier otro error (permisos, BD inaccesible) NO crashea la app:
 ///     se loggea como error y se sigue arrancando. La validacion en codigo
 ///     (anti-zombie en los endpoints Crear*) sigue protegiendo.
@@ -122,10 +123,11 @@ public class TipoValidacionConstraintSync
         }
         catch (SqlException ex) when (ex.Number == 547)
         {
-            // Conflicto con datos existentes (zombies). Caemos a NOCHECK para
-            // no bloquear el arranque; los nuevos INSERTs siguen validados.
+            // Conflicto con datos existentes (tipos no registrados). Caemos a
+            // NOCHECK para no bloquear el arranque; los nuevos INSERTs siguen
+            // validados.
             _logger.LogWarning(ex,
-                "{Tabla}: existen filas con TipoValidacion no registrado. Constraint aplicado WITH NOCHECK. Usa el boton 'Auditar zombies' en /Reglas para listarlas.",
+                "{Tabla}: existen filas con TipoValidacion no registrado. Constraint aplicado WITH NOCHECK. Usa SQL/LimpiarTiposObsoletos.sql para listarlas o purgarlas.",
                 tabla);
 
             var addNoCheckSql = $@"

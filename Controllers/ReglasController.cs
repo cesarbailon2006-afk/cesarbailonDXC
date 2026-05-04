@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using ProyectoExcel.Filters;
 using ProyectoExcel.Models;
@@ -27,7 +26,6 @@ namespace ProyectoExcel.Controllers
         private readonly PrefijoEmpresaDAO _prefijoDAO;
         private readonly ReglaAuditoriaDAO _auditoriaDAO;
         private readonly SubtipoValidoDAO _subtipoDAO;
-        private readonly IMemoryCache _cache;
         private readonly ILogger<ReglasController> _logger;
 
         private static readonly HashSet<string> SeveridadesValidas =
@@ -40,12 +38,6 @@ namespace ProyectoExcel.Controllers
         private static readonly Regex SufijoCopiaRegex =
             new(@"-COPY(?:-(\d+))?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        // Clave de cache para el chequeo "oportunista" de zombies en Index.
-        // Se refresca cada 24h para no tumbar el rendimiento de la pagina ni
-        // pegar a la BD en cada visita.
-        private const string CacheKeyZombies = "zombies_chequeo";
-        private static readonly TimeSpan ZombieCacheTtl = TimeSpan.FromHours(24);
-
         public ReglasController(
             ReglaValidacionDAO reglaDAO,
             ReglaCategoriaDAO reglaCategoriaDAO,
@@ -53,7 +45,6 @@ namespace ProyectoExcel.Controllers
             PrefijoEmpresaDAO prefijoDAO,
             ReglaAuditoriaDAO auditoriaDAO,
             SubtipoValidoDAO subtipoDAO,
-            IMemoryCache cache,
             ILogger<ReglasController> logger)
         {
             _reglaDAO = reglaDAO;
@@ -62,7 +53,6 @@ namespace ProyectoExcel.Controllers
             _prefijoDAO = prefijoDAO;
             _auditoriaDAO = auditoriaDAO;
             _subtipoDAO = subtipoDAO;
-            _cache = cache;
             _logger = logger;
         }
 
@@ -78,56 +68,7 @@ namespace ProyectoExcel.Controllers
                 SubtiposPorCategoria = await CargarSubtiposPorCategoriaAsync()
             };
 
-            // Chequeo oportunista de zombies (cacheado 24h para no recalcular
-            // en cada carga). Reutilizamos las listas que ya leimos arriba
-            // en lugar de re-consultar la BD.
-            vm.Zombies = await _cache.GetOrCreateAsync(CacheKeyZombies, entry =>
-            {
-                entry.AbsoluteExpirationRelativeToNow = ZombieCacheTtl;
-                return Task.FromResult(DetectarZombies(vm.Generales, vm.Categoria, vm.Comentarios));
-            }) ?? new ReglasZombiesViewModel();
-
             return View(vm);
-        }
-
-        // =========================================================
-        // AUDITORIA DE REGLAS ZOMBIE
-        // Detecta filas en BD cuyo TipoValidacion no esta en TipoReglaMetadata.
-        // Causas tipicas: INSERT directo en SQL, rollback, divergencia de
-        // ramas, typos en seeds. La validacion en los endpoints Crear* solo
-        // bloquea la via "POST manual"; este chequeo cubre las demas.
-        // =========================================================
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AuditarZombies()
-        {
-            var generales = await _reglaDAO.ObtenerTodasAsync();
-            var categoria = await _reglaCategoriaDAO.ObtenerTodasAsync();
-            var comentarios = await _reglaComentarioDAO.ObtenerTodasAsync();
-
-            var resultado = DetectarZombies(generales, categoria, comentarios);
-
-            // Refrescar la cache para que el banner de Index quede al dia.
-            _cache.Set(CacheKeyZombies, resultado, ZombieCacheTtl);
-
-            if (resultado.HayZombies)
-            {
-                _logger.LogWarning(
-                    "Auditoria manual: detectados {Total} zombies (G:{G} C:{C} M:{M})",
-                    resultado.Total, resultado.Generales.Count,
-                    resultado.Categoria.Count, resultado.Comentarios.Count);
-            }
-
-            return Json(new
-            {
-                ok = true,
-                total = resultado.Total,
-                generales = resultado.Generales,
-                categoria = resultado.Categoria,
-                comentarios = resultado.Comentarios,
-                fechaChequeo = resultado.FechaChequeo
-            });
         }
 
         /// <summary>
@@ -146,50 +87,6 @@ namespace ProyectoExcel.Controllers
                     g => g.Key,
                     g => g.OrderBy(s => s.Codigo, StringComparer.OrdinalIgnoreCase).ToList(),
                     StringComparer.OrdinalIgnoreCase);
-        }
-
-        private static ReglasZombiesViewModel DetectarZombies(
-            List<ReglaValidacion> generales,
-            List<ReglaCategoria> categoria,
-            List<ReglaComentario> comentarios)
-        {
-            return new ReglasZombiesViewModel
-            {
-                FechaChequeo = DateTime.UtcNow,
-                Generales = generales
-                    .Where(r => !TipoReglaMetadata.EsTipoGeneralValido(r.TipoValidacion))
-                    .Select(r => new ReglaZombieInfo
-                    {
-                        Id = r.IdRegla,
-                        Codigo = r.Codigo,
-                        TipoValidacion = r.TipoValidacion,
-                        Severidad = r.Severidad,
-                        Descripcion = r.Descripcion,
-                        Activa = r.Activa
-                    }).ToList(),
-                Categoria = categoria
-                    .Where(r => !TipoReglaMetadata.EsTipoCategoriaValido(r.TipoValidacion))
-                    .Select(r => new ReglaZombieInfo
-                    {
-                        Id = r.IdReglaCategoria,
-                        Codigo = r.Codigo,
-                        TipoValidacion = r.TipoValidacion,
-                        Severidad = r.Severidad,
-                        Descripcion = r.Descripcion,
-                        Activa = r.Activa
-                    }).ToList(),
-                Comentarios = comentarios
-                    .Where(r => !TipoReglaMetadata.EsTipoComentarioValido(r.TipoValidacion))
-                    .Select(r => new ReglaZombieInfo
-                    {
-                        Id = r.IdReglaComentario,
-                        Codigo = r.Codigo,
-                        TipoValidacion = r.TipoValidacion,
-                        Severidad = r.Severidad,
-                        Descripcion = r.Descripcion,
-                        Activa = r.Activa
-                    }).ToList()
-            };
         }
 
         // =========================================================
