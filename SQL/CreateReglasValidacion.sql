@@ -1,6 +1,15 @@
 -- Script para crear la tabla ReglasValidacion en Azure SQL Database: Project_DXC
 -- Esta tabla almacena todas las reglas de validacion que antes estaban hardcodeadas en Validador_solicitud.cs
--- El motor de validacion en C# lee estas reglas y las ejecuta dinamicamente
+-- El motor de validacion en C# lee estas reglas y las ejecuta dinamicamente.
+--
+-- AVISO (Pasos A/B/C/D, mayo 2026): muchos tipos del seed de abajo (OBLIGATORIO_*,
+-- FORMATO_EMAIL, FORMATO_ENTERO_POSITIVO, FORMATO_ESTADO_VALIDO, FORMATO_REGEX,
+-- FORMATO_CONTIENE_ESPACIO, SUBTIPO_VALIDO) ya NO existen en el switch del
+-- validador. Si re-ejecutas este script contra una BD limpia, las reglas con
+-- esos tipos quedaran como zombies (visibles en admin pero sin efecto). Las
+-- 3 con mapeo claro (FMT-005, FMT-015, FMT-023) ya estan actualizadas a los
+-- nombres nuevos. Las demas (OBL-* y FMT-001..004, FMT-007, FMT-017, FMT-018)
+-- las puedes borrar luego con SQL/LimpiarTiposObsoletos.sql.
 
 -- Tabla ReglasValidacion
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'ReglasValidacion')
@@ -128,7 +137,7 @@ VALUES
 ('FMT-004', 'ManagerID', 'Solicitudes', 'ERROR', 'Debe ser entero positivo', 'FORMATO_ENTERO_POSITIVO', 'ManagerID', NULL, NULL, 1, 104),
 
 -- FMT-005: AmountInHours no negativo
-('FMT-005', 'AmountInHours', 'DetalleSolicitud', 'ERROR', 'No se aceptan valores negativos', 'FORMATO_DECIMAL_NEGATIVO', 'detalles.AmountInHours', NULL, NULL, 1, 105),
+('FMT-005', 'AmountInHours', 'DetalleSolicitud', 'ERROR', 'No se aceptan valores negativos', 'COMPARAR_CAMPO', 'detalles.AmountInHours', 'MENOR', '0', 1, 105),
 
 -- FMT-006: AmountInHours > 24 inusual
 ('FMT-006', 'AmountInHours', 'DetalleSolicitud', 'WARNING', 'Superar 24h es inusual', 'FORMATO_RANGO_MAX', 'detalles.AmountInHours', '24', NULL, 1, 106),
@@ -158,7 +167,7 @@ VALUES
 ('FMT-014', 'FechaInicio', 'DetalleSolicitud', 'WARNING', 'Fecha de inicio anterior a 2010, posible error de parseo', 'FORMATO_FECHA_MINIMA', 'detalles.FechaInicio', '2010-01-01', NULL, 1, 114),
 
 -- FMT-015: DateFirstSubmitted no deberia ser futura
-('FMT-015', 'DateFirstSubmitted', 'Solicitudes', 'WARNING', 'Date First Submitted no deberia ser una fecha futura', 'FORMATO_FECHA_FUTURA', 'DateFirstSubmitted', NULL, NULL, 1, 115),
+('FMT-015', 'DateFirstSubmitted', 'Solicitudes', 'WARNING', 'Date First Submitted no deberia ser una fecha futura', 'FORMATO_FECHA_MENOR_QUE', 'DateFirstSubmitted', NULL, NULL, 1, 115),
 
 -- FMT-016: CurrentRequestStatusDate no anterior a DateFirstSubmitted
 ('FMT-016', 'CurrentRequestStatusDate', 'Solicitudes', 'WARNING', 'Fecha del estado actual no puede ser anterior a Date First Submitted', 'FORMATO_FECHA_ANTERIOR_A_CAMPO', 'CurrentRequestStatusDate', 'DateFirstSubmitted', NULL, 1, 116),
@@ -182,7 +191,7 @@ VALUES
 ('FMT-022', 'CurrentRequestStatus', 'Solicitudes', 'WARNING', 'La solicitud esta en estado SUBMITTED. Debe ser aprobada (APPROVED), al confirmar la validacion se aprobara.', 'FORMATO_VALOR_IGUAL', 'CurrentRequestStatus', 'SUBMITTED', NULL, 1, 122),
 
 -- FMT-023: AmountInHours es 0 (intervencion con hora de inicio debe tener horas)
-('FMT-023', 'AmountInHours', 'DetalleSolicitud', 'ERROR', 'El total de horas no puede ser 0. Si existe una hora de inicio, la intervencion debe tener duracion.', 'FORMATO_DECIMAL_POSITIVO', 'detalles.AmountInHours', NULL, NULL, 1, 123);
+('FMT-023', 'AmountInHours', 'DetalleSolicitud', 'ERROR', 'El total de horas no puede ser 0. Si existe una hora de inicio, la intervencion debe tener duracion.', 'FORMATO_NUMERO_MAYOR_QUE', 'detalles.AmountInHours', NULL, NULL, 1, 123);
 GO
 
 -- Verificar las reglas insertadas

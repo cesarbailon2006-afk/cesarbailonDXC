@@ -42,9 +42,6 @@ CHECK (TipoValidacion IN (
     'FORMATO_RANGO',
     'FORMATO_MULTIPLO',
     'FORMATO_SOLO_DIGITOS',
-    -- Aliases legacy (se retiraran tras ejecutar MigrarTiposValidacion_NumeroFecha.sql):
-    'FORMATO_DECIMAL_NEGATIVO',
-    'FORMATO_DECIMAL_POSITIVO',
 
     -- === Texto ===
     'FORMATO_LONGITUD_MAX',
@@ -62,8 +59,6 @@ CHECK (TipoValidacion IN (
     'FORMATO_FECHA_PASADA',
     'FORMATO_FECHA_ANTERIOR_A_CAMPO',
     'FORMATO_FECHA_POSTERIOR_A_CAMPO',
-    -- Alias legacy:
-    'FORMATO_FECHA_FUTURA',
 
     -- === Comparaciones genericas ===
     'COMPARAR_CAMPO',

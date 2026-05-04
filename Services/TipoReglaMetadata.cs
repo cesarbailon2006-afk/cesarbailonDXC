@@ -176,7 +176,7 @@ public static class TipoReglaMetadata
             TipoValidacion = "FORMATO_FECHA_MAYOR_QUE",
             EtiquetaHumana = "Fecha mayor que (>)",
             Categoria = GrupoFechas,
-            DescripcionAyuda = "Dispara si la fecha NO es estrictamente mayor que la referencia. Si la referencia esta vacia se usa la fecha actual (Now). Equivale al antiguo FORMATO_FECHA_FUTURA cuando la referencia esta vacia.",
+            DescripcionAyuda = "Dispara si la fecha NO es estrictamente mayor que la referencia. Si la referencia esta vacia se usa la fecha actual (Now).",
             Ejemplo = "Ej: FechaSolicitud mayor que 2026-01-01.",
             UsaParametro1 = true,
             EtiquetaP1 = "Fecha de referencia ISO (vacio = ahora)",
