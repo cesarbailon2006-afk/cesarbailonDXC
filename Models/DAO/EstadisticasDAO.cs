@@ -417,6 +417,69 @@ namespace ProyectoExcel.Models.DAO
         // =========================================================================
 
         /// <summary>
+        /// Total real de intervenciones (cualquier categoría != ON_CALL) que mencionan la empresa.
+        /// Equivalente a la lógica usada en la tabla de empleados asignados.
+        /// </summary>
+        public async Task<int> ObtenerTotalIntervencionesEmpresaAsync(string empresa, DateTime desde, DateTime hasta)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = @"
+                SELECT COUNT(*)
+                FROM Solicitudes s
+                INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
+                WHERE d.FechaInicio >= @desde
+                  AND d.FechaInicio <= @hasta
+                  AND sv.Categoria != 'ON_CALL'
+                  AND s.Validada = 1
+                  AND d.CommentsNotes LIKE '%' + @empresa + '%'";
+
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@desde", desde);
+            cmd.Parameters.AddWithValue("@hasta", hasta);
+            cmd.Parameters.AddWithValue("@empresa", empresa);
+
+            return (int)await cmd.ExecuteScalarAsync();
+        }
+
+        /// <summary>
+        /// Evolución mensual de intervenciones reales (cualquier categoría != ON_CALL) que mencionan la empresa.
+        /// Equivalente a la lógica usada en la tabla de empleados asignados.
+        /// </summary>
+        public async Task<Dictionary<string, int>> ObtenerEvolucionMensualIntervencionesEmpresaAsync(string empresa, DateTime desde, DateTime hasta)
+        {
+            var resultados = new Dictionary<string, int>();
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = @"
+                SELECT FORMAT(d.FechaInicio, 'yyyy-MM') AS Mes, COUNT(*) AS Cantidad
+                FROM Solicitudes s
+                INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
+                WHERE d.FechaInicio >= @desde
+                  AND d.FechaInicio <= @hasta
+                  AND sv.Categoria != 'ON_CALL'
+                  AND s.Validada = 1
+                  AND d.CommentsNotes LIKE '%' + @empresa + '%'
+                GROUP BY FORMAT(d.FechaInicio, 'yyyy-MM')
+                ORDER BY FORMAT(d.FechaInicio, 'yyyy-MM')";
+
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@desde", desde);
+            cmd.Parameters.AddWithValue("@hasta", hasta);
+            cmd.Parameters.AddWithValue("@empresa", empresa);
+
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                resultados[reader.GetString(0)] = reader.GetInt32(1);
+
+            return resultados;
+        }
+
+        /// <summary>
         /// Total de solicitudes validadas de una categoría cuyo comentario contiene el nombre de empresa.
         /// </summary>
         public async Task<int> ObtenerTotalPorEmpresaYCategoriaAsync(string empresa, DateTime desde, DateTime hasta, string categoria)

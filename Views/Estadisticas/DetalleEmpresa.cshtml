@@ -150,14 +150,14 @@
                         <tbody>
                             @foreach (var t in Model.Trabajadores)
                             {
-                                <tr>
+                                <tr style="cursor: pointer;" onclick="window.location.href='@Url.Action("Detalle", new { id = t.IdEmpleado })'">
                                     <td>@t.IdEmpleado</td>
                                     <td class="fw-bold">@t.Nombre</td>
                                     <td class="text-center">@t.Guardias</td>
                                     <td class="text-center">@t.Intervenciones</td>
                                     <td class="text-center">@t.Horas.ToString("N1")</td>
                                     <td class="text-center">
-                                        <a asp-action="Detalle" asp-route-id="@t.IdEmpleado" class="btn btn-primary btn-sm rounded-pill px-3">
+                                        <a asp-action="Detalle" asp-route-id="@t.IdEmpleado" class="btn btn-primary btn-sm rounded-pill px-3" onclick="event.stopPropagation();">
                                             <i class="bi bi-graph-up me-1"></i> Ver
                                         </a>
                                     </td>
