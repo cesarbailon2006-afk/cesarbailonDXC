@@ -594,85 +594,137 @@ public class Validador_solicitud
 
 
     //-----------------
-    //COMENTARIOS
+    // COMENTARIOS
     //__________________
 
-    private List<ValidationError> EvaluarReglasComentario(
-    string? textoComentario,
-    ExtraccionResultado? iaResult,
-    List<ReglaComentario> reglas,
-    List<string> empresasValidas)
+    private List<ValidationError> EvaluarListaReglasComentario(
+        Solicitud s,
+        ExtraccionResultado? iaResult,
+        List<ReglaComentario> reglas,
+        List<string> empresasValidasNormalizadas)
     {
         var errores = new List<ValidationError>();
-        var texto = textoComentario?.Trim() ?? string.Empty;
 
-        foreach (var r in reglas)
+        foreach (var regla in reglas)
         {
-            var tipo = r.TipoValidacion?.Trim() ?? string.Empty;
-            var p1 = r.Parametro1?.Trim() ?? string.Empty; // Ej: ES1-|PT1- o 6
+            // Pasamos el objeto Solicitud 's' en lugar del string, igual que en EvaluarRegla
+            bool falla = EvaluarReglaComentario(regla, s, iaResult, empresasValidasNormalizadas);
 
-            if (tipo == "COMMENT_OBLIGATORIO")
+            if (falla)
             {
-                // CMT-001
-                if (string.IsNullOrEmpty(texto))
+                errores.Add(new ValidationError
                 {
-                    errores.Add(MapearErrorComentario(r));
-                    return errores; // Si está vacío, paramos de validar el resto
-                }
-            }
-            else if (tipo == "COMMENT_PREFIJO_CODIGO")
-            {
-                // CMT-002: Usamos Regex en C# para garantizar que empiece correctamente, 
-                // aunque la IA también lo extraiga, Regex es más seguro para validaciones estrictas.
-                if (!string.IsNullOrEmpty(texto) && !Regex.IsMatch(texto, p1, RegexOptions.IgnoreCase))
-                {
-                    errores.Add(MapearErrorComentario(r));
-                }
-            }
-            else if (tipo == "COMMENT_EMPRESA_VALIDA")
-            {
-                // CMT-003: Dependemos 100% de la IA
-                if (iaResult == null || string.IsNullOrWhiteSpace(iaResult.Empresa))
-                {
-                    errores.Add(MapearErrorComentario(r));
-                }
-                else
-                {
-                    var empAI = iaResult.Empresa.Replace(" ", "").ToLower();
-                    
-                    var validas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
+                    Codigo = regla.Codigo,
+                    Campo = regla.Campo,
+                    Tabla = regla.Tabla,
+                    Severidad = regla.Severidad,
+                    Descripcion = regla.Descripcion
+                });
 
-                    if (!validas.Contains(empAI) && !validas.Any(v => empAI.Contains(v)) && !validas.Any(v => v.Contains(empAI)))
-                    {
-                        errores.Add(MapearErrorComentario(r));
-                    }
-                }
-            }
-            else if (tipo == "COMMENT_DESCRIPCION_REQUERIDA")
-            {
-                // CMT-004: Dependemos de la longitud de lo que la IA haya clasificado como "COMENTARIO"
-                int minLen = int.TryParse(p1, out var len) ? len : 6;
-                var desc = iaResult?.Comentario ?? string.Empty;
-
-                if (string.IsNullOrWhiteSpace(desc) || desc.Trim().Length < minLen)
-                {
-                    errores.Add(MapearErrorComentario(r));
-                }
+                // Si es obligatoria y falla, paramos de evaluar el resto para evitar falsos errores de IA
+                if (regla.TipoValidacion?.Trim() == "COMMENT_OBLIGATORIO")
+                    break;
             }
         }
 
         return errores;
     }
 
-    private ValidationError MapearErrorComentario(ReglaComentario r) => new ValidationError
+    // =========================================================================
+    // EVALUACIÓN DE REGLAS DE COMENTARIO 
+    // Cada método retorna true si la regla FALLA seagregar error
+    // =========================================================================
+    private bool EvaluarReglaComentario(ReglaComentario regla, Solicitud s, ExtraccionResultado? iaResult, List<string> empresasValidasNormalizadas)
     {
-        Codigo = r.Codigo,
-        Campo = r.Campo,
-        Tabla = r.Tabla,
-        Severidad = r.Severidad,
-        Descripcion = r.Descripcion
-    };
+        try
+        {
+            return regla.TipoValidacion?.Trim() switch
+            {
+                "COMMENT_OBLIGATORIO" => EvalCmtObligatorio(s),
+                "COMMENT_PREFIJO_CODIGO" => EvalCmtPrefijoCodigo(regla, s),
+                "COMMENT_EMPRESA_VALIDA" => EvalCmtEmpresaValida(iaResult, empresasValidasNormalizadas),
+                "COMMENT_DESCRIPCION_REQUERIDA" => EvalCmtDescripcionRequerida(regla, iaResult),
+                "COMMENT_CONTIENE" => EvalCmtContiene(regla, s),
+                "COMMENT_NO_CONTIENE" => EvalCmtNoContiene(regla, s), 
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Fallo evaluando regla {Codigo} ({Tipo}) para solicitud {IdSolicitud}",
+                regla.Codigo, regla.TipoValidacion, s.IdSolicitud);
+            return false;
+        }
+    }
 
+    // MÉTODOS ESPECÍFICOS DE COMENTARIOS
+
+    private bool EvalCmtObligatorio(Solicitud s)
+    {
+        var texto = s.detalles?.CommentsNotes;
+        return string.IsNullOrWhiteSpace(texto);
+    }
+
+    private bool EvalCmtPrefijoCodigo(ReglaComentario regla, Solicitud s)
+    {
+        var texto = s.detalles?.CommentsNotes?.Trim() ?? string.Empty;
+        var p1 = regla.Parametro1?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrEmpty(texto)) return false;
+
+        return !Regex.IsMatch(texto, p1, RegexOptions.IgnoreCase);
+    }
+
+    private bool EvalCmtEmpresaValida(ExtraccionResultado? iaResult, List<string> empresasValidasNormalizadas)
+    {
+        if (iaResult == null || string.IsNullOrWhiteSpace(iaResult.Empresa))
+            return true;
+
+        var empAI = iaResult.Empresa.Replace(" ", "").ToLower();
+
+        bool esValida = empresasValidasNormalizadas.Contains(empAI) ||
+                        empresasValidasNormalizadas.Any(v => empAI.Contains(v)) ||
+                        empresasValidasNormalizadas.Any(v => v.Contains(empAI));
+
+        return !esValida;
+    }
+
+    private bool EvalCmtDescripcionRequerida(ReglaComentario regla, ExtraccionResultado? iaResult)
+    {
+        var p1 = regla.Parametro1?.Trim() ?? string.Empty;
+
+        // Si no hay un número válido en la base de datos, no evaluamos la regla (retornamos false)
+        if (!int.TryParse(p1, out int minLen))
+            return false;
+
+        var desc = iaResult?.Comentario ?? string.Empty;
+
+        return string.IsNullOrWhiteSpace(desc) || desc.Trim().Length < minLen;
+    }
+
+
+    private bool EvalCmtContiene(ReglaComentario regla, Solicitud s)
+    {
+        var texto = s.detalles?.CommentsNotes ?? string.Empty;
+        var fraseRequerida = regla.Parametro1?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(fraseRequerida)) 
+            return false; 
+
+        return !texto.Contains(fraseRequerida, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool EvalCmtNoContiene(ReglaComentario regla, Solicitud s)
+    {
+        var texto = s.detalles?.CommentsNotes ?? string.Empty;
+        var palabraProhibida = regla.Parametro1?.Trim() ?? string.Empty;
+
+        // Si la regla está mal configurada y no tiene parámetro, no fallamos
+        if (string.IsNullOrWhiteSpace(palabraProhibida))
+            return false;
+
+        // Falla (retorna true) si el comentario SÍ contiene la palabra o frase prohibida.
+        return texto.Contains(palabraProhibida, StringComparison.OrdinalIgnoreCase);
+    }
 
     // =========================================================================
     // MÉTODOS PÚBLICOS CONSUMIDOS POR EL CONTROLADOR
@@ -715,9 +767,12 @@ public class Validador_solicitud
             }
         }
 
-        // 2. OBTENER REGLAS Y LISTAS MAESTRAS DESDE BD (cacheadas)
+        // 2. OBTENER REGLAS Y LISTAS MAESTRAS DESDE BD
         var reglas = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
         var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
+
+        // Normalizamos empresas una vez para todo el lote
+        var empresasValidasNormalizadas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
 
         // 3. CRUZAR DATOS IA CON REGLAS DE NEGOCIO
         for (int i = 0; i < solicitudes.Count; i++)
@@ -725,7 +780,8 @@ public class Validador_solicitud
             var s = solicitudes[i];
             var iaInfo = (extraccionesIA != null && i < extraccionesIA.Count) ? extraccionesIA[i] : null;
 
-            var erroresCmt = EvaluarReglasComentario(s.detalles?.CommentsNotes, iaInfo, reglas, empresasValidas);
+            // Pasamos el objeto 's' en lugar de su texto
+            var erroresCmt = EvaluarListaReglasComentario(s, iaInfo, reglas, empresasValidasNormalizadas);
             resultados[s.IdSolicitud].AddRange(erroresCmt);
         }
 
@@ -762,7 +818,9 @@ public class Validador_solicitud
         // 2. Ejecutar validación C#
         var reglas = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
         var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
+        var empresasValidasNormalizadas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
 
-        return EvaluarReglasComentario(textoComentario, extraccionIA, reglas, empresasValidas);
+        // Pasamos el objeto 's' directamente
+        return EvaluarListaReglasComentario(s, extraccionIA, reglas, empresasValidasNormalizadas);
     }
 }

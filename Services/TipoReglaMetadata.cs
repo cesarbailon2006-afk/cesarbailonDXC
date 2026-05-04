@@ -360,7 +360,85 @@ public static class TipoReglaMetadata
             },
             Nivel = NivelSeguridadEdicion.Precaucion,
             Advertencia = "Compara el valor de CampoRuta contra Valor usando el operador elegido. La regla DISPARA cuando la condicion se cumple (describe el caso de error). Si CampoRuta apunta a un campo inexistente, la regla queda silenciosamente desactivada."
+        },
+        ["FORMATO_NUMERO_MENOR_QUE"] = new()
+        {
+            TipoValidacion = "FORMATO_NUMERO_MENOR_QUE",
+            EtiquetaHumana = "Número menor que (<)",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el número NO es estrictamente menor que el límite.",
+            Ejemplo = "Ej: Horas < 12",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Límite numérico",
+            PlaceholderP1 = "Ej: 12"
+        },
+        ["FORMATO_NUMERO_MAYOR_QUE"] = new()
+        {
+            TipoValidacion = "FORMATO_NUMERO_MAYOR_QUE",
+            EtiquetaHumana = "Número mayor que (>)",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el número NO es estrictamente mayor que el límite.",
+            Ejemplo = "Ej: Horas > 0",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Límite numérico",
+            PlaceholderP1 = "Ej: 0"
+        },
+        ["FORMATO_CAMPO_CONTIENE"] = new()
+        {
+            TipoValidacion = "FORMATO_CAMPO_CONTIENE",
+            EtiquetaHumana = "El campo contiene texto",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el campo no contiene la palabra indicada.",
+            Ejemplo = "Ej: Debe contener 'Urgente'",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Texto a buscar",
+            PlaceholderP1 = "Ej: Urgente"
+        },
+        ["FORMATO_LONGITUD_MINIMA"] = new()
+        {
+            TipoValidacion = "FORMATO_LONGITUD_MINIMA",
+            EtiquetaHumana = "Longitud mínima",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el texto tiene menos caracteres de los indicados.",
+            Ejemplo = "Ej: Mínimo 10 caracteres",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Caracteres mínimos",
+            PlaceholderP1 = "Ej: 10"
+        },
+        ["FORMATO_FECHA_MENOR_QUE"] = new()
+        {
+            TipoValidacion = "FORMATO_FECHA_MENOR_QUE",
+            EtiquetaHumana = "Fecha menor que (<)",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha es igual o posterior a la indicada.",
+            Ejemplo = "Ej: Antes de 2024-12-31",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Fecha límite (YYYY-MM-DD)",
+            PlaceholderP1 = "Ej: 2024-12-31"
+        },
+        ["FORMATO_FECHA_MAYOR_QUE"] = new()
+        {
+            TipoValidacion = "FORMATO_FECHA_MAYOR_QUE",
+            EtiquetaHumana = "Fecha mayor que (>)",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha es igual o anterior a la indicada.",
+            Ejemplo = "Ej: Después de 2024-01-01",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Fecha límite (YYYY-MM-DD)",
+            PlaceholderP1 = "Ej: 2024-01-01"
+        },
+        ["FORMATO_FECHA_MAXIMA"] = new()
+        {
+            TipoValidacion = "FORMATO_FECHA_MAXIMA",
+            EtiquetaHumana = "Fecha máxima permitida",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha es posterior a la indicada.",
+            Ejemplo = "Ej: Hasta 2025-01-01",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Fecha máxima (YYYY-MM-DD)",
+            PlaceholderP1 = "Ej: 2025-01-01"
         }
+
     };
 
     // =========================================================
@@ -514,7 +592,8 @@ public static class TipoReglaMetadata
             EtiquetaHumana = "Descripcion (no solo codigo y empresa)",
             Categoria = GrupoComentarioContenido,
             DescripcionAyuda = "Dispara si tras quitar el codigo y la empresa no queda nada descriptivo.",
-            Ejemplo = "Ej: Solo 'ES1-1AB BBVA' no basta; falta motivo del trabajo."
+            Ejemplo = "Ej: Solo 'ES1-1AB BBVA' no basta; falta motivo del trabajo.",
+            UsaParametro1 = true
         },
 
         ["COMMENT_PREFIJO_CODIGO"] = new()
@@ -529,6 +608,28 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "ES1-|PT1",
             Nivel = NivelSeguridadEdicion.Precaucion,
             Advertencia = "Los prefijos se comparan al inicio de cada token. Espacios o caracteres extra los invalidan."
+        },
+        ["COMMENT_CONTIENE"] = new()
+        {
+            TipoValidacion = "COMMENT_CONTIENE",
+            EtiquetaHumana = "Debe Contener",
+            Categoria = GrupoComentarioContenido,
+            DescripcionAyuda = "El comentario tiene que incluir obligatoriamente una palabra o frase exacta.",
+            Ejemplo = "Ej: Urgente",
+            UsaParametro1 = true, 
+            EtiquetaP1 = "Palabra o frase",
+            PlaceholderP1 = "Ej: Urgente"
+        },
+        ["COMMENT_NO_CONTIENE"] = new()
+        {
+            TipoValidacion = "COMMENT_NO_CONTIENE",
+            EtiquetaHumana = "No Debe Contener",
+            Categoria = GrupoComentarioContenido,
+            DescripcionAyuda = "Falla si el empleado escribe una palabra o frase específica que no está permitida.",
+            Ejemplo = "Ej: Insulto",
+            UsaParametro1 = true, 
+            EtiquetaP1 = "Palabra prohibida",
+            PlaceholderP1 = "Ej: palabra"
         }
     };
 
