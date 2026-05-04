@@ -1,10 +1,10 @@
 @using ProyectoExcel.Services
 @model ProyectoExcel.Models.ReglasAdminViewModel
-
 @{
     ViewData["Title"] = "Reglas de Validacion";
     var mensaje = TempData["Mensaje"] as string;
     var tipoMensaje = (TempData["TipoMensaje"] as string) ?? "success";
+
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
 
     Func<TipoReglaInfo, string> BotonClass = info =>
@@ -25,7 +25,6 @@
 }
 
 <div class="container-fluid mt-2">
-
     <div class="section-header mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div class="d-flex align-items-center gap-2">
             <div class="icon" style="background: linear-gradient(135deg, #5200b3, #8b5cf6);">
@@ -65,8 +64,6 @@
         </div>
     }
 
-   
-
     <ul class="nav nav-tabs mb-0" id="reglasTabs" role="tablist">
         <li class="nav-item" role="presentation">
             <button class="nav-link active" id="tab-generales-btn" data-bs-toggle="tab" data-bs-target="#tab-generales" type="button" role="tab">
@@ -101,9 +98,7 @@
         <!-- ============================================================ -->
         <div class="tab-pane fade show active" id="tab-generales" role="tabpanel">
             <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
-                <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorGenerales">@Model.Generales.Count</span> visibles</small>
-                @* Modo hibrido: dos botones para crear. El guiado abre el wizard
-                   con los 6 pasos; el rapido abre el modal clasico (formulario plano). *@
+                <small class="text-muted"><span id="contadorGenerales">@Model.Generales.Count</span> visibles</small>
                 <div class="btn-group">
                     <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardGeneral"
                             title="Asistente paso a paso (recomendado)">
@@ -115,11 +110,11 @@
                     </button>
                 </div>
             </div>
+
             <div class="table-container" style="border: none; border-radius: 0;">
                 <table class="table table-hover mb-0 text-nowrap align-middle tabla-reglas" data-tabla="general">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
-                            <th style="width: 36px;" title="Arrastrar para reordenar"></th>
                             <th style="width: 80px;">Estado</th>
                             <th>Codigo</th>
                             <th>Campo</th>
@@ -130,7 +125,7 @@
                             <th style="width: 160px;">Acciones</th>
                         </tr>
                     </thead>
-                    <tbody class="tbody-sortable" data-endpoint="@Url.Action("ReordenarGenerales")">
+                    <tbody>
                         @foreach (var regla in Model.Generales)
                         {
                             var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
@@ -141,9 +136,6 @@
                                 data-severidad="@regla.Severidad" data-activa="@regla.Activa.ToString().ToLower()"
                                 data-search="@($"{regla.Codigo} {regla.Campo} {regla.TipoValidacion} {regla.Descripcion}".ToLower())"
                                 class="fila-regla @(regla.Activa ? "" : "table-secondary text-muted")">
-                                <td class="drag-handle @(bloqueada ? "drag-disabled" : "")" title="@(bloqueada ? "Regla bloqueada" : "Arrastra para reordenar")">
-                                    <i class="bi bi-grip-vertical text-muted"></i>
-                                </td>
                                 <td>
                                     <form asp-action="ToggleGeneral" method="post" class="form-ajax form-toggle d-inline">
                                         @Html.AntiForgeryToken()
@@ -210,7 +202,6 @@
                                     </div>
                                 </td>
                             </tr>
-
                             @if (info.UsaAlgunParametro && !bloqueada)
                             {
                                 @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
@@ -232,7 +223,7 @@
                         }
                         @if (!Model.Generales.Any())
                         {
-                            <tr class="sin-datos"><td colspan="9" class="text-center text-muted py-4">Sin reglas registradas.</td></tr>
+                            <tr class="sin-datos"><td colspan="8" class="text-center text-muted py-4">Sin reglas registradas.</td></tr>
                         }
                     </tbody>
                 </table>
@@ -240,27 +231,25 @@
         </div>
 
         <!-- ============================================================ -->
-        <!-- PESTANA: REGLAS POR CATEGORIA                                 -->
+        <!-- PESTANA: REGLAS POR CATEGORIA                                -->
         <!-- ============================================================ -->
-       <div class="tab-pane fade" id="tab-categoria" role="tabpanel">
-    <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
-        <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorCategoria">@Model.Categoria.Count</span> visibles</small>
-        
-        
-        <div class="btn-group">
-            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardCategoria" title="Asistente paso a paso">
-                <i class="bi bi-magic me-1"></i>Crear guiado
-            </button>
-            <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearCategoria" title="Formulario rápido">
-                <i class="bi bi-plus-circle me-1"></i>Crear rápido
-            </button>
-        </div>
-    </div>
+        <div class="tab-pane fade" id="tab-categoria" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+                <small class="text-muted"><span id="contadorCategoria">@Model.Categoria.Count</span> visibles</small>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardCategoria" title="Asistente paso a paso">
+                        <i class="bi bi-magic me-1"></i>Crear guiado
+                    </button>
+                    <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearCategoria" title="Formulario rápido">
+                        <i class="bi bi-plus-circle me-1"></i>Crear rápido
+                    </button>
+                </div>
+            </div>
+
             <div class="table-container" style="border: none; border-radius: 0;">
                 <table class="table table-hover mb-0 align-middle tabla-reglas" data-tabla="categoria" style="width: 100%;">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
-                            <th style="width: 36px;"></th>
                             <th style="width: 70px;">Estado</th>
                             <th>Codigo</th>
                             <th>Categoria</th>
@@ -272,7 +261,7 @@
                             <th style="width: 160px;">Acciones</th>
                         </tr>
                     </thead>
-                    <tbody class="tbody-sortable" data-endpoint="@Url.Action("ReordenarCategorias")">
+                    <tbody>
                         @foreach (var regla in Model.Categoria)
                         {
                             var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
@@ -283,7 +272,6 @@
                                 data-severidad="@regla.Severidad" data-activa="@regla.Activa.ToString().ToLower()"
                                 data-search="@($"{regla.Codigo} {regla.Categoria} {regla.TipoValidacion} {regla.Descripcion}".ToLower())"
                                 class="fila-regla @(regla.Activa ? "" : "table-secondary text-muted")">
-                                <td class="drag-handle @(bloqueada ? "drag-disabled" : "")"><i class="bi bi-grip-vertical text-muted"></i></td>
                                 <td>
                                     <form asp-action="ToggleCategoria" method="post" class="form-ajax form-toggle d-inline">
                                         @Html.AntiForgeryToken()
@@ -344,7 +332,6 @@
                                     </div>
                                 </td>
                             </tr>
-
                             @if (info.UsaAlgunParametro && !bloqueada)
                             {
                                 @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
@@ -366,7 +353,7 @@
                         }
                         @if (!Model.Categoria.Any())
                         {
-                            <tr class="sin-datos"><td colspan="10" class="text-center text-muted py-4">Sin reglas de categoria registradas.</td></tr>
+                            <tr class="sin-datos"><td colspan="9" class="text-center text-muted py-4">Sin reglas de categoria registradas.</td></tr>
                         }
                     </tbody>
                 </table>
@@ -374,27 +361,25 @@
         </div>
 
         <!-- ============================================================ -->
-        <!-- PESTANA: REGLAS DE COMENTARIOS                                -->
+        <!-- PESTANA: REGLAS DE COMENTARIOS                               -->
         <!-- ============================================================ -->
         <div class="tab-pane fade" id="tab-comentarios" role="tabpanel">
-    <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
-        <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorComentarios">@Model.Comentarios.Count</span> visibles</small>
-        
-        <div class="btn-group">
-            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardComentario" title="Asistente paso a paso">
-                <i class="bi bi-magic me-1"></i>Crear guiado
-            </button>
-            <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearComentario" title="Formulario rápido">
-                <i class="bi bi-plus-circle me-1"></i>Crear rápido
-            </button>
-        </div>
-    </div>
-  
+            <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
+                <small class="text-muted"><span id="contadorComentarios">@Model.Comentarios.Count</span> visibles</small>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardComentario" title="Asistente paso a paso">
+                        <i class="bi bi-magic me-1"></i>Crear guiado
+                    </button>
+                    <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearComentario" title="Formulario rápido">
+                        <i class="bi bi-plus-circle me-1"></i>Crear rápido
+                    </button>
+                </div>
+            </div>
+
             <div class="table-container" style="border: none; border-radius: 0;">
                 <table class="table table-hover mb-0 align-middle tabla-reglas" data-tabla="comentario" style="width: 100%;">
                     <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
                         <tr>
-                            <th style="width: 36px;"></th>
                             <th style="width: 70px;">Estado</th>
                             <th>Codigo</th>
                             <th>Campo</th>
@@ -405,7 +390,7 @@
                             <th style="width: 160px;">Acciones</th>
                         </tr>
                     </thead>
-                    <tbody class="tbody-sortable" data-endpoint="@Url.Action("ReordenarComentarios")">
+                    <tbody>
                         @foreach (var regla in Model.Comentarios)
                         {
                             var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
@@ -415,7 +400,6 @@
                                 data-severidad="@regla.Severidad" data-activa="@regla.Activa.ToString().ToLower()"
                                 data-search="@($"{regla.Codigo} {regla.Campo} {regla.TipoValidacion} {regla.Descripcion}".ToLower())"
                                 class="fila-regla @(regla.Activa ? "" : "table-secondary text-muted")">
-                                <td class="drag-handle"><i class="bi bi-grip-vertical text-muted"></i></td>
                                 <td>
                                     <form asp-action="ToggleComentario" method="post" class="form-ajax form-toggle d-inline">
                                         @Html.AntiForgeryToken()
@@ -460,7 +444,6 @@
                                     </div>
                                 </td>
                             </tr>
-
                             @if (info.UsaAlgunParametro)
                             {
                                 @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
@@ -482,7 +465,7 @@
                         }
                         @if (!Model.Comentarios.Any())
                         {
-                            <tr class="sin-datos"><td colspan="9" class="text-center text-muted py-4">Sin reglas de comentarios registradas.</td></tr>
+                            <tr class="sin-datos"><td colspan="8" class="text-center text-muted py-4">Sin reglas de comentarios registradas.</td></tr>
                         }
                     </tbody>
                 </table>
@@ -490,7 +473,7 @@
         </div>
 
         <!-- ============================================================ -->
-        <!-- PESTANA: AUDITORIA                                            -->
+        <!-- PESTANA: AUDITORIA                                           -->
         <!-- ============================================================ -->
         <div class="tab-pane fade" id="tab-auditoria" role="tabpanel">
             <div class="p-2 border-bottom bg-light">
@@ -521,6 +504,7 @@
                                 "TOGGLE" => "bg-secondary",
                                 _ => "bg-primary"
                             };
+
                             <tr>
                                 <td><small>@ev.FechaAccion.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</small></td>
                                 <td><span class="badge bg-dark">@ev.TablaRegla</span></td>
@@ -533,9 +517,6 @@
                                     </button>
                                 </td>
                             </tr>
-                            @* Fila separada con colspan="6" para el detalle expandido. Asi el contenido
-                               del <pre> (que puede ser ancho) no fuerza a las columnas de arriba a
-                               comprimirse y romper los textos caracter por caracter. *@
                             <tr class="audit-detail-row">
                                 <td colspan="6" class="p-0 border-0">
                                     <div class="collapse" id="aud-@ev.IdAuditoria">
@@ -563,7 +544,6 @@
                 </table>
             </div>
         </div>
-
     </div>
 </div>
 
@@ -582,18 +562,14 @@
 
 @section Styles {
     <style>
-        .drag-handle { cursor: grab; user-select: none; }
-        .drag-handle.drag-disabled { cursor: not-allowed; opacity: 0.3; }
-        .sortable-ghost { opacity: 0.4; background: rgba(82, 0, 179, 0.15); }
-        .sortable-drag { cursor: grabbing; }
         .fila-regla.d-none-filter { display: none !important; }
-
+        
         /* Fila de detalle de auditoria: el td con colspan=6 contiene un
            collapse. Hacemos que el td no aporte padding propio cuando el
            collapse esta cerrado (asi la fila no anade altura visible). */
         .audit-detail-row > td { background: transparent; }
         .audit-detail-row > td > .collapse:not(.show) { display: none; }
-
+        
         /* Los <pre> de auditoria deben envolver, no estirar la tabla.
            Con white-space:pre-wrap respetamos saltos de linea originales y
            con overflow-wrap:anywhere cortamos cadenas largas (JSON, codigos
@@ -610,7 +586,6 @@
 }
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
     <script>
         (function () {
             const toastsContainer = document.getElementById('toasts-container');
@@ -691,7 +666,6 @@
                 .then(data => {
                     mostrarToast(data.mensaje, data.tipo);
                     if (data.ok) {
-                        //   Si todo va bien, ejecutamos la función de éxito que recarga la página
                         if (onSuccess) onSuccess(data);
                     } else {
                         if (onError) onError(data);
@@ -768,11 +742,8 @@
             document.querySelectorAll('.form-crear').forEach(function (form) {
                 form.addEventListener('submit', function (e) {
                     e.preventDefault();
-                    // El checkbox "Activa" por defecto envia "true" cuando checked, pero si lo
-                    // desmarca el usuario el browser no envia nada. Forzamos envio explicito.
                     const chkActiva = form.querySelector('input[name="Activa"]');
                     if (chkActiva && !chkActiva.checked) {
-                        // Agregar un hidden para que se envie "false" al backend.
                         if (!form.querySelector('input[name="Activa"][type="hidden"]')) {
                             const h = document.createElement('input');
                             h.type = 'hidden';
@@ -814,7 +785,7 @@
                     if (!confirm(`Eliminar regla ${codigo}? Esta accion no se puede deshacer.`)) return;
                     
                     const razon = prompt('Razon de la eliminacion (minimo 10 caracteres):');
-                    if (razon === null) return; // cancelado
+                    if (razon === null) return;
                     
                     if (razon.trim().length < 10) {
                         mostrarToast('Razon obligatoria (minimo 10 caracteres). Eliminacion cancelada.', 'warning');
@@ -826,7 +797,6 @@
                     body.append('id', btn.dataset.id);
                     body.append('razon', razon.trim());
                     
-                    // Cambiamos el estilo del botón mientras borra
                     const icono = btn.querySelector('i');
                     const claseOriginal = icono.className;
                     icono.className = 'spinner-border spinner-border-sm';
@@ -843,14 +813,13 @@
                             const fila = btn.closest('tr');
                             fila.style.transition = 'all 0.4s ease';
                             fila.style.opacity = '0';
-                            fila.style.transform = 'translateX(-20px)'; // Pequeño efecto al borrar
+                            fila.style.transform = 'translateX(-20px)';
                             
                             setTimeout(() => {
-                                fila.remove();      // Destruimos la fila del HTML
-                                aplicarFiltros();   // Recalculamos los números de las pestañas al instante
+                                fila.remove();
+                                aplicarFiltros();
                             }, 400);
                         } else {
-                            // Si falla, restauramos el botón
                             icono.className = claseOriginal;
                             btn.disabled = false;
                         }
@@ -864,10 +833,6 @@
             });
 
             // --- Ayuda dinamica del select de "Tipo de validacion" ----------
-            // Cuando el manager elige un tipo en cualquiera de los 3 modales
-            // de creacion, se rellena el div de ayuda con la descripcion y
-            // el ejemplo guardados como data-* attributes en el <option>.
-            // Hace mas claro que hace cada tipo sin abrir documentacion.
             document.querySelectorAll('select.tipo-selector[data-help-target]').forEach(function (sel) {
                 const helpId = sel.dataset.helpTarget;
                 const helpBox = document.querySelector(helpId);
@@ -887,15 +852,9 @@
                 };
 
                 sel.addEventListener('change', refresh);
-                // Estado inicial: oculto hasta que el usuario elija un tipo.
             });
             
             // --- Wizard guiado para crear regla general ----------------------
-            // Modal con 6 pasos. Se gestiona aqui el state completo: paso
-            // actual, navegacion, validacion mininma por paso, filtrado de
-            // tipos por intent, habilitar/deshabilitar bloques de parametros
-            // y construccion del resumen final. El form submit reutiliza el
-            // mismo endpoint CrearGeneral que el modal clasico.
             const wizardModal = document.getElementById('modalWizardGeneral');
             if (wizardModal) {
                 const form = wizardModal.querySelector('#wizardForm');
@@ -920,19 +879,16 @@
                     if (n === 6) buildSummary();
                 };
 
-                // Paso 1 -> 2: filtrar tipos del paso 3 segun el intent elegido.
                 wizardModal.querySelectorAll('.wizard-intent').forEach(r => {
                     r.addEventListener('change', () => {
                         const intent = r.value;
                         wizardModal.querySelectorAll('.wizard-tipo-option').forEach(opt => {
                             opt.classList.toggle('d-none', opt.dataset.intent !== intent);
                         });
-                        // Limpiar seleccion previa de tipo si cambia el intent.
                         wizardModal.querySelectorAll('.wizard-tipo').forEach(rb => rb.checked = false);
                     });
                 });
 
-                // Paso 2: al cambiar CampoRuta, autocompletar Tabla y Campo.
                 const campoRutaInput = wizardModal.querySelector('input[name="CampoRuta"]');
                 const campoInput = wizardModal.querySelector('input[name="Campo"]');
                 const tipoHint = wizardModal.querySelector('#wizardCampoTipoHint');
@@ -940,20 +896,16 @@
                 if (campoRutaInput) {
                     campoRutaInput.addEventListener('input', () => {
                         const v = campoRutaInput.value.trim();
-                        // Etiqueta corta = ultimo segmento del path (ej. detalles.AmountInHours -> AmountInHours)
                         const partes = v.split('.');
                         if (partes.length > 0 && !campoInput.value) {
                             campoInput.value = partes[partes.length - 1];
                         }
-                        // Buscar el tipo de dato en el datalist para mostrar el hint.
                         const opt = wizardModal.querySelector(`#wizard-campos-ruta-list option[value="${v}"]`);
                         const tipo = opt ? (opt.getAttribute('label') || '').match(/\((.+)\)$/)?.[1] : null;
                         tipoHint.querySelector('span').textContent = tipo || 'desconocido';
                     });
                 }
 
-                // Paso 3 -> 4: mostrar el bloque de parametros del tipo elegido
-                // y habilitar sus inputs (los demas siguen disabled).
                 wizardModal.querySelectorAll('.wizard-tipo').forEach(r => {
                     r.addEventListener('change', () => {
                         const tipo = r.value;
@@ -964,7 +916,6 @@
                                 inp.disabled = !matches;
                             });
                         });
-                        // Sugerir codigo basado en prefijo del tipo.
                         const codigoInp = wizardModal.querySelector('input[name="Codigo"]');
                         if (codigoInp && !codigoInp.value) {
                             const prefix = tipo.startsWith('OBLIGATORIO_') ? 'OBL'
@@ -978,7 +929,6 @@
                     });
                 });
 
-                // Paso 6: construir el resumen leyendo los valores actuales del form.
                 const buildSummary = () => {
                     const get = (name) => {
                         const el = form.querySelector(`[name="${name}"]:not(:disabled)`);
@@ -1006,7 +956,6 @@
                     document.getElementById('resumen-activa').textContent = get('Activa');
                 };
 
-                // Validacion minima por paso antes de avanzar.
                 const validateStep = (n) => {
                     const stepEl = wizardModal.querySelector(`.wizard-step[data-step="${n}"]`);
                     if (n === 1) {
@@ -1031,7 +980,6 @@
                         }
                     }
                     if (n === 4) {
-                        // Validar inputs habilitados del bloque visible.
                         const visible = stepEl.querySelector('.wizard-params-block:not(.d-none)');
                         if (visible) {
                             const required = visible.querySelectorAll('.wizard-param-input:not(:disabled)');
@@ -1063,7 +1011,6 @@
                     if (current > 1) showStep(current - 1);
                 });
 
-                // Al abrir el modal, reset al paso 1 y limpiar campos.
                 wizardModal.addEventListener('show.bs.modal', () => {
                     form.reset();
                     wizardModal.querySelectorAll('.wizard-tipo-option').forEach(o => o.classList.add('d-none'));
@@ -1074,41 +1021,10 @@
                     showStep(1);
                 });
 
-                // Al cerrar, limpiar para evitar que la proxima apertura herede valores.
                 wizardModal.addEventListener('hidden.bs.modal', () => {
                     form.reset();
                 });
             }
-
-            // --- Reorder drag-and-drop ---------------------------------------
-            document.querySelectorAll('.tbody-sortable').forEach(function (tbody) {
-                new Sortable(tbody, {
-                    handle: '.drag-handle:not(.drag-disabled)',
-                    animation: 160,
-                    ghostClass: 'sortable-ghost',
-                    dragClass: 'sortable-drag',
-                    onEnd: function () {
-                        const items = Array.from(tbody.querySelectorAll('tr[data-regla-id]')).map((tr, i) => ({
-                            id: parseInt(tr.dataset.reglaId, 10),
-                            orden: i + 1
-                        }));
-
-                        fetch(tbody.dataset.endpoint, {
-                            method: 'POST',
-                            headers: {
-                                'X-Requested-With': 'XMLHttpRequest',
-                                'Accept': 'application/json',
-                                'Content-Type': 'application/json',
-                                'RequestVerificationToken': token
-                            },
-                            body: JSON.stringify(items)
-                        })
-                        .then(r => r.json())
-                        .then(data => mostrarToast(data.mensaje, data.tipo))
-                        .catch(err => mostrarToast('Error de red: ' + err, 'danger'));
-                    }
-                });
-            });
 
         })();
     </script>
