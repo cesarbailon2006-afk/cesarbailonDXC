@@ -140,6 +140,8 @@ public class Validador_solicitud
                 "FORMATO_NUMERO_MAYOR_QUE" => EvalNumeroMayorQue(regla, s),
                 "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
                 "FORMATO_RANGO_MIN" => EvalRangoMin(regla, s),
+
+                // Posible rango innecesario ya existiendo los dos anteriores
                 "FORMATO_RANGO" => EvalRango(regla, s),
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
                 "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
@@ -149,7 +151,11 @@ public class Validador_solicitud
                 // ========================================================
                 "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s),
                 "FORMATO_LONGITUD_MIN" => EvalLongitudMin(regla, s),
+
+                // Posible evaluador replicado
                 "FORMATO_LONGITUD_EXACTA" => EvalLongitudExacta(regla, s),
+
+                //Posible evaluador replicado con Comparar
                 "FORMATO_CONTIENE" => EvalContiene(regla, s),
                 "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
 
