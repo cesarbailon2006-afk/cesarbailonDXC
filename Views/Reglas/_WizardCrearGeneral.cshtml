@@ -6,9 +6,9 @@
 
     // Tipos disponibles para reglas generales en Lira_pruebas. Tras alinear
     // con main (Pasos A/B): los nombres ya coinciden con main; el wizard
-    // muestra solo las 12 reglas mas comunes para no abrumar al manager.
-    // El "modo experto" (#modalCrearGeneral) sigue ofreciendo el catalogo
-    // completo desde TipoReglaMetadata.
+    // muestra solo las 17 reglas activas del catalogo. El "modo experto"
+    // (#modalCrearGeneral) sigue ofreciendo el catalogo completo desde
+    // TipoReglaMetadata.
     var tiposDisponibles = new[] {
         new { Id = "FORMATO_RANGO_MAX",            Nombre = "Rango Maximo",          Desc = "El numero introducido no puede superar el limite que establezcas.",                       TipoDato = "numero" },
         new { Id = "FORMATO_RANGO_MIN",            Nombre = "Rango Minimo",          Desc = "El numero introducido no puede ser inferior al minimo que establezcas.",                  TipoDato = "numero" },
@@ -51,6 +51,9 @@
     #modalWizardGeneral .wiz-radio-label > div { white-space: normal; overflow-wrap: break-word; word-break: break-word; }
     #modalWizardGeneral .btn-check:checked + .wiz-radio-label { border-color: #0d6efd !important; background-color: #f8f9fa; transform: translateY(-2px); box-shadow: 0 .125rem .25rem rgba(0,0,0,.075); }
     #modalWizardGeneral .btn-check:hover + .wiz-radio-label { border-color: #a5c8fd; }
+    /* Caja del bloque de params: borde sutil para que se note como "panel del tipo" */
+    #modalWizardGeneral .wiz-params-block { border: 1px solid #e6e6e6; border-radius: 8px; padding: 1rem; background: #fbfbfd; }
+    #modalWizardGeneral .wiz-params-empty { color: #6c757d; font-style: italic; }
 </style>
 
 <div class="modal fade" id="modalWizardGeneral" tabindex="-1" aria-hidden="true">
@@ -114,22 +117,115 @@
             </div>
           </div>
 
-          @* PASO 3: Parametros, descripcion y severidad *@
+          @* PASO 3: Parametros (dinamicos por tipo) + descripcion + severidad + codigo *@
           <div class="wiz-step d-none" data-step="3">
             <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>3. Configuracion final</h6>
 
+            @* === BLOQUES DE PARAMETROS POR TIPO ============================
+               Patron heredado de Osman: un <div> oculto + disabled por cada
+               tipo. Solo se habilita el del tipo elegido en paso 1, asi el
+               form solo envia los Parametro1/Parametro2 correctos.
+               Para COMPARAR_CAMPO: dropdown con OpcionesP1 + hint dinamico
+               de Parametro2 segun el operador (ver JS abajo).
+               =============================================================== *@
+            <div id="wizParamsContainer" class="mb-3">
+              @foreach (var tipo in tiposDisponibles)
+              {
+                  var info = TipoReglaMetadata.InfoGeneral(tipo.Id);
+                  <div class="wiz-params-block d-none" data-tipo="@tipo.Id">
+                      <div class="text-muted small mb-2">
+                          <i class="bi bi-tag me-1"></i><strong>@tipo.Nombre</strong>
+                      </div>
+
+                      @if (!info.UsaAlgunParametro)
+                      {
+                          <div class="wiz-params-empty">
+                              <i class="bi bi-check2-circle me-1"></i>
+                              Esta regla no requiere parametros adicionales.
+                          </div>
+                      }
+                      else
+                      {
+                          if (info.UsaParametro1)
+                          {
+                              <div class="mb-3">
+                                  <label class="form-label fw-semibold">
+                                      @info.EtiquetaP1 <span class="text-danger">*</span>
+                                  </label>
+                                  @if (info.TieneOpcionesP1)
+                                  {
+                                      <select name="Parametro1" class="form-select wiz-param-input" disabled>
+                                          <option value="">-- @info.PlaceholderP1 --</option>
+                                          @foreach (var op in info.OpcionesP1!)
+                                          {
+                                              <option value="@op.Valor">@op.Etiqueta</option>
+                                          }
+                                      </select>
+                                  }
+                                  else
+                                  {
+                                      <input type="text" name="Parametro1" class="form-control wiz-param-input"
+                                             placeholder="@info.PlaceholderP1" disabled />
+                                  }
+                              </div>
+                          }
+                          if (info.UsaParametro2)
+                          {
+                              <div class="mb-3">
+                                  <label class="form-label fw-semibold">
+                                      @info.EtiquetaP2 <span class="text-danger">*</span>
+                                  </label>
+                                  @if (info.TieneOpcionesP2)
+                                  {
+                                      <select name="Parametro2" class="form-select wiz-param-input" disabled>
+                                          <option value="">-- @info.PlaceholderP2 --</option>
+                                          @foreach (var op in info.OpcionesP2!)
+                                          {
+                                              <option value="@op.Valor">@op.Etiqueta</option>
+                                          }
+                                      </select>
+                                  }
+                                  else
+                                  {
+                                      <input type="text" name="Parametro2" class="form-control wiz-param-input"
+                                             placeholder="@info.PlaceholderP2" disabled />
+                                  }
+
+                                  @* Hint contextual solo para COMPARAR_CAMPO: cambia el placeholder
+                                     y la pista segun el operador elegido en Parametro1. *@
+                                  @if (tipo.Id == "COMPARAR_CAMPO")
+                                  {
+                                      <div class="form-text mt-1" id="wizCompararHint">
+                                          <i class="bi bi-lightbulb me-1"></i>
+                                          <span class="hint-text">Selecciona primero un operador para ver el formato esperado.</span>
+                                      </div>
+                                  }
+                              </div>
+                          }
+
+                          @if (!string.IsNullOrEmpty(info.Advertencia))
+                          {
+                              <div class="alert alert-warning small py-2 mb-0">
+                                  <i class="bi bi-exclamation-triangle me-1"></i>
+                                  <strong>Precaucion:</strong> @info.Advertencia
+                              </div>
+                          }
+
+                          @if (!string.IsNullOrEmpty(info.Ejemplo))
+                          {
+                              <div class="text-muted small mt-2">
+                                  <i class="bi bi-info-circle me-1"></i>@info.Ejemplo
+                              </div>
+                          }
+                      }
+                  </div>
+              }
+            </div>
+
+            <hr />
+
+            @* === DETALLES ADMINISTRATIVOS (siempre visibles) === *@
             <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label text-primary fw-bold">Parametro 1 <small class="text-muted fw-normal">(limite, texto o valor)</small></label>
-                    <input type="text" name="Parametro1" id="wizParam1" class="form-control" placeholder="Ej: 10, Texto, 2026-01-01..." />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label text-primary">Parametro 2 <small class="text-muted fw-normal">(solo si aplica)</small></label>
-                    <input type="text" name="Parametro2" id="wizParam2" class="form-control" placeholder="Dejar en blanco si no se usa..." />
-                </div>
-
-                <div class="col-12 mt-4"><hr /></div>
-
                 <div class="col-md-6">
                     <label class="form-label">Codigo <small class="text-muted">(vacio = auto)</small></label>
                     <input type="text" name="Codigo" id="wizCodigo" class="form-control" placeholder="Auto: FMT-NNN" />
@@ -141,7 +237,7 @@
                     </select>
                 </div>
 
-                <div class="col-12 mt-2">
+                <div class="col-12">
                     <label class="form-label">Mensaje de error para el usuario <span class="text-danger">*</span></label>
                     <textarea name="Descripcion" class="form-control" rows="2" placeholder="Ej: La cantidad de horas no puede superar las 8." required></textarea>
                 </div>
@@ -190,13 +286,60 @@
             }
         ];
 
+        // ============================================================
+        // Hints dinamicos para COMPARAR_CAMPO. Cuando el manager elige
+        // un operador en el dropdown de Parametro1, ajustamos el
+        // placeholder de Parametro2 y el texto de ayuda para que el
+        // formato esperado quede claro (numero / lista con | / texto).
+        // ============================================================
+        const compararHints = {
+            'IGUAL':        { placeholder: 'Ej: APPROVED, 12, true',                hint: 'Comparacion exacta (case-insensitive). Texto, numero o booleano.' },
+            'DISTINTO':     { placeholder: 'Ej: CANCELLED, 0',                      hint: 'Dispara si el valor coincide con esto.' },
+            'MAYOR':        { placeholder: 'Ej: 12, 24.5, 2026-01-01',              hint: 'Numero (con punto decimal) o fecha ISO YYYY-MM-DD.' },
+            'MENOR':        { placeholder: 'Ej: 0, 8.5, 2025-12-31',                hint: 'Numero o fecha ISO. Dispara si el valor es menor.' },
+            'MAYOR_IGUAL':  { placeholder: 'Ej: 1, 18, 2026-01-01',                 hint: 'Numero o fecha ISO. Dispara si el valor es >= a esto.' },
+            'MENOR_IGUAL':  { placeholder: 'Ej: 24, 99, 2026-12-31',                hint: 'Numero o fecha ISO. Dispara si el valor es <= a esto.' },
+            'EN_LISTA':     { placeholder: 'Ej: APPROVED|REJECTED|PENDING',         hint: 'Lista separada por | (pipe). Dispara si el valor SI esta en la lista.' },
+            'NO_EN_LISTA':  { placeholder: 'Ej: APPROVED|CANCELLED|REJECTED',       hint: 'Lista separada por | (pipe). Dispara si el valor NO esta en la lista (estados validos).' },
+            'EMPIEZA_CON':  { placeholder: 'Ej: WBS-, ES1-, http://',               hint: 'Prefijo que el valor debe NO tener (la regla salta si lo tiene).' },
+            'TERMINA_CON':  { placeholder: 'Ej: .pdf, @@dxc.com, _final',           hint: 'Sufijo que el valor debe NO tener (la regla salta si lo tiene).' },
+            'CONTIENE':     { placeholder: 'Ej: urgente, @@gmail.com, TBD',         hint: 'Subcadena que el valor debe NO contener (la regla salta si la contiene).' }
+        };
+
+        const aplicarHintComparar = (operador) => {
+            const block   = wiz.querySelector('.wiz-params-block[data-tipo="COMPARAR_CAMPO"]');
+            if (!block) return;
+            const valorIn = block.querySelector('input[name="Parametro2"]');
+            const hintEl  = block.querySelector('#wizCompararHint .hint-text');
+            const meta    = compararHints[operador];
+            if (meta) {
+                if (valorIn) valorIn.placeholder = meta.placeholder;
+                if (hintEl)  hintEl.textContent  = meta.hint;
+            } else {
+                if (valorIn) valorIn.placeholder = 'Ej: 12  o  APPROVED|REJECTED  para EN_LISTA';
+                if (hintEl)  hintEl.textContent  = 'Selecciona primero un operador para ver el formato esperado.';
+            }
+        };
+
+        // Wire up del select de operador para COMPARAR_CAMPO (una sola vez).
+        const opSelect = wiz.querySelector('.wiz-params-block[data-tipo="COMPARAR_CAMPO"] select[name="Parametro1"]');
+        if (opSelect) {
+            opSelect.addEventListener('change', () => aplicarHintComparar(opSelect.value));
+        }
+
+        // ============================================================
+        // PASO 1: al elegir tipo, filtrar campos del paso 2 + activar
+        // el bloque de parametros del paso 3 correspondiente.
+        // ============================================================
         wiz.querySelectorAll('.wiz-tipo').forEach(radio => {
             radio.addEventListener('change', (e) => {
                 btnNext.disabled = false;
 
-                const familia = e.target.dataset.familia;
-                selectCampos.innerHTML = '<option value="">-- Selecciona un campo --</option>';
+                const tipoElegido = e.target.value;
+                const familia     = e.target.dataset.familia;
 
+                // 1) Filtrar campos del paso 2 segun la familia
+                selectCampos.innerHTML = '<option value="">-- Selecciona un campo --</option>';
                 camposHistorico.forEach(c => {
                     if (familia === 'todos' || c.tipo === familia) {
                         const opt = document.createElement('option');
@@ -207,8 +350,6 @@
                         selectCampos.appendChild(opt);
                     }
                 });
-
-                // Si el filtro deja el select vacio, avisamos al usuario.
                 if (selectCampos.options.length === 1) {
                     const opt = document.createElement('option');
                     opt.value = '';
@@ -216,6 +357,20 @@
                     opt.textContent = '(no hay campos de tipo "' + familia + '")';
                     selectCampos.appendChild(opt);
                 }
+
+                // 2) Mostrar el bloque de parametros del tipo elegido y
+                //    habilitar sus inputs (los demas siguen disabled, asi
+                //    no viajan al servidor).
+                wiz.querySelectorAll('.wiz-params-block').forEach(blk => {
+                    const matches = blk.dataset.tipo === tipoElegido;
+                    blk.classList.toggle('d-none', !matches);
+                    blk.querySelectorAll('.wiz-param-input').forEach(inp => {
+                        inp.disabled = !matches;
+                    });
+                });
+
+                // 3) Reset del hint de COMPARAR_CAMPO si toca ese tipo.
+                if (tipoElegido === 'COMPARAR_CAMPO') aplicarHintComparar('');
             });
         });
 
@@ -256,6 +411,16 @@
             document.getElementById('wizTabla').value = '';
             document.getElementById('wizCampo').value = '';
             document.getElementById('wizCodigo').value = '';
+            // Reset bloques de parametros: ocultar todos y deshabilitar inputs
+            wiz.querySelectorAll('.wiz-params-block').forEach(blk => {
+                blk.classList.add('d-none');
+                blk.querySelectorAll('.wiz-param-input').forEach(inp => {
+                    inp.disabled = true;
+                    if (inp.tagName === 'INPUT')  inp.value = '';
+                    if (inp.tagName === 'SELECT') inp.selectedIndex = 0;
+                });
+            });
+            aplicarHintComparar('');
             step = 1;
             btnNext.disabled = true;
             renderStep();
