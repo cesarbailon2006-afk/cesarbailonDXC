@@ -48,6 +48,37 @@ public class ReglaComentarioDAO
         return reglas;
     }
 
+    /// <summary>
+    /// Devuelve solo las reglas con <c>Activa = 1</c>, ordenadas por <c>Orden</c>.
+    /// Lo consume <see cref="Services.Validador_solicitud"/> para cruzar la
+    /// extraccion NLP de la API Python con las reglas configuradas en BD.
+    /// El cacheo se hace en el validador (vinculado al CmtApiToken) para que
+    /// cualquier escritura en este DAO evicte tanto las respuestas de la API
+    /// como la lista de reglas activas en una sola operacion.
+    /// </summary>
+    public async Task<List<ReglaComentario>> ObtenerReglasActivasAsync()
+    {
+        var reglas = new List<ReglaComentario>();
+
+        const string query = @"
+            SELECT IdReglaComentario, Codigo, Campo, Tabla, Severidad, Descripcion,
+                   TipoValidacion, Parametro1, Parametro2, Activa, Orden
+            FROM ReglasComentario
+            WHERE Activa = 1
+            ORDER BY Orden";
+
+        using var connection = _db.GetConnection();
+        await connection.OpenAsync();
+
+        using var cmd = new SqlCommand(query, connection);
+        using var reader = await cmd.ExecuteReaderAsync();
+
+        while (await reader.ReadAsync())
+            reglas.Add(Mapear(reader));
+
+        return reglas;
+    }
+
     public async Task<ReglaComentario?> ObtenerPorIdAsync(int idRegla)
     {
         const string query = @"

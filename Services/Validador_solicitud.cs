@@ -14,6 +14,8 @@ public class Validador_solicitud
     private readonly ReglaValidacionDAO _reglaDAO;
     private readonly SubtipoValidoDAO _subtipoDAO;
     private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
+    private readonly ReglaComentarioDAO _reglaComentarioDAO;
+    private readonly EmpresaValidaDAO _empresaDAO;
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache; // NUEVO: Motor de Caché
     private readonly ILogger<Validador_solicitud> _logger;
@@ -26,6 +28,8 @@ public class Validador_solicitud
         ReglaValidacionDAO reglaDAO,
         SubtipoValidoDAO subtipoDAO,
         ReglaCategoriaDAO reglaCategoriaDAO,
+        ReglaComentarioDAO reglaComentarioDAO,
+        EmpresaValidaDAO empresaDAO,
         HttpClient httpClient,
         IMemoryCache cache,
         ILogger<Validador_solicitud> logger,
@@ -34,6 +38,8 @@ public class Validador_solicitud
         _reglaDAO = reglaDAO;
         _subtipoDAO = subtipoDAO;
         _reglaCategoriaDAO = reglaCategoriaDAO;
+        _reglaComentarioDAO = reglaComentarioDAO;
+        _empresaDAO = empresaDAO;
         _httpClient = httpClient;
         _cache = cache;
         _logger = logger;
@@ -790,151 +796,310 @@ public class Validador_solicitud
         return null; 
     }
 
+    // =========================================================================
+    // COMENTARIOS — flujo de validacion con IA (alineado con main)
+    // -------------------------------------------------------------------------
+    // ARQUITECTURA: la API Python (FastAPI) actua como NLP puro: recibe los
+    // comentarios crudos por POST /extraer-entidades-lote y devuelve, por cada
+    // entrada, un ExtraccionResultado { empresa, comentario }. C# es quien
+    // aplica las reglas de ReglasComentario contra ese resultado.
+    //
+    // Antes esta rama llamaba a /validar-comentarios-lote, que ya no existe en
+    // el servidor desplegado: el endpoint devolvia 404 silenciosamente y todas
+    // las solicitudes pasaban como validas (de ahi 88/12 vs 54/46 en main).
+    // Esta version restaura el flujo "extract + cross-check" usado en main.
+    // =========================================================================
+
+    private List<ValidationError> EvaluarListaReglasComentario(
+        Solicitud s,
+        ExtraccionResultado? iaResult,
+        List<ReglaComentario> reglas,
+        List<string> empresasValidasNormalizadas)
+    {
+        var errores = new List<ValidationError>();
+
+        foreach (var regla in reglas)
+        {
+            bool falla = EvaluarReglaComentario(regla, s, iaResult, empresasValidasNormalizadas);
+
+            if (falla)
+            {
+                errores.Add(new ValidationError
+                {
+                    Codigo = regla.Codigo,
+                    Campo = regla.Campo,
+                    Tabla = regla.Tabla,
+                    Severidad = regla.Severidad,
+                    Descripcion = regla.Descripcion
+                });
+
+                // Si COMMENT_OBLIGATORIO falla (no hay comentario), el resto de
+                // reglas no aporta informacion util; cortamos para no inundar
+                // de "falsos positivos" derivados de un input vacio.
+                if (regla.TipoValidacion?.Trim() == "COMMENT_OBLIGATORIO")
+                    break;
+            }
+        }
+
+        return errores;
+    }
+
     /// <summary>
-    /// Valida el campo CommentsNotes aplicando las reglas almacenadas en la tabla
-    /// ReglasComentario. La logica del motor sigue siendo conditional (CMT-002..004
-    /// dependen del resultado de CMT-001/CMT-002), pero los codigos, mensajes,
-    /// severidades y prefijos de codigo se externalizan a la BD.
+    /// Switch por TipoValidacion. Cada metodo retorna <c>true</c> si la regla
+    /// FALLA (es decir, hay que agregar un error). Los tipos vienen de
+    /// <c>TipoReglaMetadata</c>; cualquier tipo no contemplado aqui se ignora
+    /// silenciosamente y se loguea (mismo patron que <c>EvaluarRegla</c>).
+    /// </summary>
+    private bool EvaluarReglaComentario(
+        ReglaComentario regla,
+        Solicitud s,
+        ExtraccionResultado? iaResult,
+        List<string> empresasValidasNormalizadas)
+    {
+        try
+        {
+            return regla.TipoValidacion?.Trim() switch
+            {
+                "COMMENT_OBLIGATORIO"           => EvalCmtObligatorio(s),
+                "COMMENT_PREFIJO_CODIGO"        => EvalCmtPrefijoCodigo(regla, s),
+                "COMMENT_EMPRESA_VALIDA"        => EvalCmtEmpresaValida(iaResult, empresasValidasNormalizadas),
+                "COMMENT_DESCRIPCION_REQUERIDA" => EvalCmtDescripcionRequerida(regla, iaResult),
+                "COMMENT_CONTIENE"              => EvalCmtContiene(regla, s),
+                "COMMENT_NO_CONTIENE"           => EvalCmtNoContiene(regla, s),
+                _ => false
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex,
+                "Fallo evaluando regla {Codigo} ({Tipo}) para solicitud {IdSolicitud}",
+                regla.Codigo, regla.TipoValidacion, s.IdSolicitud);
+            return false;
+        }
+    }
+
+    private bool EvalCmtObligatorio(Solicitud s)
+    {
+        var texto = s.detalles?.CommentsNotes;
+        return string.IsNullOrWhiteSpace(texto);
+    }
+
+    private bool EvalCmtPrefijoCodigo(ReglaComentario regla, Solicitud s)
+    {
+        var texto = s.detalles?.CommentsNotes?.Trim() ?? string.Empty;
+        var p1    = regla.Parametro1?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrEmpty(texto)) return false;
+        if (string.IsNullOrEmpty(p1))    return false;
+
+        return !Regex.IsMatch(texto, p1, RegexOptions.IgnoreCase);
+    }
+
+    private bool EvalCmtEmpresaValida(ExtraccionResultado? iaResult, List<string> empresasValidasNormalizadas)
+    {
+        // Sin resultado de IA o sin empresa detectada -> no podemos evaluar
+        // (no falla; se considera "no aplicable").
+        if (iaResult == null || string.IsNullOrWhiteSpace(iaResult.Empresa))
+            return true;
+
+        var empAI = iaResult.Empresa.Replace(" ", "").ToLower();
+
+        bool esValida = empresasValidasNormalizadas.Contains(empAI)
+                     || empresasValidasNormalizadas.Any(v => empAI.Contains(v))
+                     || empresasValidasNormalizadas.Any(v => v.Contains(empAI));
+
+        return !esValida;
+    }
+
+    private bool EvalCmtDescripcionRequerida(ReglaComentario regla, ExtraccionResultado? iaResult)
+    {
+        var p1 = regla.Parametro1?.Trim() ?? string.Empty;
+
+        // Param1 = longitud minima esperada en la descripcion residual.
+        // Si la regla esta mal configurada (no es numero), no la aplicamos.
+        if (!int.TryParse(p1, out int minLen))
+            return false;
+
+        var desc = iaResult?.Comentario ?? string.Empty;
+        return string.IsNullOrWhiteSpace(desc) || desc.Trim().Length < minLen;
+    }
+
+    private bool EvalCmtContiene(ReglaComentario regla, Solicitud s)
+    {
+        var texto          = s.detalles?.CommentsNotes ?? string.Empty;
+        var fraseRequerida = regla.Parametro1?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(fraseRequerida)) return false;
+
+        return !texto.Contains(fraseRequerida, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool EvalCmtNoContiene(ReglaComentario regla, Solicitud s)
+    {
+        var texto            = s.detalles?.CommentsNotes ?? string.Empty;
+        var palabraProhibida = regla.Parametro1?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(palabraProhibida)) return false;
+
+        return texto.Contains(palabraProhibida, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // =========================================================================
+    // METODOS PUBLICOS CONSUMIDOS POR EL CONTROLADOR
+    // =========================================================================
+
+    /// <summary>
+    /// Valida el campo <c>CommentsNotes</c> de un lote de solicitudes:
+    /// 1) llama a la API Python NLP (/extraer-entidades-lote) con tolerancia a
+    ///    cold-start del Azure App Service mediante 1 reintento;
+    /// 2) carga reglas activas y empresas validas desde BD;
+    /// 3) cruza la extraccion IA con las reglas de <c>ReglasComentario</c>.
+    /// Si la API falla en ambos intentos, devuelve un diccionario vacio para
+    /// no bloquear la pantalla — los errores se loguean pero la pagina sigue
+    /// funcionando con las reglas que no dependen de la IA.
     /// </summary>
     public async Task<Dictionary<int, List<ValidationError>>> ValidarComentariosLoteAsync(List<Solicitud> solicitudes)
     {
-        var resultados = new Dictionary<int, List<ValidationError>>();
+        var resultados      = new Dictionary<int, List<ValidationError>>();
         var listaComentarios = new List<string>();
 
-        // 1. Extraemos los comentarios manteniendo el orden exacto de las solicitudes
         foreach (var s in solicitudes)
         {
             resultados[s.IdSolicitud] = new List<ValidationError>();
             listaComentarios.Add(s.detalles?.CommentsNotes ?? string.Empty);
         }
 
-        // 2. LLAMADA HTTP MASIVA A LA API DE PYTHON con 1 reintento en caso de
-        //    cold-start del Azure App Service (suele tardar mas la 1a llamada
-        //    tras inactividad). Si tras los 2 intentos sigue fallando, dejamos
-        //    el log y devolvemos el diccionario vacio (mismo comportamiento
-        //    que antes, pero ahora visible en consola).
-        var requestPayload = new { comentarios = listaComentarios };
+        if (!listaComentarios.Any()) return resultados;
+
+        // 1) LLAMADA NLP PYTHON
+        var requestPayload                  = new { comentarios = listaComentarios };
+        List<ExtraccionResultado>? extracciones = null;
+
         const int maxIntentos = 2;
         for (int intento = 1; intento <= maxIntentos; intento++)
         {
             try
             {
-                var response = await _httpClient.PostAsJsonAsync("/validar-comentarios-lote", requestPayload);
+                var response = await _httpClient.PostAsJsonAsync("/extraer-entidades-lote", requestPayload);
 
-                if (!response.IsSuccessStatusCode)
+                if (response.IsSuccessStatusCode)
                 {
-                    _logger.LogWarning(
-                        "API comentarios devolvio {StatusCode} en intento {Intento}/{Max} (lote de {N} solicitudes)",
-                        (int)response.StatusCode, intento, maxIntentos, solicitudes.Count);
-
-                    if (intento < maxIntentos) continue;
+                    extracciones = await response.Content.ReadFromJsonAsync<List<ExtraccionResultado>>();
                     break;
                 }
 
-                // Recibimos una lista de listas de errores (ej: [[error1], [], [error2, error3]])
-                var erroresIA = await response.Content.ReadFromJsonAsync<List<List<ValidationError>>>();
+                _logger.LogWarning(
+                    "API IA devolvio {StatusCode} en intento {Intento}/{Max} (lote de {N} solicitudes)",
+                    (int)response.StatusCode, intento, maxIntentos, solicitudes.Count);
 
-                if (erroresIA == null)
-                {
-                    _logger.LogWarning(
-                        "API comentarios devolvio JSON nulo/vacio (lote de {N} solicitudes)",
-                        solicitudes.Count);
-                    break;
-                }
-
-                if (erroresIA.Count != solicitudes.Count)
-                {
-                    _logger.LogWarning(
-                        "API comentarios devolvio {DevueltosN} listas pero se esperaban {EsperadosN}; se descartan",
-                        erroresIA.Count, solicitudes.Count);
-                    break;
-                }
-
-                // Asignamos los errores devueltos a la solicitud correspondiente
-                for (int i = 0; i < solicitudes.Count; i++)
-                {
-                    var idSolicitud = solicitudes[i].IdSolicitud;
-                    if (erroresIA[i] != null && erroresIA[i].Any())
-                    {
-                        resultados[idSolicitud].AddRange(erroresIA[i]);
-                    }
-                }
-                break; // exito, salimos del bucle de reintentos
+                if (intento >= maxIntentos) break;
             }
             catch (TaskCanceledException ex)
             {
                 _logger.LogWarning(ex,
-                    "Timeout llamando a la API de comentarios en intento {Intento}/{Max} (lote de {N} solicitudes)",
+                    "Timeout llamando a la API IA en intento {Intento}/{Max} (lote de {N})",
                     intento, maxIntentos, solicitudes.Count);
                 if (intento >= maxIntentos) break;
             }
             catch (HttpRequestException ex)
             {
                 _logger.LogWarning(ex,
-                    "Error de red llamando a la API de comentarios en intento {Intento}/{Max} (lote de {N} solicitudes)",
+                    "Error de red llamando a la API IA en intento {Intento}/{Max} (lote de {N})",
                     intento, maxIntentos, solicitudes.Count);
                 if (intento >= maxIntentos) break;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex,
-                    "Error inesperado llamando a la API de comentarios (lote de {N} solicitudes)",
-                    solicitudes.Count);
-                break; // sin reintento ante errores no transitorios
+                _logger.LogError(ex, "Error inesperado conectando con API IA");
+                break;
             }
+        }
+
+        // 2) REGLAS Y EMPRESAS DESDE BD (cacheadas en validador con CmtApiToken
+        //    para evictarse al instante cuando se modifica una regla)
+        var reglas = await _cache.GetOrCreateAsync("ReglasComentario_Activas", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            entry.AddExpirationToken(_invalidator.CmtApiToken);
+            return await _reglaComentarioDAO.ObtenerReglasActivasAsync();
+        }) ?? new List<ReglaComentario>();
+
+        var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
+        var empresasValidasNormalizadas = empresasValidas
+            .Select(v => v.Replace(" ", "").ToLower())
+            .ToList();
+
+        // 3) CRUZAR EXTRACCION IA CON REGLAS
+        for (int i = 0; i < solicitudes.Count; i++)
+        {
+            var s      = solicitudes[i];
+            var iaInfo = (extracciones != null && i < extracciones.Count) ? extracciones[i] : null;
+
+            var erroresCmt = EvaluarListaReglasComentario(s, iaInfo, reglas, empresasValidasNormalizadas);
+            resultados[s.IdSolicitud].AddRange(erroresCmt);
         }
 
         return resultados;
     }
 
     /// <summary>
-    /// Valida un único comentario directamente contra el endpoint original.
-    /// Ideal para usar en la vista de Edición (Edit) donde solo hay 1 solicitud.
+    /// Variante para 1 sola solicitud (vista Edit). El resultado de la IA se
+    /// cachea por hash del comentario durante 10 min con
+    /// <see cref="CacheInvalidator.CmtApiToken"/>: cualquier escritura en
+    /// <c>ReglaComentarioDAO</c> evicta todas las entradas <c>CmtIA_*</c> de
+    /// golpe.
     /// </summary>
     public async Task<List<ValidationError>> ValidarComentarioIndividualAsync(Solicitud s)
     {
         var textoComentario = s.detalles?.CommentsNotes ?? string.Empty;
+        var cacheKey        = "CmtIA_" + textoComentario.GetHashCode().ToString("X");
 
-        var cacheKey = "CmtApi_" + textoComentario.GetHashCode().ToString("X");
-        var cached = await _cache.GetOrCreateAsync(cacheKey, async entry =>
+        var extraccionIA = await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
-            // Asociamos el token compartido para que cualquier write a
-            // ReglasComentario evicte de golpe TODAS las entradas CmtApi
-            // mediante CacheInvalidator.InvalidateCmtApi.
             entry.AddExpirationToken(_invalidator.CmtApiToken);
             try
             {
-                var response = await _httpClient.PostAsJsonAsync("/validar-comentario", new { texto = textoComentario });
+                var requestPayload = new { comentarios = new List<string> { textoComentario } };
+                var response       = await _httpClient.PostAsJsonAsync("/extraer-entidades-lote", requestPayload);
+
                 if (response.IsSuccessStatusCode)
                 {
-                    return await response.Content.ReadFromJsonAsync<List<ValidationError>>() ?? new List<ValidationError>();
+                    var lista = await response.Content.ReadFromJsonAsync<List<ExtraccionResultado>>();
+                    return lista?.FirstOrDefault();
                 }
+
                 _logger.LogWarning(
-                    "API comentarios devolvio {StatusCode} validando solicitud {IdSolicitud}",
+                    "API IA devolvio {StatusCode} validando solicitud {IdSolicitud}",
                     (int)response.StatusCode, s.IdSolicitud);
             }
             catch (TaskCanceledException ex)
             {
-                _logger.LogWarning(ex,
-                    "Timeout llamando a la API de comentarios para solicitud {IdSolicitud}",
-                    s.IdSolicitud);
+                _logger.LogWarning(ex, "Timeout API IA para solicitud {IdSolicitud}", s.IdSolicitud);
             }
             catch (HttpRequestException ex)
             {
-                _logger.LogWarning(ex,
-                    "Error de red llamando a la API de comentarios para solicitud {IdSolicitud}",
-                    s.IdSolicitud);
+                _logger.LogWarning(ex, "Error de red API IA para solicitud {IdSolicitud}", s.IdSolicitud);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex,
-                    "Error inesperado llamando a la API de comentarios para solicitud {IdSolicitud}",
-                    s.IdSolicitud);
+                _logger.LogError(ex, "Error inesperado API IA para solicitud {IdSolicitud}", s.IdSolicitud);
             }
-            return new List<ValidationError>();
+            return null;
         });
 
-        return cached ?? new List<ValidationError>();
+        var reglas = await _cache.GetOrCreateAsync("ReglasComentario_Activas", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            entry.AddExpirationToken(_invalidator.CmtApiToken);
+            return await _reglaComentarioDAO.ObtenerReglasActivasAsync();
+        }) ?? new List<ReglaComentario>();
+
+        var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
+        var empresasValidasNormalizadas = empresasValidas
+            .Select(v => v.Replace(" ", "").ToLower())
+            .ToList();
+
+        return EvaluarListaReglasComentario(s, extraccionIA, reglas, empresasValidasNormalizadas);
     }
 }
