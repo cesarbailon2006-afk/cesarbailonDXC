@@ -5,24 +5,25 @@
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
     
     // Lista centralizada. Ojo al TipoInput de "FORMATO_FECHA_ANTERIOR_A_CAMPO"
+    // Tipos eliminados (no listar):
+    //   FORMATO_RANGO_MAX     -> reemplazado por FORMATO_NUMERO_MENOR_QUE (Param1 = limite, ajustar +1 al migrar)
+    //   FORMATO_FECHA_MINIMA  -> reemplazado por FORMATO_FECHA_MAYOR_QUE   (Param1 = referencia, ajustar +1 dia al migrar)
+    //   FORMATO_FECHA_MAXIMA  -> reemplazado por FORMATO_FECHA_MENOR_QUE   (Param1 = referencia, ajustar -1 dia al migrar)
     var tiposDisponibles = new[] {
-        new { Id = "FORMATO_RANGO_MAX", Nombre = "Rango Máximo", Desc = "El número no puede superar el límite establecido.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
         new { Id = "FORMATO_NUMERO_MENOR_QUE", Nombre = "Número Menor Que (<)", Desc = "El valor numérico tiene que ser menor que tu límite.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
         new { Id = "FORMATO_NUMERO_MAYOR_QUE", Nombre = "Número Mayor Que (>)", Desc = "El valor numérico tiene que ser mayor que tu límite.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
         new { Id = "FORMATO_MULTIPLO", Nombre = "Es Múltiplo", Desc = "Asegura que el número sea divisible por el valor.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
-        
+
         new { Id = "FORMATO_CAMPO_CONTIENE", Nombre = "El campo contiene texto", Desc = "Verifica si el campo incluye una palabra clave.", TipoDato = "texto", TipoInput = "text", NumParams = 1 },
-        new { Id = "FORMATO_LONGITUD_MAX", Nombre = "Longitud Máxima", Desc = "Restringe la cantidad máxima de caracteres.", TipoDato = "texto", TipoInput = "number", NumParams = 1 }, 
-        new { Id = "FORMATO_LONGITUD_MINIMA", Nombre = "Longitud Mínima", Desc = "Exige que el texto tenga una cantidad mínima de caracteres.", TipoDato = "texto", TipoInput = "number", NumParams = 1 }, 
-        
+        new { Id = "FORMATO_LONGITUD_MAX", Nombre = "Longitud Máxima", Desc = "Restringe la cantidad máxima de caracteres.", TipoDato = "texto", TipoInput = "number", NumParams = 1 },
+        new { Id = "FORMATO_LONGITUD_MINIMA", Nombre = "Longitud Mínima", Desc = "Exige que el texto tenga una cantidad mínima de caracteres.", TipoDato = "texto", TipoInput = "number", NumParams = 1 },
+
         // A esta regla le ponemos TipoInput = "select_fecha"
-        new { Id = "FORMATO_FECHA_ANTERIOR_A_CAMPO", Nombre = "Fecha anterior a otro campo", Desc = "Comprueba que la fecha sea anterior a la de otro campo.", TipoDato = "fecha", TipoInput = "select_fecha", NumParams = 1 }, 
-        
+        new { Id = "FORMATO_FECHA_ANTERIOR_A_CAMPO", Nombre = "Fecha anterior a otro campo", Desc = "Comprueba que la fecha sea anterior a la de otro campo.", TipoDato = "fecha", TipoInput = "select_fecha", NumParams = 1 },
+
         new { Id = "FORMATO_FECHA_MENOR_QUE", Nombre = "Fecha menor que (<)", Desc = "Asegura que la fecha elegida sea más antigua.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
         new { Id = "FORMATO_FECHA_MAYOR_QUE", Nombre = "Fecha mayor que (>)", Desc = "Asegura que la fecha elegida sea más reciente.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
-        new { Id = "FORMATO_FECHA_MINIMA", Nombre = "Fecha Mínima (Fija)", Desc = "Impide que se introduzcan fechas anteriores a este día.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
-        new { Id = "FORMATO_FECHA_MAXIMA", Nombre = "Fecha Máxima (Fija)", Desc = "Impide que se introduzcan fechas posteriores a este día.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
-        
+
         new { Id = "FORMATO_VALOR_IGUAL", Nombre = "Valor Exacto", Desc = "Obliga a que el contenido coincida al 100%.", TipoDato = "todos", TipoInput = "dinamico", NumParams = 1 }
     };
 }

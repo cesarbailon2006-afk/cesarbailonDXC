@@ -30,7 +30,8 @@ GO
 -- OBLIGATORIO_FECHA        -> Campo DateTime es default o MinValue
 -- FORMATO_EMAIL            -> Campo no cumple patron email
 -- FORMATO_ENTERO_POSITIVO  -> Campo int <= 0
--- FORMATO_RANGO_MAX        -> Campo numerico > Parametro1 (maximo)
+-- FORMATO_NUMERO_MENOR_QUE -> Campo numerico >= Parametro1 (limite estricto: dispara si es >=)
+-- FORMATO_NUMERO_MAYOR_QUE -> Campo numerico <= Parametro1 (limite estricto: dispara si es <=)
 -- FORMATO_DECIMAL_NEGATIVO -> Campo decimal < 0
 -- FORMATO_ESTADO_VALIDO    -> Campo no esta en lista (Parametro1 = valores separados por |)
 -- FORMATO_SOLO_DIGITOS     -> Campo string contiene solo digitos
@@ -38,7 +39,8 @@ GO
 -- FORMATO_FECHA_ANTERIOR   -> CampoRuta (fecha fin) < Parametro1 (campo fecha inicio)
 -- FORMATO_FECHA_FUTURA     -> Campo fecha > DateTime.Now
 -- FORMATO_FECHA_FUTURA_DIAS -> Campo fecha > DateTime.Now + Parametro1 dias
--- FORMATO_FECHA_MINIMA     -> Campo fecha < Parametro1 (fecha minima como yyyy-MM-dd)
+-- FORMATO_FECHA_MENOR_QUE  -> Campo fecha >= Parametro1 (dispara si es >=)
+-- FORMATO_FECHA_MAYOR_QUE  -> Campo fecha <= Parametro1 (dispara si es <=)
 -- FORMATO_FECHA_ANTERIOR_A_CAMPO -> CampoRuta < campo en Parametro1
 -- FORMATO_REGEX            -> Campo no cumple regex en Parametro1
 -- FORMATO_CONTIENE_ESPACIO -> Campo string no contiene espacio
@@ -130,8 +132,11 @@ VALUES
 -- FMT-005: AmountInHours no negativo
 ('FMT-005', 'AmountInHours', 'DetalleSolicitud', 'ERROR', 'No se aceptan valores negativos', 'FORMATO_DECIMAL_NEGATIVO', 'detalles.AmountInHours', NULL, NULL, 1, 105),
 
--- FMT-006: AmountInHours > 24 inusual
-('FMT-006', 'AmountInHours', 'DetalleSolicitud', 'WARNING', 'Superar 24h es inusual', 'FORMATO_RANGO_MAX', 'detalles.AmountInHours', '24', NULL, 1, 106),
+-- FMT-006: AmountInHours >= 25 inusual.
+-- Migrado desde FORMATO_RANGO_MAX(24) -> FORMATO_NUMERO_MENOR_QUE(25) para preservar
+-- el predicado disparador "valor > 24" como "valor >= 25". Para enteros es exacto;
+-- AmountInHours es decimal asi que 24.5 ya NO dispara la regla (antes si).
+('FMT-006', 'AmountInHours', 'DetalleSolicitud', 'WARNING', 'Superar 24h es inusual', 'FORMATO_NUMERO_MENOR_QUE', 'detalles.AmountInHours', '25', NULL, 1, 106),
 
 -- FMT-007: CurrentRequestStatus valor no reconocido
 ('FMT-007', 'CurrentRequestStatus', 'Solicitudes', 'WARNING', 'Valores validos: submitted, approved, retract, pending, rejected, cancelled', 'FORMATO_ESTADO_VALIDO', 'CurrentRequestStatus', 'submitted|approved|retract|pending|rejected|cancelled', NULL, 1, 107),
@@ -154,8 +159,10 @@ VALUES
 -- FMT-013: FechaInicio demasiado lejana en futuro (365 dias)
 ('FMT-013', 'FechaInicio', 'DetalleSolicitud', 'WARNING', 'Fecha de inicio supera un anio en el futuro, posible error de captura', 'FORMATO_FECHA_FUTURA_DIAS', 'detalles.FechaInicio', '365', NULL, 1, 113),
 
--- FMT-014: FechaInicio anterior a 2010
-('FMT-014', 'FechaInicio', 'DetalleSolicitud', 'WARNING', 'Fecha de inicio anterior a 2010, posible error de parseo', 'FORMATO_FECHA_MINIMA', 'detalles.FechaInicio', '2010-01-01', NULL, 1, 114),
+-- FMT-014: FechaInicio anterior a 2010.
+-- Migrado desde FORMATO_FECHA_MINIMA(2010-01-01) -> FORMATO_FECHA_MAYOR_QUE(2009-12-31)
+-- para preservar el predicado "fecha < 2010-01-01" como "fecha <= 2009-12-31".
+('FMT-014', 'FechaInicio', 'DetalleSolicitud', 'WARNING', 'Fecha de inicio anterior a 2010, posible error de parseo', 'FORMATO_FECHA_MAYOR_QUE', 'detalles.FechaInicio', '2009-12-31', NULL, 1, 114),
 
 -- FMT-015: DateFirstSubmitted no deberia ser futura
 ('FMT-015', 'DateFirstSubmitted', 'Solicitudes', 'WARNING', 'Date First Submitted no deberia ser una fecha futura', 'FORMATO_FECHA_FUTURA', 'DateFirstSubmitted', NULL, NULL, 1, 115),
@@ -169,8 +176,11 @@ VALUES
 -- FMT-018: NombreEmpleado debe contener espacio (nombre y apellido)
 ('FMT-018', 'NombreEmpleado', 'Empleados', 'WARNING', 'Se esperan al menos nombre y apellido', 'FORMATO_CONTIENE_ESPACIO', 'Empleado.NombreEmpleado', NULL, NULL, 1, 118),
 
--- FMT-019: IdEmpleado fuera de rango (max 9999999)
-('FMT-019', 'IdEmpleado', 'Solicitudes', 'WARNING', 'Id. del empleado fuera del rango esperado (max 9,999,999)', 'FORMATO_RANGO_MAX', 'IdEmpleado', '9999999', NULL, 1, 119),
+-- FMT-019: IdEmpleado fuera de rango.
+-- Migrado desde FORMATO_RANGO_MAX(9999999) -> FORMATO_NUMERO_MENOR_QUE(10000000)
+-- para preservar el predicado "valor > 9999999" como "valor >= 10000000". IdEmpleado
+-- es entero asi que la equivalencia es exacta.
+('FMT-019', 'IdEmpleado', 'Solicitudes', 'WARNING', 'Id. del empleado fuera del rango esperado (max 9,999,999)', 'FORMATO_NUMERO_MENOR_QUE', 'IdEmpleado', '10000000', NULL, 1, 119),
 
 -- FMT-020: AmountInHours no es multiplo de 0.5
 ('FMT-020', 'AmountInHours', 'DetalleSolicitud', 'WARNING', 'Las horas normalmente son multiplos de 0.5', 'FORMATO_MULTIPLO', 'detalles.AmountInHours', '0.5', NULL, 1, 120),
