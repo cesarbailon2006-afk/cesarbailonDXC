@@ -114,7 +114,6 @@
 
                 <div class="col-md-6">
                     <label class="form-label">Código Autogenerado</label>
-                    <!-- Readonly para que no lo editen, pero el form lo envíe -->
                     <input type="text" name="Codigo" id="wizCodigo" class="form-control bg-light text-muted" readonly tabindex="-1" />
                 </div>
                 <div class="col-md-6">
@@ -123,7 +122,6 @@
                         @foreach(var s in severidades) { <option value="@s">@s</option> }
                     </select>
                 </div>
-                <!-- El campo Orden ha sido completamente eliminado. Se procesará como 0 por defecto. -->
 
                 <div class="col-12 mt-2">
                     <label class="form-label">Mensaje de Error para el usuario <span class="text-danger">*</span></label>
@@ -159,6 +157,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const btnBack = document.getElementById('wizBackBtn');
     const btnSub = document.getElementById('wizSubmitBtn');
     const selectCampos = document.getElementById('wizCampoRuta');
+    
+    // Referencias a los inputs de los parámetros
+    const inputParam1 = document.getElementById('wizParam1');
+    const inputParam2 = document.getElementById('wizParam2');
 
     const camposHistorico = [
         // Números
@@ -178,7 +180,6 @@ document.addEventListener('DOMContentLoaded', function() {
         { ruta: "detalles.CodigoDePago", etiqueta: "CodigoDePago", tabla: "DetalleSolicitud", tipo: "texto" },
         { ruta: "detalles.CommentsNotes", etiqueta: "CommentsNotes", tabla: "DetalleSolicitud", tipo: "texto" },
         
-        
         // Fechas
         { ruta: "DateCreated", etiqueta: "DateCreated", tabla: "Solicitudes", tipo: "fecha" },
         { ruta: "DateFirstSubmitted", etiqueta: "DateFirstSubmitted", tabla: "Solicitudes", tipo: "fecha" },
@@ -187,7 +188,6 @@ document.addEventListener('DOMContentLoaded', function() {
         { ruta: "detalles.FechaFin", etiqueta: "FechaFin", tabla: "DetalleSolicitud", tipo: "fecha" }
     ];
 
-    // Función auxiliar para generar un código alfanumérico corto (Ej: FMT-4A92)
     function generarCodigoUnico(prefix) {
         const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
         let result = '';
@@ -201,11 +201,26 @@ document.addEventListener('DOMContentLoaded', function() {
         radio.addEventListener('change', (e) => {
             btnNext.disabled = false;
             
-            // Generamos el código automáticamente y lo bloqueamos en el input
             const prefix = e.target.value.includes('FECHA') ? 'FCH' : (e.target.value.includes('NUMERO') ? 'NUM' : 'FMT');
             document.getElementById('wizCodigo').value = generarCodigoUnico(prefix);
 
             const familiaSeleccionada = e.target.dataset.familia;
+            
+            // --- AJUSTE INICIAL SEGÚN LA REGLA ---
+            if (familiaSeleccionada === 'numero') {
+                inputParam1.type = 'number';
+                inputParam2.type = 'number';
+                inputParam1.placeholder = 'Ej: 10, 15.5...';
+            } else if (familiaSeleccionada === 'fecha') {
+                inputParam1.type = 'date';
+                inputParam2.type = 'date';
+                inputParam1.placeholder = ''; 
+            } else {
+                inputParam1.type = 'text';
+                inputParam2.type = 'text';
+                inputParam1.placeholder = 'Ej: Palabra clave, Código...';
+            }
+
             selectCampos.innerHTML = '<option value="">-- Selecciona un campo --</option>';
             
             camposHistorico.forEach(campo => {
@@ -215,6 +230,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     opt.textContent = campo.etiqueta;
                     opt.dataset.tabla = campo.tabla;
                     opt.dataset.etiquetaCorta = campo.etiqueta;
+                    opt.dataset.tipoCampo = campo.tipo; // GUARDAMOS EL TIPO DE CADA CAMPO AQUÍ
                     selectCampos.appendChild(opt);
                 }
             });
@@ -226,6 +242,28 @@ document.addEventListener('DOMContentLoaded', function() {
         if (option.value) {
             document.getElementById('wizTabla').value = option.dataset.tabla;
             document.getElementById('wizCampo').value = option.dataset.etiquetaCorta;
+            
+            // --- LOGICA MAGICA PARA "TODOS" ---
+            // Si la regla elegida era "todos", adaptamos el input al campo específico seleccionado
+            const radioElegido = document.querySelector('.wiz-tipo:checked');
+            if (radioElegido && radioElegido.dataset.familia === 'todos') {
+                const tipoDelCampo = option.dataset.tipoCampo;
+                
+                if (tipoDelCampo === 'numero') {
+                    inputParam1.type = 'number';
+                    inputParam2.type = 'number';
+                    inputParam1.placeholder = 'Ej: 10, 15.5...';
+                } else if (tipoDelCampo === 'fecha') {
+                    inputParam1.type = 'date';
+                    inputParam2.type = 'date';
+                    inputParam1.placeholder = '';
+                } else {
+                    inputParam1.type = 'text';
+                    inputParam2.type = 'text';
+                    inputParam1.placeholder = 'Ej: Palabra clave, Código...';
+                }
+            }
+            
             btnNext.disabled = false;
         } else {
             document.getElementById('wizTabla').value = '';
@@ -257,7 +295,12 @@ document.addEventListener('DOMContentLoaded', function() {
         selectCampos.innerHTML = '<option value="">-- Selecciona un campo --</option>';
         document.getElementById('wizTabla').value = '';
         document.getElementById('wizCampo').value = '';
-        document.getElementById('wizCodigo').value = ''; // Se limpia el código
+        document.getElementById('wizCodigo').value = ''; 
+        
+        inputParam1.type = 'text';
+        inputParam2.type = 'text';
+        inputParam1.placeholder = 'Ej: 10, Texto, 2026-01-01...';
+        
         step = 1; 
         btnNext.disabled = true;
         renderStep();
