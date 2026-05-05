@@ -168,9 +168,6 @@ namespace ProyectoExcel.Controllers
             var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
             if (errorValidacion != null) return Resultado(false, "", errorValidacion);
 
-            var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.General);
-            if (errorTipo != null) return Resultado(false, "", errorTipo);
-
             var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
             regla.Parametro1 = p1;
@@ -239,18 +236,7 @@ namespace ProyectoExcel.Controllers
             return Resultado(false, "", "No se pudo duplicar la regla.");
         }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ReordenarGenerales([FromBody] List<OrdenItem> items)
-        {
-            if (items == null || items.Count == 0) return Resultado(false, "", "Sin datos para reordenar.");
-
-            var mapa = items.ToDictionary(i => i.Id, i => i.Orden);
-            var filas = await _reglaDAO.ActualizarOrdenBatchAsync(mapa);
-            if (filas > 0)
-                await Auditar(TablaGeneral, null, null, "REORDENAR", null, Serializar(items));
-            return Resultado(filas > 0, $"Orden actualizado ({filas} reglas).", "No se pudo actualizar el orden.");
-        }
+     
 
         // =========================================================
         // REGLAS DE CATEGORIA
@@ -335,10 +321,7 @@ namespace ProyectoExcel.Controllers
             var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
             if (errorValidacion != null) return Resultado(false, "", errorValidacion);
             if (string.IsNullOrWhiteSpace(regla.Categoria))
-                return Resultado(false, "", "La categoria es obligatoria.");
-
-            var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.Categoria);
-            if (errorTipo != null) return Resultado(false, "", errorTipo);
+                return Resultado(false, "", "La categoría es obligatoria.");
 
             var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
@@ -352,7 +335,7 @@ namespace ProyectoExcel.Controllers
             {
                 regla.IdReglaCategoria = idNuevo;
                 await Auditar(TablaCategoria, idNuevo, regla.Codigo, "CREAR", null, Serializar(regla));
-                return Resultado(true, $"Regla de categoria creada con id #{idNuevo}.", "");
+                return Resultado(true, $"Regla de categoría creada con id #{idNuevo}.", "");
             }
             return Resultado(false, "", "No se pudo crear la regla.");
         }
@@ -408,18 +391,7 @@ namespace ProyectoExcel.Controllers
             return Resultado(false, "", "No se pudo duplicar la regla.");
         }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ReordenarCategorias([FromBody] List<OrdenItem> items)
-        {
-            if (items == null || items.Count == 0) return Resultado(false, "", "Sin datos para reordenar.");
-
-            var mapa = items.ToDictionary(i => i.Id, i => i.Orden);
-            var filas = await _reglaCategoriaDAO.ActualizarOrdenBatchAsync(mapa);
-            if (filas > 0)
-                await Auditar(TablaCategoria, null, null, "REORDENAR", null, Serializar(items));
-            return Resultado(filas > 0, $"Orden actualizado ({filas} reglas).", "No se pudo actualizar el orden.");
-        }
+     
 
         // =========================================================
         // REGLAS DE COMENTARIOS
@@ -504,9 +476,6 @@ namespace ProyectoExcel.Controllers
             var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
             if (errorValidacion != null) return Resultado(false, "", errorValidacion);
 
-            var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.Comentario);
-            if (errorTipo != null) return Resultado(false, "", errorTipo);
-
             var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
             regla.Parametro1 = p1;
@@ -574,18 +543,7 @@ namespace ProyectoExcel.Controllers
             return Resultado(false, "", "No se pudo duplicar la regla.");
         }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ReordenarComentarios([FromBody] List<OrdenItem> items)
-        {
-            if (items == null || items.Count == 0) return Resultado(false, "", "Sin datos para reordenar.");
 
-            var mapa = items.ToDictionary(i => i.Id, i => i.Orden);
-            var filas = await _reglaComentarioDAO.ActualizarOrdenBatchAsync(mapa);
-            if (filas > 0)
-                await Auditar(TablaComentario, null, null, "REORDENAR", null, Serializar(items));
-            return Resultado(filas > 0, $"Orden actualizado ({filas} reglas).", "No se pudo actualizar el orden.");
-        }
 
         // =========================================================
         // Helpers
@@ -595,11 +553,6 @@ namespace ProyectoExcel.Controllers
         {
             var regla = await _reglaDAO.ObtenerPorIdAsync(id);
             if (regla == null) return (null, $"No existe la regla #{id}.");
-
-            var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
-            if (TipoReglaMetadata.EsBloqueada(regla.Codigo, info))
-                return (null, $"La regla {regla.Codigo} esta bloqueada y no puede modificarse desde la UI.");
-
             return (regla, null);
         }
 
@@ -607,28 +560,13 @@ namespace ProyectoExcel.Controllers
         {
             var regla = await _reglaCategoriaDAO.ObtenerPorIdAsync(id);
             if (regla == null) return (null, $"No existe la regla de categoria #{id}.");
-
-            var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
-            if (TipoReglaMetadata.EsBloqueada(regla.Codigo, info))
-                return (null, $"La regla {regla.Codigo} esta bloqueada y no puede modificarse desde la UI.");
-
             return (regla, null);
         }
 
-        // Espejo de los helpers anteriores para reglas de comentario. Aplica la
-        // misma politica de bloqueo: si la regla esta marcada como bloqueada en
-        // BD (segun TipoReglaMetadata.EsBloqueada), no se permite editarla
-        // desde la UI ni desde el endpoint, garantizando consistencia con
-        // generales y categoria.
         private async Task<(ReglaComentario? Regla, string? Error)> CargarComentarioSiEditable(int id)
         {
             var regla = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
             if (regla == null) return (null, $"No existe la regla de comentario #{id}.");
-
-            var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
-            if (TipoReglaMetadata.EsBloqueada(regla.Codigo, info))
-                return (null, $"La regla {regla.Codigo} esta bloqueada y no puede modificarse desde la UI.");
-
             return (regla, null);
         }
 
@@ -643,25 +581,7 @@ namespace ProyectoExcel.Controllers
             return null;
         }
 
-        // ANTI-ZOMBIE: rechaza reglas con TipoValidacion no registrado en
-        // TipoReglaMetadata. Sin esto, una regla con tipo desconocido se
-        // guarda en BD pero el switch del Validador la ignora (regla zombie:
-        // visible en admin pero sin efecto en runtime).
-        private enum AmbitoRegla { General, Categoria, Comentario }
-
-        private string? ValidarTipoConocido(string? tipo, AmbitoRegla ambito)
-        {
-            var (esValido, tiposDisponibles) = ambito switch
-            {
-                AmbitoRegla.General => (TipoReglaMetadata.EsTipoGeneralValido(tipo), TipoReglaMetadata.TiposGenerales),
-                AmbitoRegla.Categoria => (TipoReglaMetadata.EsTipoCategoriaValido(tipo), TipoReglaMetadata.TiposCategoria),
-                AmbitoRegla.Comentario => (TipoReglaMetadata.EsTipoComentarioValido(tipo), TipoReglaMetadata.TiposComentario),
-                _ => (false, Enumerable.Empty<string>())
-            };
-            if (esValido) return null;
-            return $"Tipo de validacion '{tipo}' no esta registrado. Tipos disponibles: {string.Join(", ", tiposDisponibles)}.";
-        }
-
+       
         // Genera un codigo unico para la duplicacion incrementando un contador
         // en el sufijo "-COPY-N":
         //   "REG-001"        -> "REG-001-COPY"
@@ -759,11 +679,6 @@ namespace ProyectoExcel.Controllers
         private bool EsAjax() =>
             string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>Payload del endpoint de reordenar: lista de (IdRegla, Orden).</summary>
-        public class OrdenItem
-        {
-            public int Id { get; set; }
-            public int Orden { get; set; }
-        }
+   
     }
 }

@@ -4,24 +4,26 @@
 @{
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
     
-    // Descripciones reescritas para ser muy claras y funcionales para el usuario
+    // Lista centralizada. Ojo al TipoInput de "FORMATO_FECHA_ANTERIOR_A_CAMPO"
     var tiposDisponibles = new[] {
-        new { Id = "FORMATO_RANGO_MAX", Nombre = "Rango Máximo", Desc = "El número introducido no puede superar el límite que establezcas.", TipoDato = "numero" },
-        new { Id = "FORMATO_NUMERO_MENOR_QUE", Nombre = "Número Menor Que (<)", Desc = "El valor numérico tiene que ser estrictamente menor que tu límite.", TipoDato = "numero" },
-        new { Id = "FORMATO_NUMERO_MAYOR_QUE", Nombre = "Número Mayor Que (>)", Desc = "El valor numérico tiene que ser estrictamente mayor que tu límite.", TipoDato = "numero" },
-        new { Id = "FORMATO_MULTIPLO", Nombre = "Es Múltiplo", Desc = "Asegura que el número sea divisible exactamente por el valor (ej. bloques de 15).", TipoDato = "numero" },
+        new { Id = "FORMATO_RANGO_MAX", Nombre = "Rango Máximo", Desc = "El número no puede superar el límite establecido.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
+        new { Id = "FORMATO_NUMERO_MENOR_QUE", Nombre = "Número Menor Que (<)", Desc = "El valor numérico tiene que ser menor que tu límite.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
+        new { Id = "FORMATO_NUMERO_MAYOR_QUE", Nombre = "Número Mayor Que (>)", Desc = "El valor numérico tiene que ser mayor que tu límite.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
+        new { Id = "FORMATO_MULTIPLO", Nombre = "Es Múltiplo", Desc = "Asegura que el número sea divisible por el valor.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
         
-        new { Id = "FORMATO_CAMPO_CONTIENE", Nombre = "El campo contiene texto", Desc = "Verifica si el campo incluye una palabra clave o frase en su interior.", TipoDato = "texto" },
-        new { Id = "FORMATO_LONGITUD_MAX", Nombre = "Longitud Máxima", Desc = "Restringe la cantidad máxima de letras o números permitidos en el texto.", TipoDato = "texto" },
-        new { Id = "FORMATO_LONGITUD_MINIMA", Nombre = "Longitud Mínima", Desc = "Exige que el texto tenga una cantidad mínima de caracteres obligatoria.", TipoDato = "texto" },
+        new { Id = "FORMATO_CAMPO_CONTIENE", Nombre = "El campo contiene texto", Desc = "Verifica si el campo incluye una palabra clave.", TipoDato = "texto", TipoInput = "text", NumParams = 1 },
+        new { Id = "FORMATO_LONGITUD_MAX", Nombre = "Longitud Máxima", Desc = "Restringe la cantidad máxima de caracteres.", TipoDato = "texto", TipoInput = "number", NumParams = 1 }, 
+        new { Id = "FORMATO_LONGITUD_MINIMA", Nombre = "Longitud Mínima", Desc = "Exige que el texto tenga una cantidad mínima de caracteres.", TipoDato = "texto", TipoInput = "number", NumParams = 1 }, 
         
-        new { Id = "FORMATO_FECHA_ANTERIOR_A_CAMPO", Nombre = "Fecha anterior a otro campo", Desc = "Comprueba que la fecha sea anterior a la de otro campo (ej. Inicio antes que Fin).", TipoDato = "fecha" },
-        new { Id = "FORMATO_FECHA_MENOR_QUE", Nombre = "Fecha menor que (<)", Desc = "Asegura que la fecha elegida sea más antigua que una fecha de referencia.", TipoDato = "fecha" },
-        new { Id = "FORMATO_FECHA_MAYOR_QUE", Nombre = "Fecha mayor que (>)", Desc = "Asegura que la fecha elegida sea más reciente que una fecha de referencia.", TipoDato = "fecha" },
-        new { Id = "FORMATO_FECHA_MINIMA", Nombre = "Fecha Mínima (Fija)", Desc = "Impide que se introduzcan fechas anteriores a un día específico en el calendario.", TipoDato = "fecha" },
-        new { Id = "FORMATO_FECHA_MAXIMA", Nombre = "Fecha Máxima (Fija)", Desc = "Impide que se introduzcan fechas posteriores a un día específico en el calendario.", TipoDato = "fecha" },
+        // A esta regla le ponemos TipoInput = "select_fecha"
+        new { Id = "FORMATO_FECHA_ANTERIOR_A_CAMPO", Nombre = "Fecha anterior a otro campo", Desc = "Comprueba que la fecha sea anterior a la de otro campo.", TipoDato = "fecha", TipoInput = "select_fecha", NumParams = 1 }, 
         
-        new { Id = "FORMATO_VALOR_IGUAL", Nombre = "Valor Exacto", Desc = "Obliga a que el contenido coincida al 100% con la palabra o número que escribas.", TipoDato = "todos" }
+        new { Id = "FORMATO_FECHA_MENOR_QUE", Nombre = "Fecha menor que (<)", Desc = "Asegura que la fecha elegida sea más antigua.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
+        new { Id = "FORMATO_FECHA_MAYOR_QUE", Nombre = "Fecha mayor que (>)", Desc = "Asegura que la fecha elegida sea más reciente.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
+        new { Id = "FORMATO_FECHA_MINIMA", Nombre = "Fecha Mínima (Fija)", Desc = "Impide que se introduzcan fechas anteriores a este día.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
+        new { Id = "FORMATO_FECHA_MAXIMA", Nombre = "Fecha Máxima (Fija)", Desc = "Impide que se introduzcan fechas posteriores a este día.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
+        
+        new { Id = "FORMATO_VALOR_IGUAL", Nombre = "Valor Exacto", Desc = "Obliga a que el contenido coincida al 100%.", TipoDato = "todos", TipoInput = "dinamico", NumParams = 1 }
     };
 }
 
@@ -62,7 +64,8 @@
               @foreach (var tipo in tiposDisponibles)
               {
                   <div class="col-md-6">
-                      <input type="radio" class="btn-check wiz-tipo" name="TipoValidacion" id="t-@tipo.Id" value="@tipo.Id" data-familia="@tipo.TipoDato" autocomplete="off">
+                      <input type="radio" class="btn-check wiz-tipo" name="TipoValidacion" id="t-@tipo.Id" value="@tipo.Id" 
+                             data-familia="@tipo.TipoDato" data-input="@tipo.TipoInput" data-params="@tipo.NumParams" autocomplete="off">
                       <label class="btn btn-outline-light text-dark border wiz-radio-label w-100 h-100 p-3" for="t-@tipo.Id">
                           <div class="fw-bold text-primary mb-1">@tipo.Nombre</div>
                           <div class="small text-muted" style="line-height: 1.3;">@tipo.Desc</div>
@@ -101,20 +104,24 @@
             <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>3. Configuración Final</h6>
             
             <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label text-primary fw-bold">Parámetro (Límite, texto o valor) <span class="text-danger">*</span></label>
-                    <input type="text" name="Parametro1" id="wizParam1" class="form-control" placeholder="Ej: 10, Texto, 2026-01-01..." required />
+                <div class="col-md-6" id="containerParam1">
+                    <label class="form-label text-primary fw-bold" id="lblParam1">Parámetro Principal <span class="text-danger">*</span></label>
+                    <!-- Input de texto/numero/fecha estándar -->
+                    <input type="text" name="Parametro1" id="wizParam1" class="form-control" required />
+                    <!-- Select especial para campos de fecha (Oculto por defecto) -->
+                    <select name="Parametro1" id="wizParam1Select" class="form-select d-none" disabled required>
+                        <option value="">-- Selecciona campo de fecha --</option>
+                    </select>
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label text-primary">Parámetro 2 (Solo si aplica)</label>
-                    <input type="text" name="Parametro2" id="wizParam2" class="form-control" placeholder="Dejar en blanco si no se usa..." />
+                <div class="col-md-6" id="containerParam2">
+                    <label class="form-label text-primary">Parámetro Secundario <span class="text-danger">*</span></label>
+                    <input type="text" name="Parametro2" id="wizParam2" class="form-control" />
                 </div>
 
                 <div class="col-12 mt-4"><hr /></div>
 
                 <div class="col-md-6">
                     <label class="form-label">Código Autogenerado</label>
-                    <!-- Readonly para que no lo editen, pero el form lo envíe -->
                     <input type="text" name="Codigo" id="wizCodigo" class="form-control bg-light text-muted" readonly tabindex="-1" />
                 </div>
                 <div class="col-md-6">
@@ -123,7 +130,6 @@
                         @foreach(var s in severidades) { <option value="@s">@s</option> }
                     </select>
                 </div>
-                <!-- El campo Orden ha sido completamente eliminado. Se procesará como 0 por defecto. -->
 
                 <div class="col-12 mt-2">
                     <label class="form-label">Mensaje de Error para el usuario <span class="text-danger">*</span></label>
@@ -159,15 +165,20 @@ document.addEventListener('DOMContentLoaded', function() {
     const btnBack = document.getElementById('wizBackBtn');
     const btnSub = document.getElementById('wizSubmitBtn');
     const selectCampos = document.getElementById('wizCampoRuta');
+    
+    const inputParam1 = document.getElementById('wizParam1');
+    const selectParam1 = document.getElementById('wizParam1Select');
+    const lblParam1 = document.getElementById('lblParam1');
+    const inputParam2 = document.getElementById('wizParam2');
+    const containerParam1 = document.getElementById('containerParam1');
+    const containerParam2 = document.getElementById('containerParam2');
 
     const camposHistorico = [
-        // Números
         { ruta: "IdEmpleado", etiqueta: "IdEmpleado", tabla: "Solicitudes", tipo: "numero" },
         { ruta: "ManagerID", etiqueta: "ManagerID", tabla: "Solicitudes", tipo: "numero" },
         { ruta: "IdSolicitud", etiqueta: "IdSolicitud", tabla: "Solicitudes", tipo: "numero" },
         { ruta: "detalles.AmountInHours", etiqueta: "AmountInHours", tabla: "DetalleSolicitud", tipo: "numero" },
         
-        // Textos
         { ruta: "Empleado.NombreEmpleado", etiqueta: "NombreEmpleado", tabla: "Empleado", tipo: "texto" },
         { ruta: "Empleado.EmployeeEmail", etiqueta: "EmployeeEmail", tabla: "Empleado", tipo: "texto" },
         { ruta: "Empleado.CurrentEmployeePayrule", etiqueta: "CurrentEmployeePayrule", tabla: "Empleado", tipo: "texto" },
@@ -178,8 +189,6 @@ document.addEventListener('DOMContentLoaded', function() {
         { ruta: "detalles.CodigoDePago", etiqueta: "CodigoDePago", tabla: "DetalleSolicitud", tipo: "texto" },
         { ruta: "detalles.CommentsNotes", etiqueta: "CommentsNotes", tabla: "DetalleSolicitud", tipo: "texto" },
         
-        
-        // Fechas
         { ruta: "DateCreated", etiqueta: "DateCreated", tabla: "Solicitudes", tipo: "fecha" },
         { ruta: "DateFirstSubmitted", etiqueta: "DateFirstSubmitted", tabla: "Solicitudes", tipo: "fecha" },
         { ruta: "CurrentRequestStatusDate", etiqueta: "CurrentRequestStatusDate", tabla: "Solicitudes", tipo: "fecha" },
@@ -187,27 +196,81 @@ document.addEventListener('DOMContentLoaded', function() {
         { ruta: "detalles.FechaFin", etiqueta: "FechaFin", tabla: "DetalleSolicitud", tipo: "fecha" }
     ];
 
-    // Función auxiliar para generar un código alfanumérico corto (Ej: FMT-4A92)
     function generarCodigoUnico(prefix) {
         const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
         let result = '';
-        for (let i = 0; i < 4; i++) {
-            result += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
+        for (let i = 0; i < 4; i++) { result += chars.charAt(Math.floor(Math.random() * chars.length)); }
         return `${prefix}-${result}`;
+    }
+
+    function setPlaceholder(inputType) {
+        if(inputType === 'number') return 'Ej: 10, 15.5...';
+        if(inputType === 'date') return '';
+        return 'Ej: Palabra clave, Código...';
     }
 
     wiz.querySelectorAll('.wiz-tipo').forEach(radio => {
         radio.addEventListener('change', (e) => {
             btnNext.disabled = false;
             
-            // Generamos el código automáticamente y lo bloqueamos en el input
             const prefix = e.target.value.includes('FECHA') ? 'FCH' : (e.target.value.includes('NUMERO') ? 'NUM' : 'FMT');
             document.getElementById('wizCodigo').value = generarCodigoUnico(prefix);
 
             const familiaSeleccionada = e.target.dataset.familia;
-            selectCampos.innerHTML = '<option value="">-- Selecciona un campo --</option>';
+            const tipoInput = e.target.dataset.input;
+            const numParams = parseInt(e.target.dataset.params);
             
+            // --- LOGICA DE VISIBILIDAD DE PARÁMETROS ---
+            if(numParams === 1) {
+                containerParam2.classList.add('d-none');
+                inputParam2.removeAttribute('required');
+                containerParam1.classList.replace('col-md-6', 'col-md-12');
+            } else {
+                containerParam2.classList.remove('d-none');
+                inputParam2.setAttribute('required', 'required');
+                containerParam1.classList.replace('col-md-12', 'col-md-6');
+            }
+
+            // --- LÓGICA DEL TIPO DE INPUT (Incluyendo Select) ---
+            if (tipoInput === 'select_fecha') {
+                // Ocultamos el input normal y lo deshabilitamos para que no se envíe
+                inputParam1.classList.add('d-none');
+                inputParam1.disabled = true;
+                
+                // Mostramos el select y lo habilitamos
+                selectParam1.classList.remove('d-none');
+                selectParam1.disabled = false;
+                lblParam1.innerHTML = 'Campo de Fecha a comparar <span class="text-danger">*</span>';
+                
+                // Llenamos el select solo con los campos de fecha
+                selectParam1.innerHTML = '<option value="">-- Selecciona campo de fecha --</option>';
+                camposHistorico.forEach(c => {
+                    if(c.tipo === 'fecha') {
+                        const opt = document.createElement('option');
+                        opt.value = c.ruta;
+                        opt.textContent = c.etiqueta;
+                        selectParam1.appendChild(opt);
+                    }
+                });
+            } else {
+                // Volvemos al estado normal
+                inputParam1.classList.remove('d-none');
+                inputParam1.disabled = false;
+                
+                selectParam1.classList.add('d-none');
+                selectParam1.disabled = true;
+                lblParam1.innerHTML = 'Parámetro Principal <span class="text-danger">*</span>';
+
+                if (tipoInput !== 'dinamico') {
+                    inputParam1.type = tipoInput;
+                    inputParam2.type = tipoInput;
+                    inputParam1.placeholder = setPlaceholder(tipoInput);
+                    inputParam2.placeholder = setPlaceholder(tipoInput);
+                }
+            }
+
+            // Filtrado de campos del Paso 2
+            selectCampos.innerHTML = '<option value="">-- Selecciona un campo --</option>';
             camposHistorico.forEach(campo => {
                 if(familiaSeleccionada === 'todos' || campo.tipo === familiaSeleccionada) {
                     const opt = document.createElement('option');
@@ -215,6 +278,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     opt.textContent = campo.etiqueta;
                     opt.dataset.tabla = campo.tabla;
                     opt.dataset.etiquetaCorta = campo.etiqueta;
+                    opt.dataset.tipoCampo = campo.tipo;
                     selectCampos.appendChild(opt);
                 }
             });
@@ -226,6 +290,21 @@ document.addEventListener('DOMContentLoaded', function() {
         if (option.value) {
             document.getElementById('wizTabla').value = option.dataset.tabla;
             document.getElementById('wizCampo').value = option.dataset.etiquetaCorta;
+            
+            // --- LÓGICA PARA "DINÁMICO" ("todos") ---
+            const radioElegido = document.querySelector('.wiz-tipo:checked');
+            if (radioElegido && radioElegido.dataset.input === 'dinamico') {
+                const mapTipos = { 'numero': 'number', 'fecha': 'date', 'texto': 'text' };
+                const tipoFinal = mapTipos[option.dataset.tipoCampo] || 'text';
+                
+                inputParam1.type = tipoFinal;
+                inputParam2.type = tipoFinal;
+                inputParam1.placeholder = setPlaceholder(tipoFinal);
+                inputParam2.placeholder = setPlaceholder(tipoFinal);
+            }
+            
+            // Si el input en uso es un select_fecha o el input normal, validamos si habilitamos Next
+            // (Esta logica ya habilita el boton de next)
             btnNext.disabled = false;
         } else {
             document.getElementById('wizTabla').value = '';
@@ -257,7 +336,20 @@ document.addEventListener('DOMContentLoaded', function() {
         selectCampos.innerHTML = '<option value="">-- Selecciona un campo --</option>';
         document.getElementById('wizTabla').value = '';
         document.getElementById('wizCampo').value = '';
-        document.getElementById('wizCodigo').value = ''; // Se limpia el código
+        document.getElementById('wizCodigo').value = ''; 
+        
+        // Reset a estado seguro visual
+        inputParam1.type = 'text';
+        inputParam2.type = 'text';
+        inputParam1.classList.remove('d-none');
+        inputParam1.disabled = false;
+        selectParam1.classList.add('d-none');
+        selectParam1.disabled = true;
+        lblParam1.innerHTML = 'Parámetro Principal <span class="text-danger">*</span>';
+
+        containerParam2.classList.remove('d-none');
+        containerParam1.classList.replace('col-md-12', 'col-md-6');
+        
         step = 1; 
         btnNext.disabled = true;
         renderStep();

@@ -1,24 +1,9 @@
 namespace ProyectoExcel.Services;
 
 /// <summary>
-/// Clasifica que tan seguro es que un manager edite los parametros de una regla.
-/// </summary>
-public enum NivelSeguridadEdicion
-{
-    /// <summary>Valores numericos simples o listas planas. Editar es rutinario.</summary>
-    Seguro,
-
-    /// <summary>Sintaxis estricta (HH:mm, nombres de enum, regex simple). Un error deja la regla inutilizada.</summary>
-    Precaucion,
-
-    /// <summary>Referencia a un nombre interno del modelo o un patron complejo. Normalmente no deberia tocarse.</summary>
-    Peligroso
-}
-
-/// <summary>
 /// Opcion predefinida para un parametro. Cuando un tipo de regla tiene
 /// opciones cerradas (ej. dias de la semana), la UI renderiza un
-/// <c>&lt;select&gt;</c> con estas opciones en lugar de un input libre.
+/// &lt;select&gt; con estas opciones en lugar de un input libre.
 /// </summary>
 /// <param name="Valor">Lo que se guarda en BD (ej. "1").</param>
 /// <param name="Etiqueta">Lo que ve el usuario (ej. "Lunes (Monday)").</param>
@@ -26,9 +11,8 @@ public record OpcionParametro(string Valor, string Etiqueta);
 
 /// <summary>
 /// Describe como interpretar los parametros de un tipo de regla concreto:
-/// si los usa, que significan, que placeholder sugerir, y que tan riesgoso
-/// es editarlos desde la UI. Tambien guarda metadatos para presentacion en
-/// los modales de creacion (etiqueta humana, categoria, descripcion, ejemplo).
+/// si los usa, que significan y que placeholder sugerir. Tambien guarda metadatos 
+/// para presentacion en los modales de creacion (etiqueta humana, categoria, descripcion, ejemplo).
 /// </summary>
 public class TipoReglaInfo
 {
@@ -36,27 +20,22 @@ public class TipoReglaInfo
 
     /// <summary>
     /// Nombre legible para humanos. Se muestra en el dropdown de seleccion
-    /// en lugar del identificador tecnico (ej. "Texto obligatorio" en vez
-    /// de "OBLIGATORIO_TEXTO"). Si esta vacio se muestra el identificador.
+    /// en lugar del identificador tecnico.
     /// </summary>
     public string EtiquetaHumana { get; init; } = string.Empty;
 
     /// <summary>
-    /// Categoria amplia para agrupar el tipo en el dropdown via
-    /// &lt;optgroup&gt;. Ejemplos: "Obligatoriedad", "Formato numerico",
-    /// "Fechas", "Comparaciones".
+    /// Categoria amplia para agrupar el tipo en el dropdown.
     /// </summary>
     public string Categoria { get; init; } = "Otros";
 
     /// <summary>
-    /// Frase corta que explica cuando dispara la regla. Se muestra debajo
-    /// del select en los modales de creacion para guiar al manager.
+    /// Frase corta que explica cuando dispara la regla.
     /// </summary>
     public string DescripcionAyuda { get; init; } = string.Empty;
 
     /// <summary>
-    /// Ejemplo de uso real, mostrado junto a la descripcion. Util para que
-    /// el manager visualice como configurar la regla.
+    /// Ejemplo de uso real, mostrado junto a la descripcion.
     /// </summary>
     public string Ejemplo { get; init; } = string.Empty;
 
@@ -66,28 +45,16 @@ public class TipoReglaInfo
     public string EtiquetaP2 { get; init; } = "Parametro 2";
     public string PlaceholderP1 { get; init; } = "(vacio = sin parametro)";
     public string PlaceholderP2 { get; init; } = "(vacio = sin parametro)";
-    public NivelSeguridadEdicion Nivel { get; init; } = NivelSeguridadEdicion.Seguro;
-    public string? Advertencia { get; init; }
 
     /// <summary>
-    /// Si se define, el Parametro 1 se renderiza como dropdown con estas
-    /// opciones en lugar de un input de texto libre. Util para parametros
-    /// enumerados (dias de semana, enums, valores discretos).
+    /// Si se define, el Parametro 1 se renderiza como dropdown con estas opciones.
     /// </summary>
     public IReadOnlyList<OpcionParametro>? OpcionesP1 { get; init; }
 
     /// <summary>Idem para Parametro 2.</summary>
     public IReadOnlyList<OpcionParametro>? OpcionesP2 { get; init; }
 
-    /// <summary>
-    /// Si es true, TODAS las reglas de este tipo quedan bloqueadas en la UI:
-    /// no se puede activar/desactivar, cambiar severidad ni editar parametros.
-    /// Usar para tipos que expresan invariantes de negocio fundamentales.
-    /// </summary>
-    public bool SoloLectura { get; init; }
-
     public bool UsaAlgunParametro => UsaParametro1 || UsaParametro2;
-    public bool EsEdicionRiesgosa => Nivel != NivelSeguridadEdicion.Seguro;
     public bool TieneOpcionesP1 => OpcionesP1 != null && OpcionesP1.Count > 0;
     public bool TieneOpcionesP2 => OpcionesP2 != null && OpcionesP2.Count > 0;
 
@@ -103,7 +70,6 @@ public class TipoReglaInfo
 /// Registro estatico de metadatos por tipo de regla. Se consulta desde
 /// la vista para decidir como renderizar el modal de edicion y el boton,
 /// y desde el controller para normalizar los parametros en el POST.
-/// Si un tipo no esta registrado, se asume que no usa parametros (modo seguro).
 /// </summary>
 public static class TipoReglaMetadata
 {
@@ -127,7 +93,6 @@ public static class TipoReglaMetadata
     // =========================================================
     // REGLAS GENERALES (tabla ReglasValidacion)
     // =========================================================
-
     private static readonly Dictionary<string, TipoReglaInfo> Generales = new(StringComparer.OrdinalIgnoreCase)
     {
         ["OBLIGATORIO_ENTERO"] = new()
@@ -218,7 +183,6 @@ public static class TipoReglaMetadata
             DescripcionAyuda = "Dispara si el subtipo no esta en la lista de SubtiposValidos.",
             Ejemplo = "Ej: el codigo del subtipo debe estar en BD."
         },
-
         ["FORMATO_RANGO_MAX"] = new()
         {
             TipoValidacion = "FORMATO_RANGO_MAX",
@@ -230,7 +194,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Valor maximo",
             PlaceholderP1 = "Ej: 24"
         },
-
         ["FORMATO_LONGITUD_MAX"] = new()
         {
             TipoValidacion = "FORMATO_LONGITUD_MAX",
@@ -242,7 +205,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Longitud maxima (caracteres)",
             PlaceholderP1 = "Ej: 250"
         },
-
         ["FORMATO_FECHA_FUTURA_DIAS"] = new()
         {
             TipoValidacion = "FORMATO_FECHA_FUTURA_DIAS",
@@ -254,7 +216,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Dias maximos en el futuro",
             PlaceholderP1 = "Ej: 30"
         },
-
         ["FORMATO_FECHA_MINIMA"] = new()
         {
             TipoValidacion = "FORMATO_FECHA_MINIMA",
@@ -264,11 +225,8 @@ public static class TipoReglaMetadata
             Ejemplo = "Ej: no se aceptan fechas antes de 2024-01-01.",
             UsaParametro1 = true,
             EtiquetaP1 = "Fecha minima",
-            PlaceholderP1 = "YYYY-MM-DD",
-            Nivel = NivelSeguridadEdicion.Precaucion,
-            Advertencia = "Usa formato ISO (YYYY-MM-DD). Un formato invalido deja pasar todas las fechas sin validar."
+            PlaceholderP1 = "YYYY-MM-DD"
         },
-
         ["FORMATO_MULTIPLO"] = new()
         {
             TipoValidacion = "FORMATO_MULTIPLO",
@@ -280,7 +238,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Multiplo",
             PlaceholderP1 = "Ej: 0.5"
         },
-
         ["FORMATO_ESTADO_VALIDO"] = new()
         {
             TipoValidacion = "FORMATO_ESTADO_VALIDO",
@@ -292,7 +249,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Valores validos (separados por | )",
             PlaceholderP1 = "APPROVED|REJECTED|PENDING"
         },
-
         ["FORMATO_VALOR_IGUAL"] = new()
         {
             TipoValidacion = "FORMATO_VALOR_IGUAL",
@@ -304,7 +260,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Valor a comparar",
             PlaceholderP1 = "Ej: SUBMITTED"
         },
-
         ["FORMATO_FECHA_ANTERIOR_A_CAMPO"] = new()
         {
             TipoValidacion = "FORMATO_FECHA_ANTERIOR_A_CAMPO",
@@ -314,11 +269,8 @@ public static class TipoReglaMetadata
             Ejemplo = "Ej: FechaInicio antes de FechaFin.",
             UsaParametro1 = true,
             EtiquetaP1 = "Campo de referencia (CampoRuta exacto)",
-            PlaceholderP1 = "detalles.FechaFin",
-            Nivel = NivelSeguridadEdicion.Peligroso,
-            Advertencia = "Este parametro es un nombre interno del modelo de Solicitud. Si lo cambias a un campo que no existe, la regla quedara deshabilitada en silencio."
+            PlaceholderP1 = "detalles.FechaFin"
         },
-
         ["FORMATO_REGEX"] = new()
         {
             TipoValidacion = "FORMATO_REGEX",
@@ -328,11 +280,8 @@ public static class TipoReglaMetadata
             Ejemplo = "Ej: codigo tipo ABC-123 con patron ^[A-Z]{3}-\\d+$.",
             UsaParametro1 = true,
             EtiquetaP1 = "Patron (regex)",
-            PlaceholderP1 = "^[A-Z]{3}-\\d+$",
-            Nivel = NivelSeguridadEdicion.Peligroso,
-            Advertencia = "Una regex mal formada puede dejar pasar datos invalidos o bloquear entradas validas. Prueba el patron en regex101 antes de guardar."
+            PlaceholderP1 = "^[A-Z]{3}-\\d+$"
         },
-
         ["COMPARAR_CAMPO"] = new()
         {
             TipoValidacion = "COMPARAR_CAMPO",
@@ -357,16 +306,90 @@ public static class TipoReglaMetadata
                 new OpcionParametro("EN_LISTA",    "IN (en lista, separar con |)"),
                 new OpcionParametro("EMPIEZA_CON", "STARTSWITH (empieza con)"),
                 new OpcionParametro("CONTIENE",    "CONTAINS (contiene)")
-            },
-            Nivel = NivelSeguridadEdicion.Precaucion,
-            Advertencia = "Compara el valor de CampoRuta contra Valor usando el operador elegido. La regla DISPARA cuando la condicion se cumple (describe el caso de error). Si CampoRuta apunta a un campo inexistente, la regla queda silenciosamente desactivada."
+            }
+        },
+        ["FORMATO_NUMERO_MENOR_QUE"] = new()
+        {
+            TipoValidacion = "FORMATO_NUMERO_MENOR_QUE",
+            EtiquetaHumana = "Número menor que (<)",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el número NO es estrictamente menor que el límite.",
+            Ejemplo = "Ej: Horas < 12",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Límite numérico",
+            PlaceholderP1 = "Ej: 12"
+        },
+        ["FORMATO_NUMERO_MAYOR_QUE"] = new()
+        {
+            TipoValidacion = "FORMATO_NUMERO_MAYOR_QUE",
+            EtiquetaHumana = "Número mayor que (>)",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el número NO es estrictamente mayor que el límite.",
+            Ejemplo = "Ej: Horas > 0",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Límite numérico",
+            PlaceholderP1 = "Ej: 0"
+        },
+        ["FORMATO_CAMPO_CONTIENE"] = new()
+        {
+            TipoValidacion = "FORMATO_CAMPO_CONTIENE",
+            EtiquetaHumana = "El campo contiene texto",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el campo no contiene la palabra indicada.",
+            Ejemplo = "Ej: Debe contener 'Urgente'",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Texto a buscar",
+            PlaceholderP1 = "Ej: Urgente"
+        },
+        ["FORMATO_LONGITUD_MINIMA"] = new()
+        {
+            TipoValidacion = "FORMATO_LONGITUD_MINIMA",
+            EtiquetaHumana = "Longitud mínima",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el texto tiene menos caracteres de los indicados.",
+            Ejemplo = "Ej: Mínimo 10 caracteres",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Caracteres mínimos",
+            PlaceholderP1 = "Ej: 10"
+        },
+        ["FORMATO_FECHA_MENOR_QUE"] = new()
+        {
+            TipoValidacion = "FORMATO_FECHA_MENOR_QUE",
+            EtiquetaHumana = "Fecha menor que (<)",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha es igual o posterior a la indicada.",
+            Ejemplo = "Ej: Antes de 2024-12-31",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Fecha límite (YYYY-MM-DD)",
+            PlaceholderP1 = "Ej: 2024-12-31"
+        },
+        ["FORMATO_FECHA_MAYOR_QUE"] = new()
+        {
+            TipoValidacion = "FORMATO_FECHA_MAYOR_QUE",
+            EtiquetaHumana = "Fecha mayor que (>)",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha es igual o anterior a la indicada.",
+            Ejemplo = "Ej: Después de 2024-01-01",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Fecha límite (YYYY-MM-DD)",
+            PlaceholderP1 = "Ej: 2024-01-01"
+        },
+        ["FORMATO_FECHA_MAXIMA"] = new()
+        {
+            TipoValidacion = "FORMATO_FECHA_MAXIMA",
+            EtiquetaHumana = "Fecha máxima permitida",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha es posterior a la indicada.",
+            Ejemplo = "Ej: Hasta 2025-01-01",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Fecha máxima (YYYY-MM-DD)",
+            PlaceholderP1 = "Ej: 2025-01-01"
         }
     };
 
     // =========================================================
     // REGLAS POR CATEGORIA (tabla ReglasCategoria)
     // =========================================================
-
     private static readonly Dictionary<string, TipoReglaInfo> Categorias = new(StringComparer.OrdinalIgnoreCase)
     {
         ["FECHA_INICIO_IGUAL_FIN"] = new()
@@ -417,7 +440,6 @@ public static class TipoReglaMetadata
             DescripcionAyuda = "Dispara si la fecha cae lunes-viernes y el subtipo es festivo.",
             Ejemplo = "Ej: HOLIDAY usado en miercoles (incoherente)."
         },
-
         ["AMOUNT_MAX_HORAS"] = new()
         {
             TipoValidacion = "AMOUNT_MAX_HORAS",
@@ -429,7 +451,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Horas maximas",
             PlaceholderP1 = "Ej: 12"
         },
-
         ["FECHA_DIA_SEMANA"] = new()
         {
             TipoValidacion = "FECHA_DIA_SEMANA",
@@ -450,7 +471,6 @@ public static class TipoReglaMetadata
                 new OpcionParametro("6", "Sabado (Saturday)")
             }
         },
-
         ["HORA_EN_RANGO"] = new()
         {
             TipoValidacion = "HORA_EN_RANGO",
@@ -463,11 +483,8 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Hora inicio (HH:mm:ss)",
             EtiquetaP2 = "Hora fin (HH:mm:ss)",
             PlaceholderP1 = "06:00:00",
-            PlaceholderP2 = "18:00:00",
-            Nivel = NivelSeguridadEdicion.Precaucion,
-            Advertencia = "Formato estricto HH:mm:ss. Una hora mal escrita desactiva la regla sin aviso."
+            PlaceholderP2 = "18:00:00"
         },
-
         ["HORA_EN_RANGO_NOCTURNO"] = new()
         {
             TipoValidacion = "HORA_EN_RANGO_NOCTURNO",
@@ -480,16 +497,13 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Inicio de noche (HH:mm:ss)",
             EtiquetaP2 = "Fin de noche (HH:mm:ss)",
             PlaceholderP1 = "22:00:00",
-            PlaceholderP2 = "06:00:00",
-            Nivel = NivelSeguridadEdicion.Precaucion,
-            Advertencia = "Formato estricto HH:mm:ss. El fin suele ser menor que el inicio (cruza medianoche)."
+            PlaceholderP2 = "06:00:00"
         }
     };
 
     // =========================================================
     // REGLAS DE COMENTARIOS (tabla ReglasComentario)
     // =========================================================
-
     private static readonly Dictionary<string, TipoReglaInfo> Comentarios = new(StringComparer.OrdinalIgnoreCase)
     {
         ["COMMENT_OBLIGATORIO"] = new()
@@ -514,9 +528,11 @@ public static class TipoReglaMetadata
             EtiquetaHumana = "Descripcion (no solo codigo y empresa)",
             Categoria = GrupoComentarioContenido,
             DescripcionAyuda = "Dispara si tras quitar el codigo y la empresa no queda nada descriptivo.",
-            Ejemplo = "Ej: Solo 'ES1-1AB BBVA' no basta; falta motivo del trabajo."
+            Ejemplo = "Ej: Solo 'ES1-1AB BBVA' no basta; falta motivo del trabajo.",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Longitud minima descriptiva",
+            PlaceholderP1 = "Ej: 10"
         },
-
         ["COMMENT_PREFIJO_CODIGO"] = new()
         {
             TipoValidacion = "COMMENT_PREFIJO_CODIGO",
@@ -526,25 +542,35 @@ public static class TipoReglaMetadata
             Ejemplo = "Ej: el comentario debe llevar ES1- o PT1.",
             UsaParametro1 = true,
             EtiquetaP1 = "Prefijos validos (separados por | )",
-            PlaceholderP1 = "ES1-|PT1",
-            Nivel = NivelSeguridadEdicion.Precaucion,
-            Advertencia = "Los prefijos se comparan al inicio de cada token. Espacios o caracteres extra los invalidan."
+            PlaceholderP1 = "ES1-|PT1"
+        },
+        ["COMMENT_CONTIENE"] = new()
+        {
+            TipoValidacion = "COMMENT_CONTIENE",
+            EtiquetaHumana = "Debe Contener",
+            Categoria = GrupoComentarioContenido,
+            DescripcionAyuda = "El comentario tiene que incluir obligatoriamente una palabra o frase exacta.",
+            Ejemplo = "Ej: Urgente",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Palabra o frase",
+            PlaceholderP1 = "Ej: Urgente"
+        },
+        ["COMMENT_NO_CONTIENE"] = new()
+        {
+            TipoValidacion = "COMMENT_NO_CONTIENE",
+            EtiquetaHumana = "No Debe Contener",
+            Categoria = GrupoComentarioContenido,
+            DescripcionAyuda = "Falla si el empleado escribe una palabra o frase especifica que no esta permitida.",
+            Ejemplo = "Ej: palabra_prohibida",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Palabra o frase prohibida",
+            PlaceholderP1 = "Ej: palabra_prohibida"
         }
-    };
-
-    // =========================================================
-    // CODIGOS BLOQUEADOS (inmutables aunque su tipo sea editable)
-    // =========================================================
-
-    private static readonly HashSet<string> CodigosBloqueados = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "CAT-040"
     };
 
     // =========================================================
     // Lookup
     // =========================================================
-
     public static TipoReglaInfo InfoGeneral(string tipo) =>
         Generales.TryGetValue(tipo ?? string.Empty, out var info) ? info : Vacio;
 
@@ -588,7 +614,6 @@ public static class TipoReglaMetadata
     // =========================================================
     // VALIDACION DE TIPO (anti-zombie)
     // =========================================================
-
     public static bool EsTipoGeneralValido(string? tipo) =>
         !string.IsNullOrWhiteSpace(tipo) && Generales.ContainsKey(tipo);
 
@@ -597,18 +622,6 @@ public static class TipoReglaMetadata
 
     public static bool EsTipoComentarioValido(string? tipo) =>
         !string.IsNullOrWhiteSpace(tipo) && Comentarios.ContainsKey(tipo);
-
-    /// <summary>
-    /// Devuelve true si la regla esta bloqueada para edicion por cualquiera
-    /// de las dos vias: su tipo esta marcado SoloLectura, o su codigo esta
-    /// en la lista CodigosBloqueados.
-    /// </summary>
-    public static bool EsBloqueada(string? codigo, TipoReglaInfo info)
-    {
-        if (info.SoloLectura) return true;
-        if (!string.IsNullOrWhiteSpace(codigo) && CodigosBloqueados.Contains(codigo)) return true;
-        return false;
-    }
 
     /// <summary>
     /// Normaliza un par de parametros a lo que la BD deberia guardar:
@@ -633,8 +646,10 @@ public static class TipoReglaMetadata
     {
         if (string.IsNullOrWhiteSpace(valor)) return valor;
         if (opciones == null) return valor;
+
         var opcion = opciones.FirstOrDefault(o =>
             string.Equals(o.Valor, valor, StringComparison.OrdinalIgnoreCase));
+
         return opcion != null ? opcion.Etiqueta : valor;
     }
 
@@ -647,9 +662,11 @@ public static class TipoReglaMetadata
     {
         var labelP1 = info.UsaParametro1 ? EtiquetaParaValor(info.OpcionesP1, p1) : null;
         var labelP2 = info.UsaParametro2 ? EtiquetaParaValor(info.OpcionesP2, p2) : null;
+
         var partes = new[] { labelP1, labelP2 }
             .Where(s => !string.IsNullOrWhiteSpace(s))
             .ToArray();
+
         return partes.Length == 0 ? "-" : string.Join(" | ", partes);
     }
 }
