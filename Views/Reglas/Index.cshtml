@@ -379,9 +379,17 @@
         <div class="tab-pane fade" id="tab-comentarios" role="tabpanel">
             <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
                 <small class="text-muted"><i class="bi bi-grip-vertical"></i> Arrastra filas para reordenar &middot; <span id="contadorComentarios">@Model.Comentarios.Count</span> visibles</small>
-                <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearComentario">
-                    <i class="bi bi-plus-circle me-1"></i>Nueva regla
-                </button>
+                @* Modo hibrido igual que generales/categoria: wizard guiado + modal experto *@
+                <div class="btn-group">
+                    <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalWizardComentario"
+                            title="Asistente paso a paso (recomendado)">
+                        <i class="bi bi-magic me-1"></i>Crear guiado
+                    </button>
+                    <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalCrearComentario"
+                            title="Formulario completo en una sola pantalla">
+                        <i class="bi bi-plus-circle me-1"></i>Crear rápido
+                    </button>
+                </div>
             </div>
             <div class="table-container" style="border: none; border-radius: 0;">
                 <table class="table table-hover mb-0 align-middle tabla-reglas" data-tabla="comentario" style="width: 100%;">
@@ -585,6 +593,9 @@
 
 <!-- Wizard guiado para reglas por categoria (con preview de subtipos) -->
 @await Html.PartialAsync("_WizardCrearCategoria", Model)
+
+<!-- Wizard guiado para reglas de comentarios (importado de main) -->
+@await Html.PartialAsync("_WizardCrearComentario", Model)
 
 <!-- Contenedor de toasts para feedback de las acciones AJAX -->
 <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;" id="toasts-container"></div>

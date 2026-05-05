@@ -39,15 +39,13 @@ CHECK (TipoValidacion IN (
     'FORMATO_NUMERO_MAYOR_QUE',
     'FORMATO_RANGO_MAX',
     'FORMATO_RANGO_MIN',
-    'FORMATO_RANGO',
     'FORMATO_MULTIPLO',
     'FORMATO_SOLO_DIGITOS',
 
-    -- === Texto ===
+    -- === Texto (alineados con main) ===
     'FORMATO_LONGITUD_MAX',
-    'FORMATO_LONGITUD_MIN',
-    'FORMATO_LONGITUD_EXACTA',
-    'FORMATO_CONTIENE',
+    'FORMATO_LONGITUD_MINIMA',
+    'FORMATO_CAMPO_CONTIENE',
     'FORMATO_VALOR_IGUAL',
 
     -- === Fechas (parametrizables) ===
@@ -61,8 +59,7 @@ CHECK (TipoValidacion IN (
     'FORMATO_FECHA_POSTERIOR_A_CAMPO',
 
     -- === Comparaciones genericas ===
-    'COMPARAR_CAMPO',
-    'COMPARAR_CAMPO_DISTINTO'
+    'COMPARAR_CAMPO'
 ));
 GO
 

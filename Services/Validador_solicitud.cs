@@ -140,25 +140,15 @@ public class Validador_solicitud
                 "FORMATO_NUMERO_MAYOR_QUE" => EvalNumeroMayorQue(regla, s),
                 "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
                 "FORMATO_RANGO_MIN" => EvalRangoMin(regla, s),
-
-                // Posible rango innecesario ya existiendo los dos anteriores
-                "FORMATO_RANGO" => EvalRango(regla, s),
-
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
-
                 "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
 
                 // ========================================================
                 // TEXTO
                 // ========================================================
                 "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s),
-                "FORMATO_LONGITUD_MIN" => EvalLongitudMin(regla, s),
-
-                // Posible evaluador replicado
-                "FORMATO_LONGITUD_EXACTA" => EvalLongitudExacta(regla, s),
-
-                //Posible evaluador replicado con Comparar
-                "FORMATO_CONTIENE" => EvalContiene(regla, s),
+                "FORMATO_LONGITUD_MINIMA" => EvalLongitudMinima(regla, s),
+                "FORMATO_CAMPO_CONTIENE" => EvalCampoContiene(regla, s),
                 "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
 
                 // ========================================================
@@ -177,7 +167,6 @@ public class Validador_solicitud
                 // COMPARACIONES ENTRE CAMPOS
                 // ========================================================
                 "COMPARAR_CAMPO" => EvalCompararCampo(regla, s),
-                "COMPARAR_CAMPO_DISTINTO" => EvalCompararCampoDistinto(regla, s),
 
                 _ => false
             };
@@ -202,6 +191,20 @@ public class Validador_solicitud
         if (valor is int intVal)
             return intVal > max;
         return false;
+    }
+
+    /// <summary>
+    /// Evaluador FORMATO_RANGO_MIN: dispara si el valor numerico es
+    /// estrictamente menor que el minimo indicado en Parametro1.
+    /// Complemento simetrico de FORMATO_RANGO_MAX.
+    /// </summary>
+    private bool EvalRangoMin(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor == null) return false;
+        if (!decimal.TryParse(valor.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var num)) return false;
+        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out var min)) return false;
+        return num < min;
     }
 
     /// <summary>
@@ -477,48 +480,16 @@ public class Validador_solicitud
     // Cada Eval* devuelve true si la regla DISPARA (es decir, hay error).
     // =========================================================================
 
-    // --- Numerico: complementos de RANGO_MAX ---
-    private bool EvalRangoMin(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor == null) return false;
-        if (!decimal.TryParse(valor.ToString(), System.Globalization.NumberStyles.Any,
-            System.Globalization.CultureInfo.InvariantCulture, out var num)) return false;
-        if (!decimal.TryParse(regla.Parametro1, System.Globalization.NumberStyles.Any,
-            System.Globalization.CultureInfo.InvariantCulture, out var min)) return false;
-        return num < min;
-    }
-
-    private bool EvalRango(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor == null) return false;
-        if (!decimal.TryParse(valor.ToString(), System.Globalization.NumberStyles.Any,
-            System.Globalization.CultureInfo.InvariantCulture, out var num)) return false;
-        if (!decimal.TryParse(regla.Parametro1, System.Globalization.NumberStyles.Any,
-            System.Globalization.CultureInfo.InvariantCulture, out var min)) return false;
-        if (!decimal.TryParse(regla.Parametro2, System.Globalization.NumberStyles.Any,
-            System.Globalization.CultureInfo.InvariantCulture, out var max)) return false;
-        return num < min || num > max;
-    }
-
-    // --- Texto: longitud min / exacta ---
-    private bool EvalLongitudMin(ReglaValidacion regla, Solicitud s)
+    // --- Texto: longitud minima ---
+    private bool EvalLongitudMinima(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s)?.ToString() ?? string.Empty;
         if (!int.TryParse(regla.Parametro1, out var min)) return false;
         return valor.Length < min;
     }
 
-    private bool EvalLongitudExacta(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString() ?? string.Empty;
-        if (!int.TryParse(regla.Parametro1, out var len)) return false;
-        return valor.Length != len;
-    }
-
-    // --- Texto: contiene ---
-    private bool EvalContiene(ReglaValidacion regla, Solicitud s)
+    // --- Texto: contiene subcadena ---
+    private bool EvalCampoContiene(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
         var sub = regla.Parametro1;
@@ -551,15 +522,6 @@ public class Validador_solicitud
         if (valorThis is not DateTime f1 || valorRef is not DateTime f2) return false;
         // Dispara si esta fecha NO es estrictamente posterior a la referencia
         return f1 <= f2;
-    }
-
-    // --- Comparaciones: complementos ---
-    private bool EvalCompararCampoDistinto(ReglaValidacion regla, Solicitud s)
-    {
-        var v1 = ObtenerValor(regla.CampoRuta, s)?.ToString() ?? string.Empty;
-        var v2 = ObtenerValor(regla.Parametro1 ?? string.Empty, s)?.ToString() ?? string.Empty;
-        // Dispara si los dos valores SON iguales (la regla pide que sean distintos)
-        return string.Equals(v1.Trim(), v2.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     private object? ObtenerValor(string campoRuta, Solicitud s)

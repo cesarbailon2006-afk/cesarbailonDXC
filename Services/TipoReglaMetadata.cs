@@ -302,12 +302,11 @@ public static class TipoReglaMetadata
         },
 
         // =========================================================
-        // NUEVOS TIPOS (paquete completo) - Lira_pruebas
-        // Simetrias y complementos de los existentes para que el manager
-        // pueda expresar mas casos sin pedir desarrollo.
+        // EXTRAS de Lira_pruebas (no estan en main).
+        // Se conservan porque cubren casos que main no cubre directamente.
         // =========================================================
 
-        // --- Numerico: complementos de RANGO_MAX ---
+        // --- Numerico: complemento simetrico de RANGO_MAX ---
         ["FORMATO_RANGO_MIN"] = new()
         {
             TipoValidacion = "FORMATO_RANGO_MIN",
@@ -320,25 +319,10 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "Ej: 0.5"
         },
 
-        ["FORMATO_RANGO"] = new()
+        // --- Texto: longitud minima ---
+        ["FORMATO_LONGITUD_MINIMA"] = new()
         {
-            TipoValidacion = "FORMATO_RANGO",
-            EtiquetaHumana = "Valor en rango (min-max)",
-            Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "El valor numerico debe estar entre minimo y maximo (ambos inclusive).",
-            Ejemplo = "Ej: AmountInHours entre 0.5 y 24",
-            UsaParametro1 = true,
-            UsaParametro2 = true,
-            EtiquetaP1 = "Valor minimo",
-            EtiquetaP2 = "Valor maximo",
-            PlaceholderP1 = "Ej: 0.5",
-            PlaceholderP2 = "Ej: 24"
-        },
-
-        // --- Texto: complementos de LONGITUD_MAX ---
-        ["FORMATO_LONGITUD_MIN"] = new()
-        {
-            TipoValidacion = "FORMATO_LONGITUD_MIN",
+            TipoValidacion = "FORMATO_LONGITUD_MINIMA",
             EtiquetaHumana = "Longitud minima de texto",
             Categoria = GrupoFormatoTexto,
             DescripcionAyuda = "El texto debe tener al menos N caracteres.",
@@ -348,22 +332,10 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "Ej: 3"
         },
 
-        ["FORMATO_LONGITUD_EXACTA"] = new()
-        {
-            TipoValidacion = "FORMATO_LONGITUD_EXACTA",
-            EtiquetaHumana = "Longitud exacta de texto",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "El texto debe tener exactamente N caracteres.",
-            Ejemplo = "Ej: codigo postal con 5 digitos",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Longitud exacta (caracteres)",
-            PlaceholderP1 = "Ej: 5"
-        },
-
         // --- Texto: contiene ---
-        ["FORMATO_CONTIENE"] = new()
+        ["FORMATO_CAMPO_CONTIENE"] = new()
         {
-            TipoValidacion = "FORMATO_CONTIENE",
+            TipoValidacion = "FORMATO_CAMPO_CONTIENE",
             EtiquetaHumana = "Contiene subcadena",
             Categoria = GrupoFormatoTexto,
             DescripcionAyuda = "El texto debe contener la subcadena en cualquier posicion.",
@@ -409,21 +381,6 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "detalles.FechaInicio",
             Nivel = NivelSeguridadEdicion.Peligroso,
             Advertencia = "Este parametro es un nombre interno del modelo de Solicitud. Si lo cambias a un campo que no existe, la regla quedara deshabilitada en silencio."
-        },
-
-        // --- Comparaciones: complementos ---
-        ["COMPARAR_CAMPO_DISTINTO"] = new()
-        {
-            TipoValidacion = "COMPARAR_CAMPO_DISTINTO",
-            EtiquetaHumana = "Dos campos NO deben coincidir",
-            Categoria = GrupoComparacion,
-            DescripcionAyuda = "El valor del CampoRuta y el valor del campo de referencia deben ser distintos.",
-            Ejemplo = "Ej: CodigoCliente != CodigoEmpleado",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Campo de referencia (CampoRuta exacto)",
-            PlaceholderP1 = "Empleado.IdEmpleado",
-            Nivel = NivelSeguridadEdicion.Peligroso,
-            Advertencia = "Si el campo de referencia no existe, la regla queda silenciosamente desactivada."
         }
     };
 
