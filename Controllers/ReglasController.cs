@@ -605,7 +605,25 @@ namespace ProyectoExcel.Controllers
             return null;
         }
 
-       
+        // ANTI-ZOMBIE: rechaza reglas con TipoValidacion no registrado en
+        // TipoReglaMetadata. Sin esto, una regla con tipo desconocido se
+        // guarda en BD pero el switch del Validador la ignora (regla zombie:
+        // visible en admin pero sin efecto en runtime).
+        private enum AmbitoRegla { General, Categoria, Comentario }
+
+        private string? ValidarTipoConocido(string? tipo, AmbitoRegla ambito)
+        {
+            var (esValido, tiposDisponibles) = ambito switch
+            {
+                AmbitoRegla.General => (TipoReglaMetadata.EsTipoGeneralValido(tipo), TipoReglaMetadata.TiposGenerales),
+                AmbitoRegla.Categoria => (TipoReglaMetadata.EsTipoCategoriaValido(tipo), TipoReglaMetadata.TiposCategoria),
+                AmbitoRegla.Comentario => (TipoReglaMetadata.EsTipoComentarioValido(tipo), TipoReglaMetadata.TiposComentario),
+                _ => (false, Enumerable.Empty<string>())
+            };
+            if (esValido) return null;
+            return $"Tipo de validacion '{tipo}' no esta registrado. Tipos disponibles: {string.Join(", ", tiposDisponibles)}.";
+        }
+
         // Genera un codigo unico para la duplicacion incrementando un contador
         // en el sufijo "-COPY-N":
         //   "REG-001"        -> "REG-001-COPY"
