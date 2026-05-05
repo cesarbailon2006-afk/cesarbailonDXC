@@ -156,23 +156,14 @@ public class Validador_solicitud
                 // ========================================================
                 "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
                 "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
-
-                // Eliminar fecha 
-                "FORMATO_FECHA_FUTURA_DIAS" => EvalFechaFuturaDias(regla, s),
-
                 "FORMATO_FECHA_MINIMA" => EvalFechaMinima(regla, s),
                 "FORMATO_FECHA_MAXIMA" => EvalFechaMaxima(regla, s),
-
-                //Eliminar fecha_pasada
-                "FORMATO_FECHA_PASADA" => EvalFechaPasada(regla, s),
-
                 "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
                 "FORMATO_FECHA_POSTERIOR_A_CAMPO" => EvalFechaPosteriorACampo(regla, s),
 
                 // ========================================================
                 // COMPARACIONES ENTRE CAMPOS
                 // ========================================================
-                // Ver los evaluadores dentro 
                 "COMPARAR_CAMPO" => EvalCompararCampo(regla, s),
 
                 _ => false
@@ -449,16 +440,6 @@ public class Validador_solicitud
         return fecha.Value <= referencia;
     }
 
-    private bool EvalFechaFuturaDias(ReglaValidacion regla, Solicitud s)
-    {
-        var fecha = ObtenerFecha(regla.CampoRuta, s);
-        if (fecha == null || fecha.Value == DateTime.MinValue)
-            return false;
-        if (!int.TryParse(regla.Parametro1, out int dias))
-            return false;
-        return fecha.Value > DateTime.Now.AddDays(dias);
-    }
-
     private bool EvalFechaMinima(ReglaValidacion regla, Solicitud s)
     {
         var fecha = ObtenerFecha(regla.CampoRuta, s);
@@ -510,14 +491,6 @@ public class Validador_solicitud
         if (!DateTime.TryParse(regla.Parametro1, System.Globalization.CultureInfo.InvariantCulture,
             System.Globalization.DateTimeStyles.None, out var topeMax)) return false;
         return fecha.Date > topeMax.Date;
-    }
-
-    private bool EvalFechaPasada(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is not DateTime fecha) return false;
-        // Dispara si la fecha es hoy o futura (no es estrictamente pasada)
-        return fecha.Date >= DateTime.Today;
     }
 
     private bool EvalFechaPosteriorACampo(ReglaValidacion regla, Solicitud s)

@@ -12,13 +12,13 @@ método y volver a registrarlo en el switch + en `TipoReglaMetadata.Generales`.
 | Fecha | Acción | Tipos afectados |
 |---|---|---|
 | Paso B (commit `78ea6ed`) | eliminados | `OBLIGATORIO_*`, `FORMATO_EMAIL`, `FORMATO_ENTERO_POSITIVO`, `FORMATO_ESTADO_VALIDO`, `FORMATO_REGEX`, `FORMATO_CONTIENE_ESPACIO`, `SUBTIPO_VALIDO`, `FORMATO_PREFIJO`, `FORMATO_SUFIJO`, `FORMATO_NO_CONTIENE`, `FORMATO_MAYUSCULAS`, `FORMATO_ALFANUMERICO`, `FORMATO_SIN_ESPACIOS`, `FORMATO_VALOR_DISTINTO`, `FORMATO_NO_EN_LISTA` |
-| Paso final (este commit) | eliminados | `FORMATO_RANGO`, `FORMATO_LONGITUD_EXACTA`, `COMPARAR_CAMPO_DISTINTO` |
-| Paso final (este commit) | renombrados | `FORMATO_LONGITUD_MIN` → `FORMATO_LONGITUD_MINIMA`, `FORMATO_CONTIENE` → `FORMATO_CAMPO_CONTIENE` (alinear con main) |
+| Reduccion 19→17 (commit `1d93d4c`) | eliminados | `FORMATO_RANGO`, `FORMATO_LONGITUD_EXACTA`, `COMPARAR_CAMPO_DISTINTO` |
+| Reduccion 19→17 (commit `1d93d4c`) | renombrados | `FORMATO_LONGITUD_MIN` → `FORMATO_LONGITUD_MINIMA`, `FORMATO_CONTIENE` → `FORMATO_CAMPO_CONTIENE` (alinear con main) |
+| Reduccion 17→17 (este commit) | eliminados | `FORMATO_FECHA_PASADA`, `FORMATO_FECHA_FUTURA_DIAS` |
 
-Tras estos cambios el catálogo general queda con **19 evaluadores**: 13 alineados
-1:1 con main + 6 extras propios de Lira_pruebas (`FORMATO_RANGO_MIN`,
-`FORMATO_SOLO_DIGITOS`, `FORMATO_FECHA_PASADA`, `FORMATO_FECHA_FUTURA_DIAS`,
-`FORMATO_FECHA_POSTERIOR_A_CAMPO`, `COMPARAR_CAMPO`).
+Tras estos cambios el catálogo general queda con **17 evaluadores**: 13 alineados
+1:1 con main + 4 extras propios de Lira_pruebas (`FORMATO_RANGO_MIN`,
+`FORMATO_SOLO_DIGITOS`, `FORMATO_FECHA_POSTERIOR_A_CAMPO`, `COMPARAR_CAMPO`).
 
 ---
 
@@ -73,10 +73,50 @@ private bool EvalCompararCampoDistinto(ReglaValidacion regla, Solicitud s)
 }
 ```
 
-**Reemplazo**: `COMPARAR_CAMPO` con operador `DISTINTO` (si Param2 puede ser un
-path a otro campo). En la implementación actual del operador, Param2 se compara
-literalmente como string; para comparar contra otro campo habría que extender el
-parseo de Param2 para detectar paths.
+### `FORMATO_FECHA_PASADA`
+
+Disparaba si la fecha era hoy o futura (es decir, NO era estrictamente pasada).
+
+```csharp
+private bool EvalFechaPasada(ReglaValidacion regla, Solicitud s)
+{
+    var valor = ObtenerValor(regla.CampoRuta, s);
+    if (valor is not DateTime fecha) return false;
+    // Dispara si la fecha es hoy o futura (no es estrictamente pasada)
+    return fecha.Date >= DateTime.Today;
+}
+```
+
+**Reemplazo**: `COMPARAR_CAMPO` con operador `MENOR` y `Parametro2` = una fecha
+cercana a hoy (no perfecto, requiere actualizar la regla cada cierto tiempo).
+Alternativa más limpia si vuelve a hacer falta: reactivar el evaluador propio,
+no es complicado.
+
+### `FORMATO_FECHA_FUTURA_DIAS`
+
+Disparaba si la fecha estaba a más de N días en el futuro.
+
+```csharp
+private bool EvalFechaFuturaDias(ReglaValidacion regla, Solicitud s)
+{
+    var fecha = ObtenerFecha(regla.CampoRuta, s);
+    if (fecha == null || fecha.Value == DateTime.MinValue)
+        return false;
+    if (!int.TryParse(regla.Parametro1, out int dias))
+        return false;
+    return fecha.Value > DateTime.Now.AddDays(dias);
+}
+```
+
+**Reemplazo**: no hay equivalente directo en COMPARAR_CAMPO porque Param2 no
+admite expresiones dinámicas (`Now.AddDays(N)`). Si vuelve a hacer falta,
+reactivar el evaluador propio.
+
+**(Continuación de `COMPARAR_CAMPO_DISTINTO` arriba)**: `COMPARAR_CAMPO` con
+operador `DISTINTO` (si Param2 puede ser un path a otro campo). En la
+implementación actual del operador, Param2 se compara literalmente como string;
+para comparar contra otro campo habría que extender el parseo de Param2 para
+detectar paths.
 
 ### Evaluadores eliminados en Paso B
 

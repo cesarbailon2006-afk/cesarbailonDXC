@@ -206,18 +206,6 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "Ej: 250"
         },
 
-        ["FORMATO_FECHA_FUTURA_DIAS"] = new()
-        {
-            TipoValidacion = "FORMATO_FECHA_FUTURA_DIAS",
-            EtiquetaHumana = "Fecha futura limitada a N dias",
-            Categoria = GrupoFechas,
-            DescripcionAyuda = "Dispara si la fecha esta a mas de N dias en el futuro.",
-            Ejemplo = "Ej: solicitud no mas de 30 dias en el futuro.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Dias maximos en el futuro",
-            PlaceholderP1 = "Ej: 30"
-        },
-
         ["FORMATO_FECHA_MINIMA"] = new()
         {
             TipoValidacion = "FORMATO_FECHA_MINIMA",
@@ -358,15 +346,6 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "2026-12-31",
             Nivel = NivelSeguridadEdicion.Precaucion,
             Advertencia = "Usa formato ISO (YYYY-MM-DD). Un formato invalido deja pasar todas las fechas sin validar."
-        },
-
-        ["FORMATO_FECHA_PASADA"] = new()
-        {
-            TipoValidacion = "FORMATO_FECHA_PASADA",
-            EtiquetaHumana = "Fecha en el pasado",
-            Categoria = GrupoFechas,
-            DescripcionAyuda = "La fecha debe ser anterior a hoy.",
-            Ejemplo = "Ej: fecha de ejecucion ya realizada"
         },
 
         ["FORMATO_FECHA_POSTERIOR_A_CAMPO"] = new()
