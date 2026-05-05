@@ -24,8 +24,11 @@
         new { Id = "FORMATO_FECHA_MENOR_QUE",      Nombre = "Fecha menor que (<)",   Desc = "Asegura que la fecha elegida sea mas antigua que una fecha de referencia.",                TipoDato = "fecha"  },
         new { Id = "FORMATO_FECHA_MAYOR_QUE",      Nombre = "Fecha mayor que (>)",   Desc = "Asegura que la fecha elegida sea mas reciente que una fecha de referencia.",               TipoDato = "fecha"  },
 
-        new { Id = "FORMATO_VALOR_IGUAL",          Nombre = "Valor exacto",          Desc = "Obliga a que el contenido coincida al 100% con la palabra o numero que escribas.",        TipoDato = "todos"  },
-        new { Id = "COMPARAR_CAMPO",               Nombre = "Comparacion generica", Desc = "Comparador con operadores (=, <, >, IN, contiene, empieza/termina con). Reemplaza muchas reglas especificas.", TipoDato = "todos"  }
+        new { Id = "FORMATO_VALOR_IGUAL",          Nombre = "Valor exacto",          Desc = "Obliga a que el contenido coincida al 100% con la palabra o numero que escribas.",        TipoDato = "todos"  }
+        // COMPARAR_CAMPO eliminado temporalmente del wizard. Su definicion (con
+        // los 11 operadores y el hint dinamico) vive en EvaluadoresEliminados.md
+        // por si hay que reactivarlo. Ver el commit anterior para el resto del
+        // codigo (switch del Validador + entrada en TipoReglaMetadata).
     };
 }
 
@@ -121,8 +124,6 @@
                Patron heredado de Osman: un <div> oculto + disabled por cada
                tipo. Solo se habilita el del tipo elegido en paso 1, asi el
                form solo envia los Parametro1/Parametro2 correctos.
-               Para COMPARAR_CAMPO: dropdown con OpcionesP1 + hint dinamico
-               de Parametro2 segun el operador (ver JS abajo).
                =============================================================== *@
             <div id="wizParamsContainer" class="mb-3">
               @foreach (var tipo in tiposDisponibles)
@@ -187,15 +188,6 @@
                                              placeholder="@info.PlaceholderP2" disabled />
                                   }
 
-                                  @* Hint contextual solo para COMPARAR_CAMPO: cambia el placeholder
-                                     y la pista segun el operador elegido en Parametro1. *@
-                                  @if (tipo.Id == "COMPARAR_CAMPO")
-                                  {
-                                      <div class="form-text mt-1" id="wizCompararHint">
-                                          <i class="bi bi-lightbulb me-1"></i>
-                                          <span class="hint-text">Selecciona primero un operador para ver el formato esperado.</span>
-                                      </div>
-                                  }
                               </div>
                           }
 
@@ -283,47 +275,6 @@
         ];
 
         // ============================================================
-        // Hints dinamicos para COMPARAR_CAMPO. Cuando el manager elige
-        // un operador en el dropdown de Parametro1, ajustamos el
-        // placeholder de Parametro2 y el texto de ayuda para que el
-        // formato esperado quede claro (numero / lista con | / texto).
-        // ============================================================
-        const compararHints = {
-            'IGUAL':        { placeholder: 'Ej: APPROVED, 12, true',                hint: 'Comparacion exacta (case-insensitive). Texto, numero o booleano.' },
-            'DISTINTO':     { placeholder: 'Ej: CANCELLED, 0',                      hint: 'Dispara si el valor coincide con esto.' },
-            'MAYOR':        { placeholder: 'Ej: 12, 24.5, 2026-01-01',              hint: 'Numero (con punto decimal) o fecha ISO YYYY-MM-DD.' },
-            'MENOR':        { placeholder: 'Ej: 0, 8.5, 2025-12-31',                hint: 'Numero o fecha ISO. Dispara si el valor es menor.' },
-            'MAYOR_IGUAL':  { placeholder: 'Ej: 1, 18, 2026-01-01',                 hint: 'Numero o fecha ISO. Dispara si el valor es >= a esto.' },
-            'MENOR_IGUAL':  { placeholder: 'Ej: 24, 99, 2026-12-31',                hint: 'Numero o fecha ISO. Dispara si el valor es <= a esto.' },
-            'EN_LISTA':     { placeholder: 'Ej: APPROVED|REJECTED|PENDING',         hint: 'Lista separada por | (pipe). Dispara si el valor SI esta en la lista.' },
-            'NO_EN_LISTA':  { placeholder: 'Ej: APPROVED|CANCELLED|REJECTED',       hint: 'Lista separada por | (pipe). Dispara si el valor NO esta en la lista (estados validos).' },
-            'EMPIEZA_CON':  { placeholder: 'Ej: WBS-, ES1-, http://',               hint: 'Prefijo que el valor debe NO tener (la regla salta si lo tiene).' },
-            'TERMINA_CON':  { placeholder: 'Ej: .pdf, @@dxc.com, _final',           hint: 'Sufijo que el valor debe NO tener (la regla salta si lo tiene).' },
-            'CONTIENE':     { placeholder: 'Ej: urgente, @@gmail.com, TBD',         hint: 'Subcadena que el valor debe NO contener (la regla salta si la contiene).' }
-        };
-
-        const aplicarHintComparar = (operador) => {
-            const block   = wiz.querySelector('.wiz-params-block[data-tipo="COMPARAR_CAMPO"]');
-            if (!block) return;
-            const valorIn = block.querySelector('input[name="Parametro2"]');
-            const hintEl  = block.querySelector('#wizCompararHint .hint-text');
-            const meta    = compararHints[operador];
-            if (meta) {
-                if (valorIn) valorIn.placeholder = meta.placeholder;
-                if (hintEl)  hintEl.textContent  = meta.hint;
-            } else {
-                if (valorIn) valorIn.placeholder = 'Ej: 12  o  APPROVED|REJECTED  para EN_LISTA';
-                if (hintEl)  hintEl.textContent  = 'Selecciona primero un operador para ver el formato esperado.';
-            }
-        };
-
-        // Wire up del select de operador para COMPARAR_CAMPO (una sola vez).
-        const opSelect = wiz.querySelector('.wiz-params-block[data-tipo="COMPARAR_CAMPO"] select[name="Parametro1"]');
-        if (opSelect) {
-            opSelect.addEventListener('change', () => aplicarHintComparar(opSelect.value));
-        }
-
-        // ============================================================
         // PASO 1: al elegir tipo, filtrar campos del paso 2 + activar
         // el bloque de parametros del paso 3 correspondiente.
         // ============================================================
@@ -364,9 +315,6 @@
                         inp.disabled = !matches;
                     });
                 });
-
-                // 3) Reset del hint de COMPARAR_CAMPO si toca ese tipo.
-                if (tipoElegido === 'COMPARAR_CAMPO') aplicarHintComparar('');
             });
         });
 
@@ -416,7 +364,6 @@
                     if (inp.tagName === 'SELECT') inp.selectedIndex = 0;
                 });
             });
-            aplicarHintComparar('');
             step = 1;
             btnNext.disabled = true;
             renderStep();
