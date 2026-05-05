@@ -143,7 +143,9 @@ public class Validador_solicitud
 
                 // Posible rango innecesario ya existiendo los dos anteriores
                 "FORMATO_RANGO" => EvalRango(regla, s),
+
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
+
                 "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
 
                 // ========================================================
