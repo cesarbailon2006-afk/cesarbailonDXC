@@ -232,36 +232,10 @@ public static class TipoReglaMetadata
             Advertencia = "Este parametro es un nombre interno del modelo de Solicitud. Si lo cambias a un campo que no existe, la regla quedara deshabilitada en silencio."
         },
 
-        ["COMPARAR_CAMPO"] = new()
-        {
-            TipoValidacion = "COMPARAR_CAMPO",
-            EtiquetaHumana = "Comparacion generica (>, <, =, IN, etc.)",
-            Categoria = GrupoComparacion,
-            DescripcionAyuda = "Compara CampoRuta contra un valor con el operador elegido. Dispara cuando la condicion se cumple.",
-            Ejemplo = "Ej: AmountInHours > 12.",
-            UsaParametro1 = true,
-            UsaParametro2 = true,
-            EtiquetaP1 = "Operador",
-            EtiquetaP2 = "Valor a comparar",
-            PlaceholderP1 = "Selecciona operador",
-            PlaceholderP2 = "Ej: 12  o  APPROVED|REJECTED  para EN_LISTA",
-            OpcionesP1 = new[]
-            {
-                new OpcionParametro("IGUAL",       "= (igual)"),
-                new OpcionParametro("DISTINTO",    "!= (distinto)"),
-                new OpcionParametro("MAYOR",       "> (mayor)"),
-                new OpcionParametro("MENOR",       "< (menor)"),
-                new OpcionParametro("MAYOR_IGUAL", ">= (mayor o igual)"),
-                new OpcionParametro("MENOR_IGUAL", "<= (menor o igual)"),
-                new OpcionParametro("EN_LISTA",     "IN (en lista, separar con |)"),
-                new OpcionParametro("NO_EN_LISTA",  "NOT IN (NO esta en la lista, separar con |)"),
-                new OpcionParametro("EMPIEZA_CON",  "STARTSWITH (empieza con)"),
-                new OpcionParametro("TERMINA_CON",  "ENDSWITH (termina con)"),
-                new OpcionParametro("CONTIENE",     "CONTAINS (contiene)")
-            },
-            Nivel = NivelSeguridadEdicion.Precaucion,
-            Advertencia = "Compara el valor de CampoRuta contra Valor usando el operador elegido. La regla DISPARA cuando la condicion se cumple (describe el caso de error). Si CampoRuta apunta a un campo inexistente, la regla queda silenciosamente desactivada."
-        },
+        // COMPARAR_CAMPO eliminado temporalmente. La definicion completa
+        // (con OpcionesP1 de 11 operadores) esta en EvaluadoresEliminados.md
+        // por si hay que reactivarlo. Si vuelve, restaurar tambien la entrada
+        // en el switch del Validador y la tarjeta en _WizardCrearGeneral.cshtml.
 
         // =========================================================
         // EXTRAS de Lira_pruebas (no estan en main).
@@ -448,59 +422,9 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "Ej: 8"
         },
 
-        ["AMOUNT_RANGO_HORAS"] = new()
-        {
-            TipoValidacion = "AMOUNT_RANGO_HORAS",
-            EtiquetaHumana = "Horas en rango (min-max)",
-            Categoria = GrupoCategoriaImporte,
-            DescripcionAyuda = "AmountInHours debe estar entre minimo y maximo para esta categoria.",
-            Ejemplo = "Ej: jornada estandar entre 4 y 12 horas",
-            UsaParametro1 = true,
-            UsaParametro2 = true,
-            EtiquetaP1 = "Horas minimas",
-            EtiquetaP2 = "Horas maximas",
-            PlaceholderP1 = "Ej: 4",
-            PlaceholderP2 = "Ej: 12"
-        },
-
-        ["FECHA_NO_FIN_SEMANA"] = new()
-        {
-            TipoValidacion = "FECHA_NO_FIN_SEMANA",
-            EtiquetaHumana = "Fecha no puede ser fin de semana",
-            Categoria = GrupoCategoriaFecha,
-            DescripcionAyuda = "La fecha de inicio no debe caer en sabado ni domingo (independiente de festivos).",
-            Ejemplo = "Ej: jornada laboral en dia habil"
-        },
-
-        ["REQUIERE_COMENTARIO"] = new()
-        {
-            TipoValidacion = "REQUIERE_COMENTARIO",
-            EtiquetaHumana = "Requiere comentario (no vacio)",
-            Categoria = GrupoCategoriaImporte,
-            DescripcionAyuda = "El campo CommentsNotes debe tener contenido. Util para categorias que requieren justificacion.",
-            Ejemplo = "Ej: HORAS_EXTRAS requiere justificacion"
-        },
-
-        ["REQUIERE_COMENTARIO_LONGITUD"] = new()
-        {
-            TipoValidacion = "REQUIERE_COMENTARIO_LONGITUD",
-            EtiquetaHumana = "Requiere comentario con longitud minima",
-            Categoria = GrupoCategoriaImporte,
-            DescripcionAyuda = "El campo CommentsNotes debe tener al menos N caracteres. Evita justificaciones triviales.",
-            Ejemplo = "Ej: justificacion >= 20 caracteres",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Longitud minima del comentario",
-            PlaceholderP1 = "Ej: 20"
-        },
-
-        ["HORA_FIN_OBLIGATORIA"] = new()
-        {
-            TipoValidacion = "HORA_FIN_OBLIGATORIA",
-            EtiquetaHumana = "Hora de fin obligatoria",
-            Categoria = GrupoCategoriaHora,
-            DescripcionAyuda = "Las solicitudes de esta categoria deben tener una hora de fin definida. Util para guardias o turnos especificos.",
-            Ejemplo = "Ej: GUARDIA requiere hora de fin"
-        }
+        // ELIMINADOS — implementacion preservada en EvaluadoresEliminados.md:
+        //   AMOUNT_RANGO_HORAS, FECHA_NO_FIN_SEMANA, REQUIERE_COMENTARIO,
+        //   REQUIERE_COMENTARIO_LONGITUD, HORA_FIN_OBLIGATORIA
     };
 
     // =========================================================

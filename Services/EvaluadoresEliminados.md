@@ -15,7 +15,9 @@ método y volver a registrarlo en el switch + en `TipoReglaMetadata.Generales`.
 | Reduccion 19→17 (commit `1d93d4c`) | eliminados | `FORMATO_RANGO`, `FORMATO_LONGITUD_EXACTA`, `COMPARAR_CAMPO_DISTINTO` |
 | Reduccion 19→17 (commit `1d93d4c`) | renombrados | `FORMATO_LONGITUD_MIN` → `FORMATO_LONGITUD_MINIMA`, `FORMATO_CONTIENE` → `FORMATO_CAMPO_CONTIENE` (alinear con main) |
 | Reduccion 17→15 (commit `f088e13`) | eliminados | `FORMATO_FECHA_PASADA`, `FORMATO_FECHA_FUTURA_DIAS` |
-| Reduccion 15→11 (este commit) | eliminados | `FORMATO_RANGO_MAX`, `FORMATO_RANGO_MIN`, `FORMATO_FECHA_MINIMA`, `FORMATO_FECHA_MAXIMA` (par redundante con `NUMERO_MENOR_QUE`/`NUMERO_MAYOR_QUE`/`FECHA_MENOR_QUE`/`FECHA_MAYOR_QUE`) |
+| Reduccion 15→11 (commit `0a3f5f9`) | eliminados | `FORMATO_RANGO_MAX`, `FORMATO_RANGO_MIN`, `FORMATO_FECHA_MINIMA`, `FORMATO_FECHA_MAXIMA` (par redundante con `NUMERO_MENOR_QUE`/`NUMERO_MAYOR_QUE`/`FECHA_MENOR_QUE`/`FECHA_MAYOR_QUE`) |
+| General — eliminado temporal | eliminado | `COMPARAR_CAMPO` (recuperable; ver implementacion abajo) |
+| Categoria — limpieza extras | eliminados | `AMOUNT_RANGO_HORAS`, `FECHA_NO_FIN_SEMANA`, `REQUIERE_COMENTARIO`, `REQUIERE_COMENTARIO_LONGITUD`, `HORA_FIN_OBLIGATORIA` (se conserva `AMOUNT_MIN_HORAS`) |
 
 Tras estos cambios el catálogo general queda con **13 evaluadores**: 11 alineados
 con main + 2 extras propios de Lira_pruebas (`FORMATO_FECHA_POSTERIOR_A_CAMPO`,
@@ -236,6 +238,181 @@ En commit `2fb1ac3` se eliminaron también los aliases legacy del switch:
 Si quedan reglas en BD con esos tipos, ahora son zombies funcionales (caen al
 `_ => false`). Para limpiarlas manualmente o migrarlas a equivalentes, ver
 `SQL/MigrarTiposValidacion_NumeroFecha.sql` y `SQL/LimpiarTiposObsoletos.sql`.
+
+---
+
+## Implementación — `COMPARAR_CAMPO` (general, removido temporalmente)
+
+Comparador genérico parametrizable. Lee el valor del campo apuntado por
+`CampoRuta` y lo compara contra `Parametro2` usando el operador en `Parametro1`
+(IGUAL, DISTINTO, MAYOR, MENOR, MAYOR_IGUAL, MENOR_IGUAL, EN_LISTA, NO_EN_LISTA,
+EMPIEZA_CON, TERMINA_CON, CONTIENE). La regla DISPARA si la condición se cumple
+(es decir, el manager describe el caso de error).
+
+```csharp
+private bool EvalCompararCampo(ReglaValidacion regla, Solicitud s)
+{
+    var valor = ObtenerValor(regla.CampoRuta, s);
+    var operador = (regla.Parametro1 ?? string.Empty).Trim().ToUpperInvariant();
+    var valorComparar = regla.Parametro2 ?? string.Empty;
+
+    if (string.IsNullOrEmpty(operador)) return false;
+
+    var valorStr = valor?.ToString() ?? string.Empty;
+
+    return operador switch
+    {
+        "IGUAL"        => CompararIgualdad(valor, valorComparar, esIgual: true),
+        "DISTINTO"     => CompararIgualdad(valor, valorComparar, esIgual: false),
+        "MAYOR"        => CompararNumerico(valor, valorComparar, (a, b) => a > b),
+        "MENOR"        => CompararNumerico(valor, valorComparar, (a, b) => a < b),
+        "MAYOR_IGUAL"  => CompararNumerico(valor, valorComparar, (a, b) => a >= b),
+        "MENOR_IGUAL"  => CompararNumerico(valor, valorComparar, (a, b) => a <= b),
+        "EN_LISTA"     => valorComparar
+            .Split('|', StringSplitOptions.RemoveEmptyEntries)
+            .Any(v => string.Equals(v.Trim(), valorStr, StringComparison.OrdinalIgnoreCase)),
+        "NO_EN_LISTA"  => !valorComparar
+            .Split('|', StringSplitOptions.RemoveEmptyEntries)
+            .Any(v => string.Equals(v.Trim(), valorStr, StringComparison.OrdinalIgnoreCase)),
+        "EMPIEZA_CON"  => valorStr.StartsWith(valorComparar, StringComparison.OrdinalIgnoreCase),
+        "TERMINA_CON"  => valorStr.EndsWith(valorComparar, StringComparison.OrdinalIgnoreCase),
+        "CONTIENE"     => valorStr.Contains(valorComparar, StringComparison.OrdinalIgnoreCase),
+        _ => false
+    };
+}
+
+private static bool CompararIgualdad(object? valor, string valorComparar, bool esIgual)
+{
+    if (valor == null)
+        return esIgual ? string.IsNullOrEmpty(valorComparar) : !string.IsNullOrEmpty(valorComparar);
+
+    var izquierdo = valor.ToString() ?? string.Empty;
+    var iguales = string.Equals(izquierdo, valorComparar, StringComparison.OrdinalIgnoreCase);
+    return esIgual ? iguales : !iguales;
+}
+
+private static bool CompararNumerico(object? valor, string valorComparar, Func<decimal, decimal, bool> op)
+{
+    if (valor == null) return false;
+
+    // Caso especial: comparar fechas como número usando Ticks. Permite
+    // expresar reglas tipo "FechaInicio > 2026-01-01".
+    if (valor is DateTime dt)
+    {
+        if (!DateTime.TryParse(valorComparar, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fechaB))
+            return false;
+        return op(dt.Ticks, fechaB.Ticks);
+    }
+
+    if (!IntentarConvertirADecimal(valor, out var a)) return false;
+    if (!decimal.TryParse(valorComparar, NumberStyles.Any, CultureInfo.InvariantCulture, out var b)) return false;
+    return op(a, b);
+}
+
+private static bool IntentarConvertirADecimal(object valor, out decimal resultado)
+{
+    switch (valor)
+    {
+        case decimal d: resultado = d; return true;
+        case int i: resultado = i; return true;
+        case long l: resultado = l; return true;
+        case double dbl: resultado = (decimal)dbl; return true;
+        case float f: resultado = (decimal)f; return true;
+        case string str:
+            return decimal.TryParse(str, NumberStyles.Any, CultureInfo.InvariantCulture, out resultado);
+        default:
+            resultado = 0;
+            return false;
+    }
+}
+```
+
+**Cómo reactivar**: además de los pasos genéricos del final del documento, el
+wizard `_WizardCrearGeneral.cshtml` tenía bloque dedicado con dropdown de los 11
+operadores y hints contextuales para Parámetro 2 (`compararHints` JS object). Se
+puede recuperar del commit `b9c7304`.
+
+---
+
+## Implementación — categoría (5 evaluadores extras eliminados)
+
+Eliminados del switch de `EvaluarReglaCategoria` y del catálogo
+`TipoReglaMetadata.Categoria`. Se conserva `AMOUNT_MIN_HORAS`.
+
+### `AMOUNT_RANGO_HORAS`
+
+Disparaba si `AmountInHours` estaba fuera del rango `[Param1, Param2]`.
+
+```csharp
+private bool EvalCatAmountRangoHoras(ReglaCategoria regla, Solicitud s)
+{
+    var horas = s.detalles?.AmountInHours;
+    if (horas == null) return false;
+    if (!decimal.TryParse(regla.Parametro1, System.Globalization.NumberStyles.Any,
+        System.Globalization.CultureInfo.InvariantCulture, out var min)) return false;
+    if (!decimal.TryParse(regla.Parametro2, System.Globalization.NumberStyles.Any,
+        System.Globalization.CultureInfo.InvariantCulture, out var max)) return false;
+    return horas.Value < min || horas.Value > max;
+}
+```
+
+**Reemplazo**: combinar `AMOUNT_MIN_HORAS` (Param1=min) + `AMOUNT_MAX_HORAS`
+(Param1=max) como dos reglas separadas.
+
+### `FECHA_NO_FIN_SEMANA`
+
+Disparaba si `FechaInicio` cae en sábado o domingo.
+
+```csharp
+private bool EvalCatFechaNoFinSemana(Solicitud s)
+{
+    if (s.detalles?.FechaInicio == null) return false;
+    var dia = s.detalles.FechaInicio.Value.DayOfWeek;
+    return dia == DayOfWeek.Saturday || dia == DayOfWeek.Sunday;
+}
+```
+
+### `REQUIERE_COMENTARIO`
+
+Disparaba si `CommentsNotes` estaba vacío. Equivalente a la regla de comentario
+`COMMENT_OBLIGATORIO`, pero a nivel de categoría.
+
+```csharp
+private bool EvalCatRequiereComentario(Solicitud s)
+{
+    var comentario = s.detalles?.CommentsNotes;
+    return string.IsNullOrWhiteSpace(comentario);
+}
+```
+
+### `REQUIERE_COMENTARIO_LONGITUD`
+
+Disparaba si la longitud de `CommentsNotes` era menor que `Param1`.
+
+```csharp
+private bool EvalCatRequiereComentarioLongitud(ReglaCategoria regla, Solicitud s)
+{
+    var comentario = s.detalles?.CommentsNotes ?? string.Empty;
+    if (!int.TryParse(regla.Parametro1, out var min)) return false;
+    return comentario.Trim().Length < min;
+}
+```
+
+### `HORA_FIN_OBLIGATORIA`
+
+Disparaba si la hora de fin no está implícita (no hay `HoraInicio` o
+`AmountInHours` es nulo o ≤ 0).
+
+```csharp
+private bool EvalCatHoraFinObligatoria(Solicitud s)
+{
+    // Hora de fin se infiere de HoraInicio + AmountInHours; consideramos
+    // que "tiene hora fin" cuando ambos campos estan presentes.
+    var horaInicio = s.detalles?.HoraInicio;
+    var horas = s.detalles?.AmountInHours;
+    return horaInicio == null || horas == null || horas.Value <= 0;
+}
+```
 
 ---
 
