@@ -156,16 +156,23 @@ public class Validador_solicitud
                 // ========================================================
                 "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
                 "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
+
+                // Eliminar fecha 
                 "FORMATO_FECHA_FUTURA_DIAS" => EvalFechaFuturaDias(regla, s),
+
                 "FORMATO_FECHA_MINIMA" => EvalFechaMinima(regla, s),
                 "FORMATO_FECHA_MAXIMA" => EvalFechaMaxima(regla, s),
+
+                //Eliminar fecha_pasada
                 "FORMATO_FECHA_PASADA" => EvalFechaPasada(regla, s),
+
                 "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
                 "FORMATO_FECHA_POSTERIOR_A_CAMPO" => EvalFechaPosteriorACampo(regla, s),
 
                 // ========================================================
                 // COMPARACIONES ENTRE CAMPOS
                 // ========================================================
+                // Ver los evaluadores dentro 
                 "COMPARAR_CAMPO" => EvalCompararCampo(regla, s),
 
                 _ => false
@@ -303,14 +310,12 @@ public class Validador_solicitud
             "MENOR"        => CompararNumerico(valor, valorComparar, (a, b) => a < b),
             "MAYOR_IGUAL"  => CompararNumerico(valor, valorComparar, (a, b) => a >= b),
             "MENOR_IGUAL"  => CompararNumerico(valor, valorComparar, (a, b) => a <= b),
+
+
             "EN_LISTA"     => valorComparar
                 .Split('|', StringSplitOptions.RemoveEmptyEntries)
                 .Any(v => string.Equals(v.Trim(), valorStr, StringComparison.OrdinalIgnoreCase)),
-            // NO_EN_LISTA es la negacion de EN_LISTA: dispara cuando el valor
-            // NO esta en la lista. Sirve para validar "valores aceptados"
-            // (la lista contiene los valores validos, la regla salta si el
-            // dato es uno desconocido). Sustituye al antiguo
-            // FORMATO_ESTADO_VALIDO eliminado en el Paso B.
+            
             "NO_EN_LISTA"  => !valorComparar
                 .Split('|', StringSplitOptions.RemoveEmptyEntries)
                 .Any(v => string.Equals(v.Trim(), valorStr, StringComparison.OrdinalIgnoreCase)),
