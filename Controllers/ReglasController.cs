@@ -344,9 +344,6 @@ namespace ProyectoExcel.Controllers
                     TipoReglaMetadata.PrefijoCodigoCategoria, existentes);
             }
 
-            var errorTipo = ValidarTipoConocido(regla.TipoValidacion, AmbitoRegla.Categoria);
-            if (errorTipo != null) return Resultado(false, "", errorTipo);
-
             var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
             regla.Parametro1 = p1;
@@ -595,8 +592,7 @@ namespace ProyectoExcel.Controllers
         }
 
         // Validaciones comunes a las 3 familias de reglas (codigo, severidad,
-        // tipo no vacio). El chequeo "tipo registrado" se hace aparte en
-        // ValidarTipoConocido segun el ambito.
+        // tipo no vacio).
         private string? ValidarReglaComun(string? codigo, string? severidad, string? tipo)
         {
             if (string.IsNullOrWhiteSpace(codigo)) return "El codigo es obligatorio.";
@@ -605,24 +601,11 @@ namespace ProyectoExcel.Controllers
             return null;
         }
 
-        // ANTI-ZOMBIE: rechaza reglas con TipoValidacion no registrado en
-        // TipoReglaMetadata. Sin esto, una regla con tipo desconocido se
-        // guarda en BD pero el switch del Validador la ignora (regla zombie:
-        // visible en admin pero sin efecto en runtime).
-        private enum AmbitoRegla { General, Categoria, Comentario }
-
-        private string? ValidarTipoConocido(string? tipo, AmbitoRegla ambito)
-        {
-            var (esValido, tiposDisponibles) = ambito switch
-            {
-                AmbitoRegla.General => (TipoReglaMetadata.EsTipoGeneralValido(tipo), TipoReglaMetadata.TiposGenerales),
-                AmbitoRegla.Categoria => (TipoReglaMetadata.EsTipoCategoriaValido(tipo), TipoReglaMetadata.TiposCategoria),
-                AmbitoRegla.Comentario => (TipoReglaMetadata.EsTipoComentarioValido(tipo), TipoReglaMetadata.TiposComentario),
-                _ => (false, Enumerable.Empty<string>())
-            };
-            if (esValido) return null;
-            return $"Tipo de validacion '{tipo}' no esta registrado. Tipos disponibles: {string.Join(", ", tiposDisponibles)}.";
-        }
+        // Anti-zombie eliminado temporalmente. Antes habia un enum AmbitoRegla
+        // y un metodo ValidarTipoConocido que rechazaba en los Crear* las
+        // reglas con TipoValidacion no registrado en TipoReglaMetadata. Si se
+        // necesita reactivar, recuperar la implementacion del git log (estaba
+        // antes de "Genera un codigo unico para la duplicacion...").
 
         // Genera un codigo unico para la duplicacion incrementando un contador
         // en el sufijo "-COPY-N":
