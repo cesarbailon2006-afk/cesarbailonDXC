@@ -543,7 +543,7 @@ namespace ProyectoExcel.Controllers
             return Resultado(false, "", "No se pudo duplicar la regla.");
         }
 
-       
+
 
         // =========================================================
         // Helpers
@@ -553,11 +553,6 @@ namespace ProyectoExcel.Controllers
         {
             var regla = await _reglaDAO.ObtenerPorIdAsync(id);
             if (regla == null) return (null, $"No existe la regla #{id}.");
-
-            var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
-            if (TipoReglaMetadata.EsBloqueada(regla.Codigo, info))
-                return (null, $"La regla {regla.Codigo} esta bloqueada y no puede modificarse desde la UI.");
-
             return (regla, null);
         }
 
@@ -565,28 +560,13 @@ namespace ProyectoExcel.Controllers
         {
             var regla = await _reglaCategoriaDAO.ObtenerPorIdAsync(id);
             if (regla == null) return (null, $"No existe la regla de categoria #{id}.");
-
-            var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
-            if (TipoReglaMetadata.EsBloqueada(regla.Codigo, info))
-                return (null, $"La regla {regla.Codigo} esta bloqueada y no puede modificarse desde la UI.");
-
             return (regla, null);
         }
 
-        // Espejo de los helpers anteriores para reglas de comentario. Aplica la
-        // misma politica de bloqueo: si la regla esta marcada como bloqueada en
-        // BD (segun TipoReglaMetadata.EsBloqueada), no se permite editarla
-        // desde la UI ni desde el endpoint, garantizando consistencia con
-        // generales y categoria.
         private async Task<(ReglaComentario? Regla, string? Error)> CargarComentarioSiEditable(int id)
         {
             var regla = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
             if (regla == null) return (null, $"No existe la regla de comentario #{id}.");
-
-            var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
-            if (TipoReglaMetadata.EsBloqueada(regla.Codigo, info))
-                return (null, $"La regla {regla.Codigo} esta bloqueada y no puede modificarse desde la UI.");
-
             return (regla, null);
         }
 

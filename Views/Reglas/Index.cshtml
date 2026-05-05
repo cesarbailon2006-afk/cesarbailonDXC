@@ -6,22 +6,6 @@
     var tipoMensaje = (TempData["TipoMensaje"] as string) ?? "success";
 
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
-
-    Func<TipoReglaInfo, string> BotonClass = info =>
-        !info.UsaAlgunParametro ? "btn btn-outline-secondary btn-sm"
-        : info.EsEdicionRiesgosa ? "btn btn-outline-warning btn-sm"
-        : "btn btn-outline-primary btn-sm";
-
-    Func<TipoReglaInfo, string> BotonIcon = info =>
-        !info.UsaAlgunParametro ? "bi bi-dash-circle"
-        : info.EsEdicionRiesgosa ? "bi bi-exclamation-triangle"
-        : "bi bi-pencil";
-
-    Func<TipoReglaInfo, string> BotonTitle = info =>
-        !info.UsaAlgunParametro ? "Esta regla no usa parametros"
-        : info.Nivel == NivelSeguridadEdicion.Peligroso ? "Editar con mucha precaucion"
-        : info.Nivel == NivelSeguridadEdicion.Precaucion ? "Editar con precaucion"
-        : "Editar parametros";
 }
 
 <div class="container-fluid mt-2">
@@ -129,7 +113,6 @@
                         @foreach (var regla in Model.Generales)
                         {
                             var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
-                            var bloqueada = TipoReglaMetadata.EsBloqueada(regla.Codigo, info);
                             var parametros = TipoReglaMetadata.FormatearParametros(info, regla.Parametro1, regla.Parametro2);
 
                             <tr data-regla-id="@regla.IdRegla" data-regla-tipo="general"
@@ -143,18 +126,12 @@
                                         <input type="hidden" name="activa" value="@((!regla.Activa).ToString().ToLower())" />
                                         <div class="form-check form-switch mb-0">
                                             <input class="form-check-input toggle-regla" type="checkbox" role="switch"
-                                                   @(regla.Activa ? "checked" : "") @(bloqueada ? "disabled" : "")
-                                                   title="@(bloqueada ? "Regla bloqueada" : (regla.Activa ? "Desactivar" : "Activar"))" />
+                                                   @(regla.Activa ? "checked" : "")
+                                                   title="@(regla.Activa ? "Desactivar" : "Activar")" />
                                         </div>
                                     </form>
                                 </td>
-                                <td>
-                                    <strong>@regla.Codigo</strong>
-                                    @if (bloqueada)
-                                    {
-                                        <i class="bi bi-lock-fill text-muted ms-1" title="Regla bloqueada para edicion"></i>
-                                    }
-                                </td>
+                                <td><strong>@regla.Codigo</strong></td>
                                 <td>@regla.Campo</td>
                                 <td><code>@regla.TipoValidacion</code></td>
                                 <td class="text-wrap" style="white-space: normal; max-width: 360px;">@regla.Descripcion</td>
@@ -163,8 +140,7 @@
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@regla.IdRegla" />
                                         <select name="severidad" class="form-select form-select-sm severidad-selector"
-                                                data-valor-original="@regla.Severidad" title="@(bloqueada ? "Regla bloqueada" : "Cambiar severidad")"
-                                                @(bloqueada ? "disabled" : "")>
+                                                data-valor-original="@regla.Severidad" title="Cambiar severidad">
                                             @foreach (var sev in severidades)
                                             {
                                                 <option value="@sev" selected="@(string.Equals(regla.Severidad, sev, StringComparison.OrdinalIgnoreCase))">@sev</option>
@@ -175,51 +151,40 @@
                                 <td class="celda-parametros">@parametros</td>
                                 <td>
                                     <div class="btn-group btn-group-sm" role="group">
-                                        @if (bloqueada)
-                                        {
-                                            <button type="button" class="btn btn-outline-secondary" disabled title="Regla bloqueada">
-                                                <i class="bi bi-lock-fill"></i>
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <button type="button" class="@BotonClass(info)" @(info.UsaAlgunParametro ? "" : "disabled")
-                                                    data-bs-toggle="modal" data-bs-target="#modalParamsGen-@regla.IdRegla"
-                                                    title="@BotonTitle(info)">
-                                                <i class="@BotonIcon(info)"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-outline-info btn-duplicar"
-                                                    data-action="@Url.Action("DuplicarGeneral")" data-id="@regla.IdRegla"
-                                                    title="Duplicar">
-                                                <i class="bi bi-files"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-outline-danger btn-eliminar"
-                                                    data-action="@Url.Action("EliminarGeneral")" data-id="@regla.IdRegla"
-                                                    data-codigo="@regla.Codigo" title="Eliminar">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        }
+                                        <button type="button" class="btn btn-outline-primary btn-sm"
+                                                data-bs-toggle="modal" data-bs-target="#modalParamsGen-@regla.IdRegla"
+                                                title="Editar parametros">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-info btn-duplicar"
+                                                data-action="@Url.Action("DuplicarGeneral")" data-id="@regla.IdRegla"
+                                                title="Duplicar">
+                                            <i class="bi bi-files"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger btn-eliminar"
+                                                data-action="@Url.Action("EliminarGeneral")" data-id="@regla.IdRegla"
+                                                data-codigo="@regla.Codigo" title="Eliminar">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
-                            @if (info.UsaAlgunParametro && !bloqueada)
+                            
+                            @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
                             {
-                                @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
-                                {
-                                    ModalId = $"modalParamsGen-{regla.IdRegla}",
-                                    IdRegla = regla.IdRegla,
-                                    ReglaTipoData = "general",
-                                    Codigo = regla.Codigo,
-                                    TipoValidacion = regla.TipoValidacion,
-                                    Descripcion = regla.Descripcion,
-                                    Parametro1 = regla.Parametro1,
-                                    Parametro2 = regla.Parametro2,
-                                    Info = info,
-                                    ActionUrl = Url.Action("ParametrosGeneral")!,
-                                    ExtraHiddenName = null,
-                                    ExtraHiddenValue = null
-                                })
-                            }
+                                ModalId = $"modalParamsGen-{regla.IdRegla}",
+                                IdRegla = regla.IdRegla,
+                                ReglaTipoData = "general",
+                                Codigo = regla.Codigo,
+                                TipoValidacion = regla.TipoValidacion,
+                                Descripcion = regla.Descripcion,
+                                Parametro1 = regla.Parametro1,
+                                Parametro2 = regla.Parametro2,
+                                Info = info,
+                                ActionUrl = Url.Action("ParametrosGeneral")!,
+                                ExtraHiddenName = null,
+                                ExtraHiddenValue = null
+                            })
                         }
                         @if (!Model.Generales.Any())
                         {
@@ -265,7 +230,6 @@
                         @foreach (var regla in Model.Categoria)
                         {
                             var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
-                            var bloqueada = TipoReglaMetadata.EsBloqueada(regla.Codigo, info);
                             var parametros = TipoReglaMetadata.FormatearParametros(info, regla.Parametro1, regla.Parametro2);
 
                             <tr data-regla-id="@regla.IdReglaCategoria" data-regla-tipo="categoria"
@@ -280,17 +244,11 @@
                                         <input type="hidden" name="categoria" value="@regla.Categoria" />
                                         <div class="form-check form-switch mb-0">
                                             <input class="form-check-input toggle-regla" type="checkbox" role="switch"
-                                                   @(regla.Activa ? "checked" : "") @(bloqueada ? "disabled" : "") />
+                                                   @(regla.Activa ? "checked" : "") />
                                         </div>
                                     </form>
                                 </td>
-                                <td>
-                                    <strong>@regla.Codigo</strong>
-                                    @if (bloqueada)
-                                    {
-                                        <i class="bi bi-lock-fill text-muted ms-1"></i>
-                                    }
-                                </td>
+                                <td><strong>@regla.Codigo</strong></td>
                                 <td><span class="badge bg-primary">@regla.Categoria</span></td>
                                 <td><code>@regla.TipoValidacion</code></td>
                                 <td class="text-wrap" style="white-space: normal; max-width: 320px;">@regla.Descripcion</td>
@@ -300,7 +258,7 @@
                                         <input type="hidden" name="id" value="@regla.IdReglaCategoria" />
                                         <input type="hidden" name="categoria" value="@regla.Categoria" />
                                         <select name="severidad" class="form-select form-select-sm severidad-selector"
-                                                data-valor-original="@regla.Severidad" @(bloqueada ? "disabled" : "")>
+                                                data-valor-original="@regla.Severidad">
                                             @foreach (var sev in severidades)
                                             {
                                                 <option value="@sev" selected="@(string.Equals(regla.Severidad, sev, StringComparison.OrdinalIgnoreCase))">@sev</option>
@@ -312,44 +270,37 @@
                                 <td class="celda-parametros">@parametros</td>
                                 <td>
                                     <div class="btn-group btn-group-sm" role="group">
-                                        @if (bloqueada)
-                                        {
-                                            <button type="button" class="btn btn-outline-secondary" disabled><i class="bi bi-lock-fill"></i></button>
-                                        }
-                                        else
-                                        {
-                                            <button type="button" class="@BotonClass(info)" @(info.UsaAlgunParametro ? "" : "disabled")
-                                                    data-bs-toggle="modal" data-bs-target="#modalParamsCat-@regla.IdReglaCategoria"
-                                                    title="@BotonTitle(info)"><i class="@BotonIcon(info)"></i></button>
-                                            <button type="button" class="btn btn-outline-info btn-duplicar"
-                                                    data-action="@Url.Action("DuplicarCategoria")" data-id="@regla.IdReglaCategoria" title="Duplicar">
-                                                <i class="bi bi-files"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-outline-danger btn-eliminar"
-                                                    data-action="@Url.Action("EliminarCategoria")" data-id="@regla.IdReglaCategoria"
-                                                    data-codigo="@regla.Codigo" title="Eliminar"><i class="bi bi-trash"></i></button>
-                                        }
+                                        <button type="button" class="btn btn-outline-primary btn-sm"
+                                                data-bs-toggle="modal" data-bs-target="#modalParamsCat-@regla.IdReglaCategoria"
+                                                title="Editar parametros">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-info btn-duplicar"
+                                                data-action="@Url.Action("DuplicarCategoria")" data-id="@regla.IdReglaCategoria" title="Duplicar">
+                                            <i class="bi bi-files"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger btn-eliminar"
+                                                data-action="@Url.Action("EliminarCategoria")" data-id="@regla.IdReglaCategoria"
+                                                data-codigo="@regla.Codigo" title="Eliminar"><i class="bi bi-trash"></i></button>
                                     </div>
                                 </td>
                             </tr>
-                            @if (info.UsaAlgunParametro && !bloqueada)
+                            
+                            @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
                             {
-                                @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
-                                {
-                                    ModalId = $"modalParamsCat-{regla.IdReglaCategoria}",
-                                    IdRegla = regla.IdReglaCategoria,
-                                    ReglaTipoData = "categoria",
-                                    Codigo = regla.Codigo,
-                                    TipoValidacion = regla.TipoValidacion,
-                                    Descripcion = $"Categoria {regla.Categoria}. {regla.Descripcion}",
-                                    Parametro1 = regla.Parametro1,
-                                    Parametro2 = regla.Parametro2,
-                                    Info = info,
-                                    ActionUrl = Url.Action("ParametrosCategoria")!,
-                                    ExtraHiddenName = "categoria",
-                                    ExtraHiddenValue = regla.Categoria
-                                })
-                            }
+                                ModalId = $"modalParamsCat-{regla.IdReglaCategoria}",
+                                IdRegla = regla.IdReglaCategoria,
+                                ReglaTipoData = "categoria",
+                                Codigo = regla.Codigo,
+                                TipoValidacion = regla.TipoValidacion,
+                                Descripcion = $"Categoria {regla.Categoria}. {regla.Descripcion}",
+                                Parametro1 = regla.Parametro1,
+                                Parametro2 = regla.Parametro2,
+                                Info = info,
+                                ActionUrl = Url.Action("ParametrosCategoria")!,
+                                ExtraHiddenName = "categoria",
+                                ExtraHiddenValue = regla.Categoria
+                            })
                         }
                         @if (!Model.Categoria.Any())
                         {
@@ -431,9 +382,11 @@
                                 <td class="celda-parametros">@parametros</td>
                                 <td>
                                     <div class="btn-group btn-group-sm" role="group">
-                                        <button type="button" class="@BotonClass(info)" @(info.UsaAlgunParametro ? "" : "disabled")
+                                        <button type="button" class="btn btn-outline-primary btn-sm"
                                                 data-bs-toggle="modal" data-bs-target="#modalParamsCmt-@regla.IdReglaComentario"
-                                                title="@BotonTitle(info)"><i class="@BotonIcon(info)"></i></button>
+                                                title="Editar parametros">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
                                         <button type="button" class="btn btn-outline-info btn-duplicar"
                                                 data-action="@Url.Action("DuplicarComentario")" data-id="@regla.IdReglaComentario" title="Duplicar">
                                             <i class="bi bi-files"></i>
@@ -444,24 +397,22 @@
                                     </div>
                                 </td>
                             </tr>
-                            @if (info.UsaAlgunParametro)
+                            
+                            @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
                             {
-                                @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
-                                {
-                                    ModalId = $"modalParamsCmt-{regla.IdReglaComentario}",
-                                    IdRegla = regla.IdReglaComentario,
-                                    ReglaTipoData = "comentario",
-                                    Codigo = regla.Codigo,
-                                    TipoValidacion = regla.TipoValidacion,
-                                    Descripcion = regla.Descripcion,
-                                    Parametro1 = regla.Parametro1,
-                                    Parametro2 = regla.Parametro2,
-                                    Info = info,
-                                    ActionUrl = Url.Action("ParametrosComentario")!,
-                                    ExtraHiddenName = null,
-                                    ExtraHiddenValue = null
-                                })
-                            }
+                                ModalId = $"modalParamsCmt-{regla.IdReglaComentario}",
+                                IdRegla = regla.IdReglaComentario,
+                                ReglaTipoData = "comentario",
+                                Codigo = regla.Codigo,
+                                TipoValidacion = regla.TipoValidacion,
+                                Descripcion = regla.Descripcion,
+                                Parametro1 = regla.Parametro1,
+                                Parametro2 = regla.Parametro2,
+                                Info = info,
+                                ActionUrl = Url.Action("ParametrosComentario")!,
+                                ExtraHiddenName = null,
+                                ExtraHiddenValue = null
+                            })
                         }
                         @if (!Model.Comentarios.Any())
                         {
@@ -478,7 +429,7 @@
         <div class="tab-pane fade" id="tab-auditoria" role="tabpanel">
             <div class="p-2 border-bottom bg-light">
                 <small class="text-muted">
-                    Ultimos @Model.Auditoria.Count eventos (incluye TOGGLE, SEVERIDAD, PARAMETROS, CREAR, ELIMINAR, DUPLICAR, REORDENAR).
+                    Ultimos @Model.Auditoria.Count eventos (incluye TOGGLE, SEVERIDAD, PARAMETROS, CREAR, ELIMINAR, DUPLICAR).
                 </small>
             </div>
             <div class="table-container" style="border: none; border-radius: 0;">
@@ -614,7 +565,7 @@
             }
 
             // =========================================================================
-            // --- Busqueda + filtros (Moviendo variables ARRIBA para evitar ReferenceError)
+            // --- Busqueda + filtros
             // =========================================================================
             const inputBuscar = document.getElementById('buscadorReglas');
             const filtroSeveridad = document.getElementById('filtroSeveridad');
@@ -654,7 +605,6 @@
             inputBuscar?.addEventListener('input', aplicarFiltros);
             filtroSeveridad?.addEventListener('change', aplicarFiltros);
             filtroEstado?.addEventListener('change', aplicarFiltros);
-            // =========================================================================
 
             function enviarFormAjax(form, onSuccess, onError) {
                 fetch(form.action, {

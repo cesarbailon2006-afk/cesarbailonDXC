@@ -140,37 +140,39 @@ public class Validador_solicitud
             return regla.TipoValidacion switch
             {
                 "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
-
-                // Antiguo DECIMAL_NEGATIVO
+                //min
+                
                 "FORMATO_NUMERO_MENOR_QUE" => EvalNumeroMenorQue(regla, s),
-
-                // Antiguo DECIMAL_POSITIVO
+                
                 "FORMATO_NUMERO_MAYOR_QUE" => EvalNumeroMayorQue(regla, s),
 
-                // Antiguo ESTADO_VALIDO
+                "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
+
+                
+
                 "FORMATO_CAMPO_CONTIENE" => EvalCampoContiene(regla, s),
 
                 "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s),
 
-                // Añadido
                 "FORMATO_LONGITUD_MINIMA" => EvalLongitudMinima(regla, s),
 
-                "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
+                "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
 
-                // Antiguo FECHA_FUTURA
+
+
+                "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
+                //añadir posterior
                 "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
 
-                // Añadido
                 "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
 
                 "FORMATO_FECHA_MINIMA" => EvalFechaMinima(regla, s),
 
-                // Añadido
                 "FORMATO_FECHA_MAXIMA" => EvalFechaMaxima(regla, s),
 
-                "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
+                
 
-                "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
+                
 
                 _ => false
             };
