@@ -139,16 +139,13 @@ public class Validador_solicitud
         {
             return regla.TipoValidacion switch
             {
-                "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
-                //min
-                
+                // Numericos: solo se conservan NUMERO_MENOR_QUE/MAYOR_QUE.
+                // FORMATO_RANGO_MAX se elimino por ser redundante (equivalente
+                // a NUMERO_MENOR_QUE con ajuste +1).
                 "FORMATO_NUMERO_MENOR_QUE" => EvalNumeroMenorQue(regla, s),
-                
                 "FORMATO_NUMERO_MAYOR_QUE" => EvalNumeroMayorQue(regla, s),
 
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
-
-                
 
                 "FORMATO_CAMPO_CONTIENE" => EvalCampoContiene(regla, s),
 
@@ -158,21 +155,14 @@ public class Validador_solicitud
 
                 "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
 
-
-
                 "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
-                //añadir posterior
+
+                // Fechas: solo se conservan FECHA_MENOR_QUE/MAYOR_QUE.
+                // FORMATO_FECHA_MINIMA y FORMATO_FECHA_MAXIMA se eliminaron por
+                // ser redundantes (equivalentes a FECHA_MAYOR_QUE / FECHA_MENOR_QUE
+                // con ajuste de +/- 1 dia).
                 "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
-
                 "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
-
-                "FORMATO_FECHA_MINIMA" => EvalFechaMinima(regla, s),
-
-                "FORMATO_FECHA_MAXIMA" => EvalFechaMaxima(regla, s),
-
-                
-
-                
 
                 _ => false
             };
@@ -189,19 +179,6 @@ public class Validador_solicitud
     // MÉTODOS DE VALIDACIÓN
     // Retornan TRUE si la regla FALLA (hay error)
     // ==========================================
-
-    private bool EvalRangoMax(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal max))
-            return false;
-
-        if (valor is decimal decVal)
-            return decVal > max;
-        if (valor is int intVal)
-            return intVal > max;
-        return false;
-    }
 
     // La regla exige que el valor sea MENOR que Parametro1. Falla si es >=
     private bool EvalNumeroMenorQue(ReglaValidacion regla, Solicitud s)
@@ -296,27 +273,6 @@ public class Validador_solicitud
             return false;
 
         return fecha.Value <= limite;
-    }
-
-    private bool EvalFechaMinima(ReglaValidacion regla, Solicitud s)
-    {
-        var fecha = ObtenerFecha(regla.CampoRuta, s);
-        if (fecha == null || fecha.Value == DateTime.MinValue)
-            return false;
-        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fechaMin))
-            return false;
-        return fecha.Value < fechaMin;
-    }
-
-    // La fecha no puede superar un máximo fijo. Falla si es >
-    private bool EvalFechaMaxima(ReglaValidacion regla, Solicitud s)
-    {
-        var fecha = ObtenerFecha(regla.CampoRuta, s);
-        if (fecha == null || fecha.Value == DateTime.MinValue)
-            return false;
-        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime fechaMax))
-            return false;
-        return fecha.Value > fechaMax;
     }
 
     private bool EvalMultiplo(ReglaValidacion regla, Solicitud s)

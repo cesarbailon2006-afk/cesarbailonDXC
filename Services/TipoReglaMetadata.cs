@@ -183,17 +183,9 @@ public static class TipoReglaMetadata
             DescripcionAyuda = "Dispara si el subtipo no esta en la lista de SubtiposValidos.",
             Ejemplo = "Ej: el codigo del subtipo debe estar en BD."
         },
-        ["FORMATO_RANGO_MAX"] = new()
-        {
-            TipoValidacion = "FORMATO_RANGO_MAX",
-            EtiquetaHumana = "Valor maximo",
-            Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "Dispara si el valor supera el maximo configurado.",
-            Ejemplo = "Ej: AmountInHours maximo 24.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Valor maximo",
-            PlaceholderP1 = "Ej: 24"
-        },
+        // FORMATO_RANGO_MAX eliminado: redundante con FORMATO_NUMERO_MENOR_QUE.
+        // Las reglas existentes en BD se pueden migrar con
+        // SQL/MigrarRangoYFechaMinMax.sql (ajusta Param1 +1 al portar a NUMERO_MENOR_QUE).
         ["FORMATO_LONGITUD_MAX"] = new()
         {
             TipoValidacion = "FORMATO_LONGITUD_MAX",
@@ -216,17 +208,9 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Dias maximos en el futuro",
             PlaceholderP1 = "Ej: 30"
         },
-        ["FORMATO_FECHA_MINIMA"] = new()
-        {
-            TipoValidacion = "FORMATO_FECHA_MINIMA",
-            EtiquetaHumana = "Fecha minima permitida",
-            Categoria = GrupoFechas,
-            DescripcionAyuda = "Dispara si la fecha es anterior a la fecha indicada.",
-            Ejemplo = "Ej: no se aceptan fechas antes de 2024-01-01.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Fecha minima",
-            PlaceholderP1 = "YYYY-MM-DD"
-        },
+        // FORMATO_FECHA_MINIMA eliminado: redundante con FORMATO_FECHA_MAYOR_QUE.
+        // Las reglas existentes en BD se pueden migrar con
+        // SQL/MigrarRangoYFechaMinMax.sql (ajusta Param1 +1 dia al portar a FECHA_MAYOR_QUE).
         ["FORMATO_MULTIPLO"] = new()
         {
             TipoValidacion = "FORMATO_MULTIPLO",
@@ -373,18 +357,10 @@ public static class TipoReglaMetadata
             UsaParametro1 = true,
             EtiquetaP1 = "Fecha límite (YYYY-MM-DD)",
             PlaceholderP1 = "Ej: 2024-01-01"
-        },
-        ["FORMATO_FECHA_MAXIMA"] = new()
-        {
-            TipoValidacion = "FORMATO_FECHA_MAXIMA",
-            EtiquetaHumana = "Fecha máxima permitida",
-            Categoria = GrupoFechas,
-            DescripcionAyuda = "Dispara si la fecha es posterior a la indicada.",
-            Ejemplo = "Ej: Hasta 2025-01-01",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Fecha máxima (YYYY-MM-DD)",
-            PlaceholderP1 = "Ej: 2025-01-01"
         }
+        // FORMATO_FECHA_MAXIMA eliminado: redundante con FORMATO_FECHA_MENOR_QUE.
+        // Las reglas existentes en BD se pueden migrar con
+        // SQL/MigrarRangoYFechaMinMax.sql (ajusta Param1 -1 dia al portar a FECHA_MENOR_QUE).
     };
 
     // =========================================================
