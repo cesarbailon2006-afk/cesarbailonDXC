@@ -312,6 +312,13 @@ body {
 .btn-danger {
     background: linear-gradient(135deg, #c0392b, #e74c3c);
     border: none;
+    box-shadow: 0 3px 10px rgba(192, 57, 43, 0.25);
+}
+
+.btn-danger:hover {
+    background: linear-gradient(135deg, #a93226, #cb4335);
+    box-shadow: 0 5px 16px rgba(192, 57, 43, 0.35);
+    transform: translateY(-1px);
 }
 
 .btn-outline-primary {

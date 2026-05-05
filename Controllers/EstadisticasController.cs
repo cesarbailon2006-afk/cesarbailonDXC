@@ -140,7 +140,7 @@ namespace ProyectoExcel.Controllers
 
             // KPIs
             model.TotalGuardias = await _estadisticasDAO.ObtenerTotalPorEmpresaYCategoriaAsync(nombre, desde, hasta, "ON_CALL");
-            model.TotalIntervenciones = await _estadisticasDAO.ObtenerTotalPorEmpresaYCategoriaAsync(nombre, desde, hasta, "INTERVENCION");
+            model.TotalIntervenciones = await _estadisticasDAO.ObtenerTotalIntervencionesEmpresaAsync(nombre, desde, hasta);
             model.TotalHoras = await _estadisticasDAO.ObtenerTotalHorasEmpresaAsync(nombre, desde, hasta);
             model.MediaIntervencionesPorGuardia = model.TotalGuardias > 0
                 ? Math.Round((decimal)model.TotalIntervenciones / model.TotalGuardias, 2)
@@ -148,7 +148,7 @@ namespace ProyectoExcel.Controllers
 
             // Evolución mensual
             model.GuardiasPorMes = await _estadisticasDAO.ObtenerEvolucionMensualEmpresaAsync(nombre, desde, hasta, "ON_CALL");
-            model.IntervencionesPorMes = await _estadisticasDAO.ObtenerEvolucionMensualEmpresaAsync(nombre, desde, hasta, "INTERVENCION");
+            model.IntervencionesPorMes = await _estadisticasDAO.ObtenerEvolucionMensualIntervencionesEmpresaAsync(nombre, desde, hasta);
 
             // Trabajadores
             var trabajadores = await _estadisticasDAO.ObtenerTrabajadoresPorEmpresaAsync(nombre, desde, hasta);
@@ -163,6 +163,52 @@ namespace ProyectoExcel.Controllers
             model.TotalTrabajadores = model.Trabajadores.Count;
 
             return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AgregarCliente(string nombreCliente)
+        {
+            nombreCliente = nombreCliente?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrEmpty(nombreCliente))
+            {
+                TempData["ErrorCliente"] = "El nombre del cliente no puede estar vacío.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            if (await _empresaDAO.ExisteAsync(nombreCliente))
+            {
+                TempData["ErrorCliente"] = $"El cliente \"{nombreCliente}\" ya existe en la lista.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            await _empresaDAO.InsertarAsync(nombreCliente);
+            TempData["OkCliente"] = $"Cliente \"{nombreCliente}\" añadido correctamente.";
+            return RedirectToAction("Index", new { tab = "empresas" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EliminarCliente(string nombreCliente)
+        {
+            nombreCliente = nombreCliente?.Trim() ?? string.Empty;
+
+            if (string.IsNullOrEmpty(nombreCliente))
+            {
+                TempData["ErrorCliente"] = "No se pudo identificar el cliente a eliminar.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            if (!await _empresaDAO.ExisteAsync(nombreCliente))
+            {
+                TempData["ErrorCliente"] = $"El cliente \"{nombreCliente}\" no existe en la lista.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            await _empresaDAO.EliminarAsync(nombreCliente);
+            TempData["OkCliente"] = $"Cliente \"{nombreCliente}\" eliminado correctamente.";
+            return RedirectToAction("Index", new { tab = "empresas" });
         }
     }
 }

@@ -105,5 +105,38 @@ namespace ProyectoExcel.Models.DAO
             // Si todo lo anterior falla, devuelve "Sin detectar" para no romper la web
             return comentarios.Select(_ => "Sin detectar").ToList();
         }
+
+        public async Task<bool> ExisteAsync(string nombre)
+        {
+            if (string.IsNullOrWhiteSpace(nombre)) return false;
+            var empresas = await ObtenerTodasAsync();
+            return empresas.Any(e => string.Equals(e.Trim(), nombre.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        public async Task InsertarAsync(string nombre)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = "INSERT INTO dbo.EmpresasValidas (NombreEmpresa) VALUES (@Nombre)";
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@Nombre", nombre.Trim());
+            await cmd.ExecuteNonQueryAsync();
+
+            _cache.Remove(CacheKey);
+        }
+
+        public async Task EliminarAsync(string nombre)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = "DELETE FROM dbo.EmpresasValidas WHERE NombreEmpresa = @Nombre";
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@Nombre", nombre.Trim());
+            await cmd.ExecuteNonQueryAsync();
+
+            _cache.Remove(CacheKey);
+        }
     }
 }

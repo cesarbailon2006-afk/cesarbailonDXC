@@ -1,3 +1,4 @@
+// Archivo: Services/TipoValidacionConstraintSync.cs
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
 using ProyectoExcel.Models.DAO;
@@ -9,10 +10,13 @@ namespace ProyectoExcel.Services;
 /// ReglasValidacion / ReglasCategoria / ReglasComentario con la lista de
 /// tipos registrados en TipoReglaMetadata.
 ///
-/// Objetivo: cuando un dev anade un tipo nuevo en codigo, el constraint en
-/// BD se actualiza automaticamente al desplegar. El dev no necesita ejecutar
-/// SQL manualmente y los managers no encuentran errores de "INSERT entro en
-/// conflicto con CHECK" por listas desincronizadas.
+/// NOTA: el metodo publico <see cref="SincronizarAsync"/> esta DESACTIVADO
+/// en esta rama (devuelve sin hacer nada). El metodo privado
+/// <c>SincronizarConstraintAsync</c> se conserva como referencia para
+/// reactivar la logica en el futuro sin tener que reescribirla.
+///
+/// Objetivo original: cuando un dev anade un tipo nuevo en codigo, el
+/// constraint en BD se actualiza automaticamente al desplegar.
 ///
 /// Estrategia frente a errores:
 ///  1. Se intenta WITH CHECK (estricto). Si pasa, perfecto.
@@ -21,12 +25,7 @@ namespace ProyectoExcel.Services;
 ///     activa; las filas conflictivas se pueden listar con el script
 ///     SQL/LimpiarTiposObsoletos.sql.
 ///  3. Cualquier otro error (permisos, BD inaccesible) NO crashea la app:
-///     se loggea como error y se sigue arrancando. La validacion en codigo
-///     (anti-zombie en los endpoints Crear*) sigue protegiendo.
-///
-/// Requisito de permisos: el usuario/Managed Identity de la app necesita
-/// ALTER sobre las 3 tablas. Si no lo tiene, esta sincronizacion falla con
-/// "permission denied" en logs (visible) sin bloquear la app.
+///     se loggea como error y se sigue arrancando.
 /// </summary>
 public class TipoValidacionConstraintSync
 {
@@ -41,36 +40,19 @@ public class TipoValidacionConstraintSync
 
     public async Task SincronizarAsync(CancellationToken cancellationToken = default)
     {
-        try
-        {
-            using var conn = _db.GetConnection();
-            await conn.OpenAsync(cancellationToken);
-
-            await SincronizarConstraintAsync(conn,
-                "ReglasValidacion", "CK_ReglasValidacion_TipoValidacion",
-                TipoReglaMetadata.TiposGenerales, cancellationToken);
-
-            await SincronizarConstraintAsync(conn,
-                "ReglasCategoria", "CK_ReglasCategoria_TipoValidacion",
-                TipoReglaMetadata.TiposCategoria, cancellationToken);
-
-            await SincronizarConstraintAsync(conn,
-                "ReglasComentario", "CK_ReglasComentario_TipoValidacion",
-                TipoReglaMetadata.TiposComentario, cancellationToken);
-
-            _logger.LogInformation(
-                "Sincronizacion de CHECK constraints completada: ReglasValidacion ({G}), ReglasCategoria ({C}), ReglasComentario ({M})",
-                TipoReglaMetadata.TiposGenerales.Count(),
-                TipoReglaMetadata.TiposCategoria.Count(),
-                TipoReglaMetadata.TiposComentario.Count());
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex,
-                "Fallo sincronizando CHECK constraints. La app sigue funcional pero la BD podria aceptar tipos invalidos hasta que se corrija (permisos, conectividad, etc.).");
-        }
+        // ELIMINADA LA LÓGICA ANTI-ZOMBIE DE LA BASE DE DATOS.
+        // Ya no se crearán ni actualizarán los CHECK constraints.
+        _logger.LogInformation("Sincronización de constraints desactivada por diseño.");
+        await Task.CompletedTask;
     }
 
+    // -------------------------------------------------------------------------
+    // METODO CONSERVADO PARA REACTIVACION FUTURA
+    // -------------------------------------------------------------------------
+    // No se invoca desde SincronizarAsync (desactivado por diseno). Si hace
+    // falta volver a sincronizar los CHECK constraints con TipoReglaMetadata,
+    // descomentar la llamada en SincronizarAsync y este metodo hace el resto.
+    // -------------------------------------------------------------------------
     private async Task SincronizarConstraintAsync(
         SqlConnection conn,
         string tabla,

@@ -28,12 +28,12 @@
             
                 <div class="col-md-4">
                     <label class="form-label fw-bold text-primary mb-1">Mes Desde</label>
-                    <input type="month" id="fechaDesdeEmpresa" name="fechaDesde" value="@Model.FechaDesde.ToString("yyyy-MM")" class="form-control" required />
+                    <input type="month" id="fechaDesdeEmpresa" name="fechaDesde" value="@Model.FechaDesde.ToString("yyyy-MM")" class="form-control" style="cursor:pointer;" required />
                 </div>
             
                 <div class="col-md-4">
                     <label class="form-label fw-bold text-primary mb-1">Mes Hasta</label>
-                    <input type="month" id="fechaHastaEmpresa" name="fechaHasta" value="@Model.FechaHasta.ToString("yyyy-MM")" min="@Model.FechaDesde.ToString("yyyy-MM")" class="form-control" required />
+                    <input type="month" id="fechaHastaEmpresa" name="fechaHasta" value="@Model.FechaHasta.ToString("yyyy-MM")" min="@Model.FechaDesde.ToString("yyyy-MM")" class="form-control" style="cursor:pointer;" required />
                 </div>
             
                 <div class="col-md-4">
@@ -75,7 +75,7 @@
             <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#b45309,#f59e0b); color:#fff;">
                 <div class="card-body py-3">
                     <h2 class="fw-bold mb-0">@Model.TotalTrabajadores</h2>
-                    <small>Trabajadores</small>
+                    <small>Empleados</small>
                 </div>
             </div>
         </div>
@@ -130,7 +130,7 @@
     @* ===== Tabla de trabajadores ===== *@
     <div class="card shadow-sm border-0">
         <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
-            <h5 class="fw-bold" style="color: #2d0066;"><i class="bi bi-people-fill text-info me-2"></i>Trabajadores asignados</h5>
+            <h5 class="fw-bold" style="color: #2d0066;"><i class="bi bi-people-fill text-info me-2"></i>Empleados asignados</h5>
         </div>
         <div class="card-body p-0">
             @if (Model.Trabajadores.Any())
@@ -150,14 +150,14 @@
                         <tbody>
                             @foreach (var t in Model.Trabajadores)
                             {
-                                <tr>
+                                <tr style="cursor: pointer;" onclick="window.location.href='@Url.Action("Detalle", new { id = t.IdEmpleado })'">
                                     <td>@t.IdEmpleado</td>
                                     <td class="fw-bold">@t.Nombre</td>
                                     <td class="text-center">@t.Guardias</td>
                                     <td class="text-center">@t.Intervenciones</td>
                                     <td class="text-center">@t.Horas.ToString("N1")</td>
                                     <td class="text-center">
-                                        <a asp-action="Detalle" asp-route-id="@t.IdEmpleado" class="btn btn-primary btn-sm rounded-pill px-3">
+                                        <a asp-action="Detalle" asp-route-id="@t.IdEmpleado" class="btn btn-primary btn-sm rounded-pill px-3" onclick="event.stopPropagation();">
                                             <i class="bi bi-graph-up me-1"></i> Ver
                                         </a>
                                     </td>
@@ -169,7 +169,7 @@
             }
             else
             {
-                <div class="alert alert-light text-center border m-3">No se encontraron trabajadores para esta empresa en el período seleccionado.</div>
+                <div class="alert alert-light text-center border m-3">No se encontraron empleados para este cliente en el período seleccionado.</div>
             }
         </div>
     </div>
@@ -200,6 +200,12 @@
         const fechaHastaInput = document.getElementById('fechaHastaEmpresa');
 
         if (fechaDesdeInput && fechaHastaInput) {
+        fechaDesdeInput.addEventListener('click', function () {
+        try { this.showPicker(); } catch(e) {}
+        });
+        fechaHastaInput.addEventListener('click', function () {
+        try { this.showPicker(); } catch(e) {}
+        });
         fechaDesdeInput.addEventListener('change', function () {
         // Actualiza el límite mínimo del 'Mes Hasta'
         fechaHastaInput.min = this.value;

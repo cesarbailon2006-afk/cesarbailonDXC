@@ -546,6 +546,28 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "ES1-|PT1",
             Nivel = NivelSeguridadEdicion.Precaucion,
             Advertencia = "Los prefijos se comparan al inicio de cada token. Espacios o caracteres extra los invalidan."
+        },
+        ["COMMENT_CONTIENE"] = new()
+        {
+            TipoValidacion = "COMMENT_CONTIENE",
+            EtiquetaHumana = "Debe contener",
+            Categoria = GrupoComentarioContenido,
+            DescripcionAyuda = "Dispara si el comentario NO incluye la palabra o frase indicada.",
+            Ejemplo = "Ej: el comentario debe llevar la palabra 'Urgente'.",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Palabra o frase requerida",
+            PlaceholderP1 = "Ej: Urgente"
+        },
+        ["COMMENT_NO_CONTIENE"] = new()
+        {
+            TipoValidacion = "COMMENT_NO_CONTIENE",
+            EtiquetaHumana = "No debe contener",
+            Categoria = GrupoComentarioContenido,
+            DescripcionAyuda = "Dispara si el comentario incluye una palabra o frase prohibida.",
+            Ejemplo = "Ej: el comentario no debe llevar 'cancelado'.",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Palabra o frase prohibida",
+            PlaceholderP1 = "Ej: cancelado"
         }
     };
 
