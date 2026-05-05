@@ -14,11 +14,18 @@ método y volver a registrarlo en el switch + en `TipoReglaMetadata.Generales`.
 | Paso B (commit `78ea6ed`) | eliminados | `OBLIGATORIO_*`, `FORMATO_EMAIL`, `FORMATO_ENTERO_POSITIVO`, `FORMATO_ESTADO_VALIDO`, `FORMATO_REGEX`, `FORMATO_CONTIENE_ESPACIO`, `SUBTIPO_VALIDO`, `FORMATO_PREFIJO`, `FORMATO_SUFIJO`, `FORMATO_NO_CONTIENE`, `FORMATO_MAYUSCULAS`, `FORMATO_ALFANUMERICO`, `FORMATO_SIN_ESPACIOS`, `FORMATO_VALOR_DISTINTO`, `FORMATO_NO_EN_LISTA` |
 | Reduccion 19→17 (commit `1d93d4c`) | eliminados | `FORMATO_RANGO`, `FORMATO_LONGITUD_EXACTA`, `COMPARAR_CAMPO_DISTINTO` |
 | Reduccion 19→17 (commit `1d93d4c`) | renombrados | `FORMATO_LONGITUD_MIN` → `FORMATO_LONGITUD_MINIMA`, `FORMATO_CONTIENE` → `FORMATO_CAMPO_CONTIENE` (alinear con main) |
-| Reduccion 17→17 (este commit) | eliminados | `FORMATO_FECHA_PASADA`, `FORMATO_FECHA_FUTURA_DIAS` |
+| Reduccion 17→15 (commit `f088e13`) | eliminados | `FORMATO_FECHA_PASADA`, `FORMATO_FECHA_FUTURA_DIAS` |
+| Reduccion 15→11 (este commit) | eliminados | `FORMATO_RANGO_MAX`, `FORMATO_RANGO_MIN`, `FORMATO_FECHA_MINIMA`, `FORMATO_FECHA_MAXIMA` (par redundante con `NUMERO_MENOR_QUE`/`NUMERO_MAYOR_QUE`/`FECHA_MENOR_QUE`/`FECHA_MAYOR_QUE`) |
 
-Tras estos cambios el catálogo general queda con **17 evaluadores**: 13 alineados
-1:1 con main + 4 extras propios de Lira_pruebas (`FORMATO_RANGO_MIN`,
-`FORMATO_SOLO_DIGITOS`, `FORMATO_FECHA_POSTERIOR_A_CAMPO`, `COMPARAR_CAMPO`).
+Tras estos cambios el catálogo general queda con **13 evaluadores**: 11 alineados
+con main + 2 extras propios de Lira_pruebas (`FORMATO_FECHA_POSTERIOR_A_CAMPO`,
+`COMPARAR_CAMPO`).
+
+> Las reglas existentes en BD que usaban los 4 tipos eliminados se migran
+> automaticamente con `SQL/MigrarRangoYFechaMinMax.sql`. El script ajusta el
+> Parametro1 (+1/-1 para numeros, +/- 1 dia para fechas) para preservar el
+> predicado disparador exacto. Para campos decimales hay drift de 1 unidad
+> que puede requerir revision manual (ver el aviso del script).
 
 ---
 
@@ -117,6 +124,85 @@ operador `DISTINTO` (si Param2 puede ser un path a otro campo). En la
 implementación actual del operador, Param2 se compara literalmente como string;
 para comparar contra otro campo habría que extender el parseo de Param2 para
 detectar paths.
+
+### `FORMATO_RANGO_MAX`
+
+Disparaba si el valor era estrictamente mayor que Param1 (excede el máximo).
+
+```csharp
+private bool EvalRangoMax(ReglaValidacion regla, Solicitud s)
+{
+    var valor = ObtenerValor(regla.CampoRuta, s);
+    if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal max))
+        return false;
+
+    if (valor is decimal decVal)
+        return decVal > max;
+    if (valor is int intVal)
+        return intVal > max;
+    return false;
+}
+```
+
+**Reemplazo**: `FORMATO_NUMERO_MENOR_QUE` con `Parametro1 = X+1` (para enteros).
+Para decimales hay drift de 1 unidad — ver `SQL/MigrarRangoYFechaMinMax.sql`.
+
+### `FORMATO_RANGO_MIN`
+
+Disparaba si el valor era estrictamente menor que Param1 (por debajo del mínimo).
+
+```csharp
+private bool EvalRangoMin(ReglaValidacion regla, Solicitud s)
+{
+    var valor = ObtenerValor(regla.CampoRuta, s);
+    if (valor == null) return false;
+    if (!decimal.TryParse(valor.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var num)) return false;
+    if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out var min)) return false;
+    return num < min;
+}
+```
+
+**Reemplazo**: `FORMATO_NUMERO_MAYOR_QUE` con `Parametro1 = X-1`.
+
+### `FORMATO_FECHA_MINIMA`
+
+Disparaba si la fecha era estrictamente anterior a Param1 (anterior al mínimo).
+
+```csharp
+private bool EvalFechaMinima(ReglaValidacion regla, Solicitud s)
+{
+    var fecha = ObtenerFecha(regla.CampoRuta, s);
+    if (fecha == null || fecha.Value == DateTime.MinValue)
+        return false;
+    if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out DateTime fechaMin))
+        return false;
+    return fecha.Value < fechaMin;
+}
+```
+
+**Reemplazo**: `FORMATO_FECHA_MAYOR_QUE` con `Parametro1 = X - 1 día`.
+
+### `FORMATO_FECHA_MAXIMA`
+
+Disparaba si la fecha era estrictamente posterior a Param1 (posterior al máximo).
+A diferencia de los demás, comparaba sólo `.Date` (ignoraba la hora).
+
+```csharp
+private bool EvalFechaMaxima(ReglaValidacion regla, Solicitud s)
+{
+    var valor = ObtenerValor(regla.CampoRuta, s);
+    if (valor is not DateTime fecha) return false;
+    if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture,
+        DateTimeStyles.None, out var topeMax)) return false;
+    return fecha.Date > topeMax.Date;
+}
+```
+
+**Reemplazo**: `FORMATO_FECHA_MENOR_QUE` con `Parametro1 = X + 1 día`. La
+diferencia "Date vs Value completo" se vuelve irrelevante porque ahora la
+referencia tiene `00:00:00`, así que comparar el día es equivalente a comparar
+el `Value` completo cuando las fechas en BD también vienen sin hora.
 
 ### Evaluadores eliminados en Paso B
 

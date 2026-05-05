@@ -182,18 +182,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Fecha de referencia ISO (vacio = ahora)",
             PlaceholderP1 = "Ej: 2026-01-01"
         },
-        ["FORMATO_RANGO_MAX"] = new()
-        {
-            TipoValidacion = "FORMATO_RANGO_MAX",
-            EtiquetaHumana = "Valor maximo",
-            Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "Dispara si el valor supera el maximo configurado.",
-            Ejemplo = "Ej: AmountInHours maximo 24.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Valor maximo",
-            PlaceholderP1 = "Ej: 24"
-        },
-
         ["FORMATO_LONGITUD_MAX"] = new()
         {
             TipoValidacion = "FORMATO_LONGITUD_MAX",
@@ -204,20 +192,6 @@ public static class TipoReglaMetadata
             UsaParametro1 = true,
             EtiquetaP1 = "Longitud maxima (caracteres)",
             PlaceholderP1 = "Ej: 250"
-        },
-
-        ["FORMATO_FECHA_MINIMA"] = new()
-        {
-            TipoValidacion = "FORMATO_FECHA_MINIMA",
-            EtiquetaHumana = "Fecha minima permitida",
-            Categoria = GrupoFechas,
-            DescripcionAyuda = "Dispara si la fecha es anterior a la fecha indicada.",
-            Ejemplo = "Ej: no se aceptan fechas antes de 2024-01-01.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Fecha minima",
-            PlaceholderP1 = "YYYY-MM-DD",
-            Nivel = NivelSeguridadEdicion.Precaucion,
-            Advertencia = "Usa formato ISO (YYYY-MM-DD). Un formato invalido deja pasar todas las fechas sin validar."
         },
 
         ["FORMATO_MULTIPLO"] = new()
@@ -294,19 +268,6 @@ public static class TipoReglaMetadata
         // Se conservan porque cubren casos que main no cubre directamente.
         // =========================================================
 
-        // --- Numerico: complemento simetrico de RANGO_MAX ---
-        ["FORMATO_RANGO_MIN"] = new()
-        {
-            TipoValidacion = "FORMATO_RANGO_MIN",
-            EtiquetaHumana = "Valor minimo permitido",
-            Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "El valor numerico debe ser mayor o igual al minimo indicado.",
-            Ejemplo = "Ej: AmountInHours >= 0.5",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Valor minimo",
-            PlaceholderP1 = "Ej: 0.5"
-        },
-
         // --- Texto: longitud minima ---
         ["FORMATO_LONGITUD_MINIMA"] = new()
         {
@@ -333,21 +294,7 @@ public static class TipoReglaMetadata
             PlaceholderP1 = "Ej: urgente"
         },
 
-        // --- Fechas: complementos de las existentes ---
-        ["FORMATO_FECHA_MAXIMA"] = new()
-        {
-            TipoValidacion = "FORMATO_FECHA_MAXIMA",
-            EtiquetaHumana = "Fecha hasta un tope",
-            Categoria = GrupoFechas,
-            DescripcionAyuda = "La fecha debe ser anterior o igual al tope indicado.",
-            Ejemplo = "Ej: fecha de fin <= 2026-12-31",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Fecha maxima (YYYY-MM-DD)",
-            PlaceholderP1 = "2026-12-31",
-            Nivel = NivelSeguridadEdicion.Precaucion,
-            Advertencia = "Usa formato ISO (YYYY-MM-DD). Un formato invalido deja pasar todas las fechas sin validar."
-        },
-
+        // --- Fechas: complementos ---
         ["FORMATO_FECHA_POSTERIOR_A_CAMPO"] = new()
         {
             TipoValidacion = "FORMATO_FECHA_POSTERIOR_A_CAMPO",

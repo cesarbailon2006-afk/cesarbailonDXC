@@ -10,8 +10,6 @@
     // (#modalCrearGeneral) sigue ofreciendo el catalogo completo desde
     // TipoReglaMetadata.
     var tiposDisponibles = new[] {
-        new { Id = "FORMATO_RANGO_MAX",            Nombre = "Rango Maximo",          Desc = "El numero introducido no puede superar el limite que establezcas.",                       TipoDato = "numero" },
-        new { Id = "FORMATO_RANGO_MIN",            Nombre = "Rango Minimo",          Desc = "El numero introducido no puede ser inferior al minimo que establezcas.",                  TipoDato = "numero" },
         new { Id = "FORMATO_NUMERO_MENOR_QUE",     Nombre = "Numero Menor Que (<)",  Desc = "El valor numerico tiene que ser estrictamente menor que tu limite.",                      TipoDato = "numero" },
         new { Id = "FORMATO_NUMERO_MAYOR_QUE",     Nombre = "Numero Mayor Que (>)",  Desc = "El valor numerico tiene que ser estrictamente mayor que tu limite.",                      TipoDato = "numero" },
         new { Id = "FORMATO_MULTIPLO",             Nombre = "Es Multiplo",           Desc = "Asegura que el numero sea divisible exactamente por el valor (ej. bloques de 15).",      TipoDato = "numero" },
@@ -25,8 +23,6 @@
         new { Id = "FORMATO_FECHA_POSTERIOR_A_CAMPO", Nombre = "Fecha posterior a otro campo",  Desc = "Comprueba que la fecha sea posterior a la de otro campo (ej. Fin despues que Inicio).", TipoDato = "fecha" },
         new { Id = "FORMATO_FECHA_MENOR_QUE",      Nombre = "Fecha menor que (<)",   Desc = "Asegura que la fecha elegida sea mas antigua que una fecha de referencia.",                TipoDato = "fecha"  },
         new { Id = "FORMATO_FECHA_MAYOR_QUE",      Nombre = "Fecha mayor que (>)",   Desc = "Asegura que la fecha elegida sea mas reciente que una fecha de referencia.",               TipoDato = "fecha"  },
-        new { Id = "FORMATO_FECHA_MINIMA",         Nombre = "Fecha Minima (fija)",   Desc = "Impide que se introduzcan fechas anteriores a un dia especifico en el calendario.",       TipoDato = "fecha"  },
-        new { Id = "FORMATO_FECHA_MAXIMA",         Nombre = "Fecha Maxima (fija)",   Desc = "Impide que se introduzcan fechas posteriores a un dia especifico en el calendario.",      TipoDato = "fecha"  },
 
         new { Id = "FORMATO_VALOR_IGUAL",          Nombre = "Valor exacto",          Desc = "Obliga a que el contenido coincida al 100% con la palabra o numero que escribas.",        TipoDato = "todos"  },
         new { Id = "COMPARAR_CAMPO",               Nombre = "Comparacion generica", Desc = "Comparador con operadores (=, <, >, IN, contiene, empieza/termina con). Reemplaza muchas reglas especificas.", TipoDato = "todos"  }

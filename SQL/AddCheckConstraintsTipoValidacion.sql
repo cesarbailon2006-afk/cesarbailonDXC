@@ -37,8 +37,6 @@ CHECK (TipoValidacion IN (
     -- === Numeros (parametrizables) ===
     'FORMATO_NUMERO_MENOR_QUE',
     'FORMATO_NUMERO_MAYOR_QUE',
-    'FORMATO_RANGO_MAX',
-    'FORMATO_RANGO_MIN',
     'FORMATO_MULTIPLO',
     'FORMATO_SOLO_DIGITOS',
 
@@ -51,8 +49,6 @@ CHECK (TipoValidacion IN (
     -- === Fechas (parametrizables) ===
     'FORMATO_FECHA_MENOR_QUE',
     'FORMATO_FECHA_MAYOR_QUE',
-    'FORMATO_FECHA_MINIMA',
-    'FORMATO_FECHA_MAXIMA',
     'FORMATO_FECHA_ANTERIOR_A_CAMPO',
     'FORMATO_FECHA_POSTERIOR_A_CAMPO',
 

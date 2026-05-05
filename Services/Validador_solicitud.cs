@@ -138,8 +138,6 @@ public class Validador_solicitud
                 // ========================================================
                 "FORMATO_NUMERO_MENOR_QUE" => EvalNumeroMenorQue(regla, s),
                 "FORMATO_NUMERO_MAYOR_QUE" => EvalNumeroMayorQue(regla, s),
-                "FORMATO_RANGO_MAX" => EvalRangoMax(regla, s),
-                "FORMATO_RANGO_MIN" => EvalRangoMin(regla, s),
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
                 "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
 
@@ -156,8 +154,6 @@ public class Validador_solicitud
                 // ========================================================
                 "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
                 "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
-                "FORMATO_FECHA_MINIMA" => EvalFechaMinima(regla, s),
-                "FORMATO_FECHA_MAXIMA" => EvalFechaMaxima(regla, s),
                 "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
                 "FORMATO_FECHA_POSTERIOR_A_CAMPO" => EvalFechaPosteriorACampo(regla, s),
 
@@ -176,33 +172,6 @@ public class Validador_solicitud
                 regla.Codigo, regla.TipoValidacion, s.IdSolicitud);
             return false;
         }
-    }
-
-    private bool EvalRangoMax(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal max))
-            return false;
-
-        if (valor is decimal decVal)
-            return decVal > max;
-        if (valor is int intVal)
-            return intVal > max;
-        return false;
-    }
-
-    /// <summary>
-    /// Evaluador FORMATO_RANGO_MIN: dispara si el valor numerico es
-    /// estrictamente menor que el minimo indicado en Parametro1.
-    /// Complemento simetrico de FORMATO_RANGO_MAX.
-    /// </summary>
-    private bool EvalRangoMin(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor == null) return false;
-        if (!decimal.TryParse(valor.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var num)) return false;
-        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out var min)) return false;
-        return num < min;
     }
 
     /// <summary>
@@ -440,17 +409,6 @@ public class Validador_solicitud
         return fecha.Value <= referencia;
     }
 
-    private bool EvalFechaMinima(ReglaValidacion regla, Solicitud s)
-    {
-        var fecha = ObtenerFecha(regla.CampoRuta, s);
-        if (fecha == null || fecha.Value == DateTime.MinValue)
-            return false;
-        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out DateTime fechaMin))
-            return false;
-        return fecha.Value < fechaMin;
-    }
-
     private bool EvalMultiplo(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s);
@@ -483,15 +441,6 @@ public class Validador_solicitud
         return !valor.Contains(sub, StringComparison.OrdinalIgnoreCase);
     }
 
-    // --- Fechas: complementos ---
-    private bool EvalFechaMaxima(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is not DateTime fecha) return false;
-        if (!DateTime.TryParse(regla.Parametro1, System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.None, out var topeMax)) return false;
-        return fecha.Date > topeMax.Date;
-    }
 
     private bool EvalFechaPosteriorACampo(ReglaValidacion regla, Solicitud s)
     {
