@@ -139,31 +139,25 @@ public class Validador_solicitud
         {
             return regla.TipoValidacion switch
             {
-                // Numericos: solo se conservan NUMERO_MENOR_QUE/MAYOR_QUE.
-                // FORMATO_RANGO_MAX se elimino por ser redundante (equivalente
-                // a NUMERO_MENOR_QUE con ajuste +1).
+                // Números
                 "FORMATO_NUMERO_MENOR_QUE" => EvalNumeroMenorQue(regla, s),
                 "FORMATO_NUMERO_MAYOR_QUE" => EvalNumeroMayorQue(regla, s),
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
+
+                // Textos
                 "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
-
                 "FORMATO_CAMPO_CONTIENE" => EvalCampoContiene(regla, s),
-
                 "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s),
                 "FORMATO_LONGITUD_MINIMA" => EvalLongitudMinima(regla, s),
-                "FORMATO_CAMPO_CONTIENE" => EvalCampoContiene(regla, s),
-                "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
 
-                "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
-
-                // Fechas: solo se conservan FECHA_MENOR_QUE/MAYOR_QUE.
-                // FORMATO_FECHA_MINIMA y FORMATO_FECHA_MAXIMA se eliminaron por
-                // ser redundantes (equivalentes a FECHA_MAYOR_QUE / FECHA_MENOR_QUE
-                // con ajuste de +/- 1 dia).
-                "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
-                "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
+                // Fechas
                 "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
                 "FORMATO_FECHA_POSTERIOR_A_CAMPO" => EvalFechaPosteriorACampo(regla, s),
+                "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
+                "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
+
+                // Todos
+                "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
 
                 _ => false
             };
@@ -176,6 +170,11 @@ public class Validador_solicitud
             return false;
         }
     }
+
+    // ==========================================
+    // MÉTODOS DE VALIDACIÓN
+    // Retornan TRUE si la regla FALLA (hay error)
+    // ==========================================
 
     // La regla exige que el valor sea MENOR que Parametro1. Falla si es >=
     private bool EvalNumeroMenorQue(ReglaValidacion regla, Solicitud s)
@@ -229,7 +228,29 @@ public class Validador_solicitud
         return decVal <= limite;
     }
 
-    private bool EvalValorIgual(ReglaValidacion regla, Solicitud s)
+    private bool EvalMultiplo(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s);
+        if (valor is not decimal decVal || decVal <= 0)
+            return false;
+        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal multiplo))
+            return false;
+        return (decVal % multiplo) != 0;
+    }
+
+    // La regla exige que el texto SOLO contenga dígitos. Falla si hay letras o símbolos.
+    private bool EvalSoloDigitos(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false; // Si está vacío se ignora (las validaciones de requerido van por otro lado)
+
+        // Falla si NO todos los caracteres son dígitos
+        return !valor.All(char.IsDigit);
+    }
+
+    // La regla exige que el campo contenga el texto de Parametro1. Falla si no lo contiene.
+    private bool EvalCampoContiene(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s) as string;
         if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
@@ -255,6 +276,17 @@ public class Validador_solicitud
         return valor.Length > maxLen;
     }
 
+    private bool EvalLongitudMinima(ReglaValidacion regla, Solicitud s)
+    {
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor))
+            return false;
+        if (!int.TryParse(regla.Parametro1, out int minLen))
+            return false;
+        return valor.Length < minLen;
+    }
+
+    // La regla exige que valorFecha sea ANTERIOR a valorRef. Falla si es MAYOR o IGUAL (>=)
     private bool EvalFechaAnteriorACampo(ReglaValidacion regla, Solicitud s)
     {
         var valorFecha = ObtenerFecha(regla.CampoRuta, s);
@@ -265,7 +297,21 @@ public class Validador_solicitud
         if (valorFecha.Value == DateTime.MinValue || valorRef.Value == DateTime.MinValue)
             return false;
 
-        return valorFecha.Value < valorRef.Value;
+        return valorFecha.Value >= valorRef.Value;
+    }
+
+    // La regla exige que valorFecha sea POSTERIOR a valorRef. Falla si es MENOR o IGUAL (<=)
+    private bool EvalFechaPosteriorACampo(ReglaValidacion regla, Solicitud s)
+    {
+        var valorFecha = ObtenerFecha(regla.CampoRuta, s);
+        var valorRef = ObtenerFecha(regla.Parametro1!, s);
+
+        if (valorFecha == null || valorRef == null)
+            return false;
+        if (valorFecha.Value == DateTime.MinValue || valorRef.Value == DateTime.MinValue)
+            return false;
+
+        return valorFecha.Value <= valorRef.Value;
     }
 
     /// <summary>
@@ -311,27 +357,7 @@ public class Validador_solicitud
             return false;
         }
 
-        // La regla DISPARA si la fecha NO es mayor que la referencia.
-        return fecha.Value <= referencia;
-    }
-
-    private bool EvalMultiplo(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is not decimal decVal || decVal <= 0)
-            return false;
-        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal multiplo))
-            return false;
-        return (decVal % multiplo) != 0;
-    }
-
-    // =========================================================================
-    // EVALUADORES ADICIONALES (Lira_pruebas)
-    // Cada Eval* devuelve true si la regla DISPARA (es decir, hay error).
-    // =========================================================================
-
-    // --- Texto: longitud minima ---
-    private bool EvalLongitudMinima(ReglaValidacion regla, Solicitud s)
+    private bool EvalValorIgual(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s)?.ToString() ?? string.Empty;
         if (!int.TryParse(regla.Parametro1, out var min)) return false;
@@ -368,7 +394,7 @@ public class Validador_solicitud
             "IdEmpleado" => s.IdEmpleado,
             "ManagerID" => s.ManagerID,
             "RequestType" => s.RequestType,
-            "RequestSubtype" => s.SubtipoObj.Codigo ,
+            "RequestSubtype" => s.SubtipoObj?.Codigo, // Corregido: añado el null condicional (?) para evitar nulos
             "DateCreated" => s.DateCreated,
             "DateFirstSubmitted" => s.DateFirstSubmitted,
             "DaysSinceFirstSubmission" => s.DaysSinceFirstSubmission,
