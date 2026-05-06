@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using System.Net.Http;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Caching.Memory; // NUEVO: Para la caché
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging; // NUEVO: Para el logging
 
 namespace ProyectoExcel.Services;
 
@@ -14,22 +14,20 @@ public class Validador_solicitud
     private readonly ReglaValidacionDAO _reglaDAO;
     private readonly SubtipoValidoDAO _subtipoDAO;
     private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
-    private readonly ReglaComentarioDAO _reglaComentarioDAO;
     private readonly EmpresaValidaDAO _empresaDAO;
     private readonly HttpClient _httpClient;
-    private readonly IMemoryCache _cache; // NUEVO: Motor de Caché
+    private readonly IMemoryCache _cache;
     private readonly ILogger<Validador_solicitud> _logger;
     private readonly CacheInvalidator _invalidator;
 
-    private static readonly Regex HoraRegex = new(
-        @"^(\d{1,2}):(\d{2})\s*(AM|PM)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private readonly ReglaComentarioDAO _reglaComentarioDAO;
 
     public Validador_solicitud(
         ReglaValidacionDAO reglaDAO,
         SubtipoValidoDAO subtipoDAO,
         ReglaCategoriaDAO reglaCategoriaDAO,
-        ReglaComentarioDAO reglaComentarioDAO,
         EmpresaValidaDAO empresaDAO,
+        ReglaComentarioDAO reglaComentarioDAO,
         HttpClient httpClient,
         IMemoryCache cache,
         ILogger<Validador_solicitud> logger,
@@ -38,12 +36,14 @@ public class Validador_solicitud
         _reglaDAO = reglaDAO;
         _subtipoDAO = subtipoDAO;
         _reglaCategoriaDAO = reglaCategoriaDAO;
-        _reglaComentarioDAO = reglaComentarioDAO;
         _empresaDAO = empresaDAO;
         _httpClient = httpClient;
-        _cache = cache;
-        _logger = logger;
+
         _invalidator = invalidator;
+        _cache = cache; // Asignarlo
+        _reglaComentarioDAO = reglaComentarioDAO;
+        _logger = logger; // Asignar logger
+
     }
 
     public async Task<List<ValidationError>> ValidarAsync(Solicitud s)
@@ -123,7 +123,7 @@ public class Validador_solicitud
             }
         }
 
-       
+
 
         return errores;
     }
@@ -180,52 +180,28 @@ public class Validador_solicitud
     private bool EvalNumeroMenorQue(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is not decimal decVal)
+        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal limite))
             return false;
 
-        decimal limite = 0m;
-        if (!string.IsNullOrWhiteSpace(regla.Parametro1)
-            && !decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out limite))
-        {
-            return false;
-        }
-
-        // La regla DISPARA si el valor NO es menor que el limite.
-        return decVal >= limite;
+        if (valor is decimal decVal)
+            return decVal >= limite;
+        if (valor is int intVal)
+            return intVal >= limite;
+        return false;
     }
 
-    /// <summary>
-    /// Evaluador FORMATO_NUMERO_MAYOR_QUE: dispara si el valor numerico NO es
-    /// estrictamente mayor que el limite indicado en Parametro1. Si Parametro1
-    /// esta vacio el limite por defecto es 0.
-    /// </summary>
+    // La regla exige que el valor sea MAYOR que Parametro1. Falla si es <=
     private bool EvalNumeroMayorQue(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s);
-        if (valor is not decimal decVal)
+        if (!decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal limite))
             return false;
 
-        decimal limite = 0m;
-        if (!string.IsNullOrWhiteSpace(regla.Parametro1)
-            && !decimal.TryParse(regla.Parametro1, NumberStyles.Any, CultureInfo.InvariantCulture, out limite))
-        {
-            return false;
-        }
-
-        // Caso especial para detalles.AmountInHours: si el subtipo no requiere
-        // HoraInicio (p. ej. ON_CALL / AUSENCIA), AmountInHours = 0 es el valor
-        // valido y la regla no debe disparar. Usamos HoraInicio == TimeSpan.Zero
-        // como senal de "no se ha indicado hora", consistente con la regla de
-        // categoria HORA_INICIO_NO_REQUERIDA. Solo aplica cuando el limite es 0.
-        if (limite == 0m
-            && string.Equals(regla.CampoRuta, "detalles.AmountInHours", StringComparison.OrdinalIgnoreCase)
-            && (s.detalles?.HoraInicio ?? TimeSpan.Zero) == TimeSpan.Zero)
-        {
-            return false;
-        }
-
-        // La regla DISPARA si el valor NO es mayor que el limite.
-        return decVal <= limite;
+        if (valor is decimal decVal)
+            return decVal <= limite;
+        if (valor is int intVal)
+            return intVal <= limite;
+        return false;
     }
 
     private bool EvalMultiplo(ReglaValidacion regla, Solicitud s)
@@ -255,15 +231,8 @@ public class Validador_solicitud
         var valor = ObtenerValor(regla.CampoRuta, s) as string;
         if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
             return false;
-        return string.Equals(valor.Trim(), regla.Parametro1.Trim(), StringComparison.OrdinalIgnoreCase);
-    }
 
-    private bool EvalSoloDigitos(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s) as string;
-        if (string.IsNullOrWhiteSpace(valor))
-            return false;
-        return valor.All(char.IsDigit);
+        return !valor.Contains(regla.Parametro1, StringComparison.OrdinalIgnoreCase);
     }
 
     private bool EvalLongitudMax(ReglaValidacion regla, Solicitud s)
@@ -314,73 +283,36 @@ public class Validador_solicitud
         return valorFecha.Value <= valorRef.Value;
     }
 
-    /// <summary>
-    /// Evaluador FORMATO_FECHA_MENOR_QUE: dispara si la fecha NO es
-    /// estrictamente menor que la fecha de referencia en Parametro1 (ISO
-    /// 8601, p.ej. "2026-12-31"). Si Parametro1 esta vacio se toma
-    /// DateTime.Now como referencia.
-    /// </summary>
+    // La fecha debe ser MENOR que la fecha indicada en Parametro1. Falla si es >=
     private bool EvalFechaMenorQue(ReglaValidacion regla, Solicitud s)
     {
         var fecha = ObtenerFecha(regla.CampoRuta, s);
         if (fecha == null || fecha.Value == DateTime.MinValue)
             return false;
-
-        DateTime referencia = DateTime.Now;
-        if (!string.IsNullOrWhiteSpace(regla.Parametro1)
-            && !DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out referencia))
-        {
+        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime limite))
             return false;
-        }
 
-        // La regla DISPARA si la fecha NO es menor que la referencia.
-        return fecha.Value >= referencia;
+        return fecha.Value >= limite;
     }
 
-    /// <summary>
-    /// Evaluador FORMATO_FECHA_MAYOR_QUE: simetrico a FORMATO_FECHA_MENOR_QUE.
-    /// Dispara si la fecha NO es estrictamente mayor que la fecha de
-    /// referencia en Parametro1 (ISO 8601). Si Parametro1 esta vacio se toma
-    /// DateTime.Now como referencia. Sirve para validar que una fecha sea
-    /// posterior a un dia concreto.
-    /// </summary>
+    // La fecha debe ser MAYOR que la fecha indicada en Parametro1. Falla si es <=
     private bool EvalFechaMayorQue(ReglaValidacion regla, Solicitud s)
     {
         var fecha = ObtenerFecha(regla.CampoRuta, s);
         if (fecha == null || fecha.Value == DateTime.MinValue)
             return false;
-
-        DateTime referencia = DateTime.Now;
-        if (!string.IsNullOrWhiteSpace(regla.Parametro1)
-            && !DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out referencia))
-        {
+        if (!DateTime.TryParse(regla.Parametro1, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime limite))
             return false;
-        }
+
+        return fecha.Value <= limite;
+    }
 
     private bool EvalValorIgual(ReglaValidacion regla, Solicitud s)
     {
-        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString() ?? string.Empty;
-        if (!int.TryParse(regla.Parametro1, out var min)) return false;
-        return valor.Length < min;
-    }
-
-    // --- Texto: contiene subcadena ---
-    private bool EvalCampoContiene(ReglaValidacion regla, Solicitud s)
-    {
-        var valor = ObtenerValor(regla.CampoRuta, s)?.ToString();
-        var sub = regla.Parametro1;
-        if (string.IsNullOrEmpty(valor) || string.IsNullOrEmpty(sub)) return false;
-        return !valor.Contains(sub, StringComparison.OrdinalIgnoreCase);
-    }
-
-
-    private bool EvalFechaPosteriorACampo(ReglaValidacion regla, Solicitud s)
-    {
-        var valorThis = ObtenerValor(regla.CampoRuta, s);
-        var valorRef = ObtenerValor(regla.Parametro1 ?? string.Empty, s);
-        if (valorThis is not DateTime f1 || valorRef is not DateTime f2) return false;
-        // Dispara si esta fecha NO es estrictamente posterior a la referencia
-        return f1 <= f2;
+        var valor = ObtenerValor(regla.CampoRuta, s) as string;
+        if (string.IsNullOrWhiteSpace(valor) || string.IsNullOrWhiteSpace(regla.Parametro1))
+            return false;
+        return string.Equals(valor.Trim(), regla.Parametro1.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     private object? ObtenerValor(string campoRuta, Solicitud s)
@@ -436,22 +368,12 @@ public class Validador_solicitud
     // EVALUACION DE REGLAS POR CATEGORIA
     // Cada metodo retorna true si la regla FALLA (se debe agregar error)
     // =========================================================================
-
-    /// <summary>
-    /// Evalua una regla de categoria sobre una solicitud.
-    /// Retorna true si la regla FALLA (hay error).
-    /// El parametro 'subtipo' es la clasificacion canonica desde BD
-    /// (EsFestivo / EsFinDeSemana) usada cuando aplica.
-    /// </summary>
     private bool EvaluarReglaCategoria(ReglaCategoria regla, Solicitud s, SubtipoValido? subtipo)
     {
         try
         {
             return regla.TipoValidacion switch
             {
-                //Finalizada la revision de evaluadores de reglas generales , se revisaran mas estas
-
-                //TODO: Revisar estas reglas despues de revisar reglas generales
                 "FECHA_INICIO_IGUAL_FIN" => EvalCatFechaInicioIgualFin(s),
                 "FECHA_DIA_SEMANA" => EvalCatFechaDiaSemana(regla, s),
                 "AMOUNT_DEBE_SER_CERO" => EvalCatAmountDebeSerCero(s),
@@ -462,59 +384,17 @@ public class Validador_solicitud
                 "HORA_EN_RANGO_NOCTURNO" => EvalCatHoraEnRangoNocturno(regla, s),
                 "FIN_SEMANA_REQUIERE_FESTIVO" => EvalCatFinSemanaRequiereFestivo(s, subtipo),
                 "FESTIVO_EN_DIA_LABORAL" => EvalCatFestivoEnDiaLaboral(s, subtipo),
-
-                // === Nuevos metodos por categoria ===
-                "AMOUNT_MIN_HORAS" => EvalCatAmountMinHoras(regla, s),
-
-                // ELIMINADOS de este switch y de TipoReglaMetadata. Sus
-                // implementaciones originales viven en EvaluadoresEliminados.md
-                // si hay que recuperarlas:
-                //   AMOUNT_RANGO_HORAS, FECHA_NO_FIN_SEMANA, REQUIERE_COMENTARIO,
-                //   REQUIERE_COMENTARIO_LONGITUD, HORA_FIN_OBLIGATORIA
-
                 _ => false
             };
         }
-        catch (Exception ex)
+        catch
         {
-            _logger.LogWarning(ex,
-                "Fallo evaluando regla de categoria {Codigo} ({Tipo}) para solicitud {IdSolicitud}",
-                regla.Codigo, regla.TipoValidacion, s.IdSolicitud);
             return false;
         }
     }
 
-    /// <summary>
-    /// Determina si un subtipo cuenta como "festivo" usando primero el flag
-    /// canonico de BD (EsFestivo) y, si no esta marcado, un fallback textual
-    /// con los tokens que aparecen realmente en los codigos GTOR:
-    /// "FEST" (cubre FEST, FESTIVO, FESTIVA), "HOLIDAY".
-    /// </summary>
-    private static bool SubtipoEsFestivo(SubtipoValido? subtipo, string? codigoSubtipo)
-    {
-        if (subtipo?.EsFestivo == true) return true;
-        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
-        var codigo = codigoSubtipo.ToUpperInvariant();
-        return codigo.Contains("FEST") || codigo.Contains("HOLIDAY");
-    }
+    //METODOS
 
-    /// <summary>
-    /// Determina si un subtipo cubre fin de semana usando primero el flag
-    /// canonico de BD (EsFinDeSemana) y luego tokens textuales comunes.
-    /// </summary>
-    private static bool SubtipoEsFinDeSemana(SubtipoValido? subtipo, string? codigoSubtipo)
-    {
-        if (subtipo?.EsFinDeSemana == true) return true;
-        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
-        var codigo = codigoSubtipo.ToUpperInvariant();
-        return codigo.Contains("WEEKEND")
-            || codigo.Contains("SATURDAY") || codigo.Contains("SABADO")
-            || codigo.Contains("SUNDAY")   || codigo.Contains("DOMINGO");
-    }
-
-    /// <summary>
-    /// ON_CALL: La fecha de inicio debe ser igual a la fecha de fin.
-    /// </summary>
     private bool EvalCatFechaInicioIgualFin(Solicitud s)
     {
         if (s.detalles?.FechaInicio == null || s.detalles?.FechaFin == null)
@@ -630,17 +510,25 @@ public class Validador_solicitud
         return dia >= DayOfWeek.Monday && dia <= DayOfWeek.Friday;
     }
 
-    // =========================================================================
-    // NUEVOS METODOS DE EVALUACION POR CATEGORIA - Lira_pruebas
-    // =========================================================================
 
-    private bool EvalCatAmountMinHoras(ReglaCategoria regla, Solicitud s)
+    //AUXILIARES
+    private static bool SubtipoEsFestivo(SubtipoValido? subtipo, string? codigoSubtipo)
     {
-        var horas = s.detalles?.AmountInHours;
-        if (horas == null) return false;
-        if (!decimal.TryParse(regla.Parametro1, System.Globalization.NumberStyles.Any,
-            System.Globalization.CultureInfo.InvariantCulture, out var min)) return false;
-        return horas.Value < min;
+        if (subtipo?.EsFestivo == true) return true;
+        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
+        var codigo = codigoSubtipo.ToUpperInvariant();
+        return codigo.Contains("FEST") || codigo.Contains("HOLIDAY");
+    }
+
+
+    private static bool SubtipoEsFinDeSemana(SubtipoValido? subtipo, string? codigoSubtipo)
+    {
+        if (subtipo?.EsFinDeSemana == true) return true;
+        if (string.IsNullOrWhiteSpace(codigoSubtipo)) return false;
+        var codigo = codigoSubtipo.ToUpperInvariant();
+        return codigo.Contains("WEEKEND")
+            || codigo.Contains("SATURDAY") || codigo.Contains("SABADO")
+            || codigo.Contains("SUNDAY") || codigo.Contains("DOMINGO");
     }
 
     private static string? ParsearCategoriaFallback(string subtipo)
@@ -665,7 +553,7 @@ public class Validador_solicitud
         if (upper.Contains("AUSENCIA") || upper.Contains("ABSENCE"))
             return "AUSENCIA";
 
-        return null; 
+        return null;
     }
 
     private static string? ParsearTurnoFallback(string subtipo)
@@ -680,22 +568,14 @@ public class Validador_solicitud
         if (upper.Contains("DAY") || upper.Contains("DIA"))
             return "DIA";
 
-        return null; 
+        return null;
     }
 
-    // =========================================================================
-    // COMENTARIOS — flujo de validacion con IA (alineado con main)
-    // -------------------------------------------------------------------------
-    // ARQUITECTURA: la API Python (FastAPI) actua como NLP puro: recibe los
-    // comentarios crudos por POST /extraer-entidades-lote y devuelve, por cada
-    // entrada, un ExtraccionResultado { empresa, comentario }. C# es quien
-    // aplica las reglas de ReglasComentario contra ese resultado.
-    //
-    // Antes esta rama llamaba a /validar-comentarios-lote, que ya no existe en
-    // el servidor desplegado: el endpoint devolvia 404 silenciosamente y todas
-    // las solicitudes pasaban como validas (de ahi 88/12 vs 54/46 en main).
-    // Esta version restaura el flujo "extract + cross-check" usado en main.
-    // =========================================================================
+
+
+    //-----------------
+    // COMENTARIOS
+    //__________________
 
     private List<ValidationError> EvaluarListaReglasComentario(
         Solicitud s,
@@ -707,6 +587,7 @@ public class Validador_solicitud
 
         foreach (var regla in reglas)
         {
+            // Pasamos el objeto Solicitud 's' en lugar del string, igual que en EvaluarRegla
             bool falla = EvaluarReglaComentario(regla, s, iaResult, empresasValidasNormalizadas);
 
             if (falla)
@@ -720,9 +601,7 @@ public class Validador_solicitud
                     Descripcion = regla.Descripcion
                 });
 
-                // Si COMMENT_OBLIGATORIO falla (no hay comentario), el resto de
-                // reglas no aporta informacion util; cortamos para no inundar
-                // de "falsos positivos" derivados de un input vacio.
+                // Si es obligatoria y falla, paramos de evaluar el resto para evitar falsos errores de IA
                 if (regla.TipoValidacion?.Trim() == "COMMENT_OBLIGATORIO")
                     break;
             }
@@ -731,39 +610,33 @@ public class Validador_solicitud
         return errores;
     }
 
-    /// <summary>
-    /// Switch por TipoValidacion. Cada metodo retorna <c>true</c> si la regla
-    /// FALLA (es decir, hay que agregar un error). Los tipos vienen de
-    /// <c>TipoReglaMetadata</c>; cualquier tipo no contemplado aqui se ignora
-    /// silenciosamente y se loguea (mismo patron que <c>EvaluarRegla</c>).
-    /// </summary>
-    private bool EvaluarReglaComentario(
-        ReglaComentario regla,
-        Solicitud s,
-        ExtraccionResultado? iaResult,
-        List<string> empresasValidasNormalizadas)
+    // =========================================================================
+    // EVALUACIÓN DE REGLAS DE COMENTARIO 
+    // Cada método retorna true si la regla FALLA seagregar error
+    // =========================================================================
+    private bool EvaluarReglaComentario(ReglaComentario regla, Solicitud s, ExtraccionResultado? iaResult, List<string> empresasValidasNormalizadas)
     {
         try
         {
             return regla.TipoValidacion?.Trim() switch
             {
-                "COMMENT_OBLIGATORIO"           => EvalCmtObligatorio(s),
-                "COMMENT_PREFIJO_CODIGO"        => EvalCmtPrefijoCodigo(regla, s),
-                "COMMENT_EMPRESA_VALIDA"        => EvalCmtEmpresaValida(iaResult, empresasValidasNormalizadas),
+                "COMMENT_OBLIGATORIO" => EvalCmtObligatorio(s),
+                "COMMENT_PREFIJO_CODIGO" => EvalCmtPrefijoCodigo(regla, s),
+                "COMMENT_EMPRESA_VALIDA" => EvalCmtEmpresaValida(iaResult, empresasValidasNormalizadas),
                 "COMMENT_DESCRIPCION_REQUERIDA" => EvalCmtDescripcionRequerida(regla, iaResult),
-                "COMMENT_CONTIENE"              => EvalCmtContiene(regla, s),
-                "COMMENT_NO_CONTIENE"           => EvalCmtNoContiene(regla, s),
-                _ => false
+                "COMMENT_CONTIENE" => EvalCmtContiene(regla, s),
+                "COMMENT_NO_CONTIENE" => EvalCmtNoContiene(regla, s),
             };
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex,
-                "Fallo evaluando regla {Codigo} ({Tipo}) para solicitud {IdSolicitud}",
+            _logger.LogWarning(ex, "Fallo evaluando regla {Codigo} ({Tipo}) para solicitud {IdSolicitud}",
                 regla.Codigo, regla.TipoValidacion, s.IdSolicitud);
             return false;
         }
     }
+
+    // MÉTODOS ESPECÍFICOS DE COMENTARIOS
 
     private bool EvalCmtObligatorio(Solicitud s)
     {
@@ -774,26 +647,23 @@ public class Validador_solicitud
     private bool EvalCmtPrefijoCodigo(ReglaComentario regla, Solicitud s)
     {
         var texto = s.detalles?.CommentsNotes?.Trim() ?? string.Empty;
-        var p1    = regla.Parametro1?.Trim() ?? string.Empty;
+        var p1 = regla.Parametro1?.Trim() ?? string.Empty;
 
         if (string.IsNullOrEmpty(texto)) return false;
-        if (string.IsNullOrEmpty(p1))    return false;
 
         return !Regex.IsMatch(texto, p1, RegexOptions.IgnoreCase);
     }
 
     private bool EvalCmtEmpresaValida(ExtraccionResultado? iaResult, List<string> empresasValidasNormalizadas)
     {
-        // Sin resultado de IA o sin empresa detectada -> no podemos evaluar
-        // (no falla; se considera "no aplicable").
         if (iaResult == null || string.IsNullOrWhiteSpace(iaResult.Empresa))
             return true;
 
         var empAI = iaResult.Empresa.Replace(" ", "").ToLower();
 
-        bool esValida = empresasValidasNormalizadas.Contains(empAI)
-                     || empresasValidasNormalizadas.Any(v => empAI.Contains(v))
-                     || empresasValidasNormalizadas.Any(v => v.Contains(empAI));
+        bool esValida = empresasValidasNormalizadas.Contains(empAI) ||
+                        empresasValidasNormalizadas.Any(v => empAI.Contains(v)) ||
+                        empresasValidasNormalizadas.Any(v => v.Contains(empAI));
 
         return !esValida;
     }
@@ -802,52 +672,47 @@ public class Validador_solicitud
     {
         var p1 = regla.Parametro1?.Trim() ?? string.Empty;
 
-        // Param1 = longitud minima esperada en la descripcion residual.
-        // Si la regla esta mal configurada (no es numero), no la aplicamos.
+        // Si no hay un número válido en la base de datos, no evaluamos la regla (retornamos false)
         if (!int.TryParse(p1, out int minLen))
             return false;
 
         var desc = iaResult?.Comentario ?? string.Empty;
+
         return string.IsNullOrWhiteSpace(desc) || desc.Trim().Length < minLen;
     }
 
+
     private bool EvalCmtContiene(ReglaComentario regla, Solicitud s)
     {
-        var texto          = s.detalles?.CommentsNotes ?? string.Empty;
+        var texto = s.detalles?.CommentsNotes ?? string.Empty;
         var fraseRequerida = regla.Parametro1?.Trim() ?? string.Empty;
 
-        if (string.IsNullOrWhiteSpace(fraseRequerida)) return false;
+        if (string.IsNullOrWhiteSpace(fraseRequerida))
+            return false;
 
         return !texto.Contains(fraseRequerida, StringComparison.OrdinalIgnoreCase);
     }
 
     private bool EvalCmtNoContiene(ReglaComentario regla, Solicitud s)
     {
-        var texto            = s.detalles?.CommentsNotes ?? string.Empty;
+        var texto = s.detalles?.CommentsNotes ?? string.Empty;
         var palabraProhibida = regla.Parametro1?.Trim() ?? string.Empty;
 
-        if (string.IsNullOrWhiteSpace(palabraProhibida)) return false;
+        // Si la regla está mal configurada y no tiene parámetro, no fallamos
+        if (string.IsNullOrWhiteSpace(palabraProhibida))
+            return false;
 
+        // Falla (retorna true) si el comentario SÍ contiene la palabra o frase prohibida.
         return texto.Contains(palabraProhibida, StringComparison.OrdinalIgnoreCase);
     }
 
     // =========================================================================
-    // METODOS PUBLICOS CONSUMIDOS POR EL CONTROLADOR
+    // MÉTODOS PÚBLICOS CONSUMIDOS POR EL CONTROLADOR
     // =========================================================================
 
-    /// <summary>
-    /// Valida el campo <c>CommentsNotes</c> de un lote de solicitudes:
-    /// 1) llama a la API Python NLP (/extraer-entidades-lote) con tolerancia a
-    ///    cold-start del Azure App Service mediante 1 reintento;
-    /// 2) carga reglas activas y empresas validas desde BD;
-    /// 3) cruza la extraccion IA con las reglas de <c>ReglasComentario</c>.
-    /// Si la API falla en ambos intentos, devuelve un diccionario vacio para
-    /// no bloquear la pantalla — los errores se loguean pero la pagina sigue
-    /// funcionando con las reglas que no dependen de la IA.
-    /// </summary>
     public async Task<Dictionary<int, List<ValidationError>>> ValidarComentariosLoteAsync(List<Solicitud> solicitudes)
     {
-        var resultados      = new Dictionary<int, List<ValidationError>>();
+        var resultados = new Dictionary<int, List<ValidationError>>();
         var listaComentarios = new List<string>();
 
         foreach (var s in solicitudes)
@@ -858,9 +723,9 @@ public class Validador_solicitud
 
         if (!listaComentarios.Any()) return resultados;
 
-        // 1) LLAMADA NLP PYTHON
-        var requestPayload                  = new { comentarios = listaComentarios };
-        List<ExtraccionResultado>? extracciones = null;
+        // 1. LLAMADA MASIVA A LA IA EN PYTHON
+        var requestPayload = new { comentarios = listaComentarios };
+        List<ExtraccionResultado>? extraccionesIA = null;
 
         const int maxIntentos = 2;
         for (int intento = 1; intento <= maxIntentos; intento++)
@@ -868,60 +733,34 @@ public class Validador_solicitud
             try
             {
                 var response = await _httpClient.PostAsJsonAsync("/extraer-entidades-lote", requestPayload);
-
                 if (response.IsSuccessStatusCode)
                 {
-                    extracciones = await response.Content.ReadFromJsonAsync<List<ExtraccionResultado>>();
+                    extraccionesIA = await response.Content.ReadFromJsonAsync<List<ExtraccionResultado>>();
                     break;
                 }
-
-                _logger.LogWarning(
-                    "API IA devolvio {StatusCode} en intento {Intento}/{Max} (lote de {N} solicitudes)",
-                    (int)response.StatusCode, intento, maxIntentos, solicitudes.Count);
-
-                if (intento >= maxIntentos) break;
-            }
-            catch (TaskCanceledException ex)
-            {
-                _logger.LogWarning(ex,
-                    "Timeout llamando a la API IA en intento {Intento}/{Max} (lote de {N})",
-                    intento, maxIntentos, solicitudes.Count);
-                if (intento >= maxIntentos) break;
-            }
-            catch (HttpRequestException ex)
-            {
-                _logger.LogWarning(ex,
-                    "Error de red llamando a la API IA en intento {Intento}/{Max} (lote de {N})",
-                    intento, maxIntentos, solicitudes.Count);
-                if (intento >= maxIntentos) break;
+                if (intento == maxIntentos) _logger.LogWarning("API IA falló tras {Max} intentos.", maxIntentos);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error inesperado conectando con API IA");
-                break;
+                _logger.LogError(ex, "Error conectando con API de IA");
+                if (intento >= maxIntentos) break;
             }
         }
 
-        // 2) REGLAS Y EMPRESAS DESDE BD (cacheadas en validador con CmtApiToken
-        //    para evictarse al instante cuando se modifica una regla)
-        var reglas = await _cache.GetOrCreateAsync("ReglasComentario_Activas", async entry =>
-        {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
-            entry.AddExpirationToken(_invalidator.CmtApiToken);
-            return await _reglaComentarioDAO.ObtenerReglasActivasAsync();
-        }) ?? new List<ReglaComentario>();
-
+        // 2. OBTENER REGLAS Y LISTAS MAESTRAS DESDE BD
+        var reglas = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
         var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
-        var empresasValidasNormalizadas = empresasValidas
-            .Select(v => v.Replace(" ", "").ToLower())
-            .ToList();
 
-        // 3) CRUZAR EXTRACCION IA CON REGLAS
+        // Normalizamos empresas una vez para todo el lote
+        var empresasValidasNormalizadas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
+
+        // 3. CRUZAR DATOS IA CON REGLAS DE NEGOCIO
         for (int i = 0; i < solicitudes.Count; i++)
         {
-            var s      = solicitudes[i];
-            var iaInfo = (extracciones != null && i < extracciones.Count) ? extracciones[i] : null;
+            var s = solicitudes[i];
+            var iaInfo = (extraccionesIA != null && i < extraccionesIA.Count) ? extraccionesIA[i] : null;
 
+            // Pasamos el objeto 's' en lugar de su texto
             var erroresCmt = EvaluarListaReglasComentario(s, iaInfo, reglas, empresasValidasNormalizadas);
             resultados[s.IdSolicitud].AddRange(erroresCmt);
         }
@@ -929,64 +768,39 @@ public class Validador_solicitud
         return resultados;
     }
 
-    /// <summary>
-    /// Variante para 1 sola solicitud (vista Edit). El resultado de la IA se
-    /// cachea por hash del comentario durante 10 min con
-    /// <see cref="CacheInvalidator.CmtApiToken"/>: cualquier escritura en
-    /// <c>ReglaComentarioDAO</c> evicta todas las entradas <c>CmtIA_*</c> de
-    /// golpe.
-    /// </summary>
     public async Task<List<ValidationError>> ValidarComentarioIndividualAsync(Solicitud s)
     {
         var textoComentario = s.detalles?.CommentsNotes ?? string.Empty;
-        var cacheKey        = "CmtIA_" + textoComentario.GetHashCode().ToString("X");
+        var cacheKey = "CmtIA_" + textoComentario.GetHashCode().ToString("X");
 
+        // 1. Obtener resultado de la IA (Cacheadito para que Editar sea rápido)
         var extraccionIA = await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
-            entry.AddExpirationToken(_invalidator.CmtApiToken);
             try
             {
                 var requestPayload = new { comentarios = new List<string> { textoComentario } };
-                var response       = await _httpClient.PostAsJsonAsync("/extraer-entidades-lote", requestPayload);
+                var response = await _httpClient.PostAsJsonAsync("/extraer-entidades-lote", requestPayload);
 
                 if (response.IsSuccessStatusCode)
                 {
                     var lista = await response.Content.ReadFromJsonAsync<List<ExtraccionResultado>>();
                     return lista?.FirstOrDefault();
                 }
-
-                _logger.LogWarning(
-                    "API IA devolvio {StatusCode} validando solicitud {IdSolicitud}",
-                    (int)response.StatusCode, s.IdSolicitud);
-            }
-            catch (TaskCanceledException ex)
-            {
-                _logger.LogWarning(ex, "Timeout API IA para solicitud {IdSolicitud}", s.IdSolicitud);
-            }
-            catch (HttpRequestException ex)
-            {
-                _logger.LogWarning(ex, "Error de red API IA para solicitud {IdSolicitud}", s.IdSolicitud);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error inesperado API IA para solicitud {IdSolicitud}", s.IdSolicitud);
+                _logger.LogError(ex, "Error conectando con API de IA para Id {Id}", s.IdSolicitud);
             }
             return null;
         });
 
-        var reglas = await _cache.GetOrCreateAsync("ReglasComentario_Activas", async entry =>
-        {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
-            entry.AddExpirationToken(_invalidator.CmtApiToken);
-            return await _reglaComentarioDAO.ObtenerReglasActivasAsync();
-        }) ?? new List<ReglaComentario>();
-
+        // 2. Ejecutar validación C#
+        var reglas = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
         var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
-        var empresasValidasNormalizadas = empresasValidas
-            .Select(v => v.Replace(" ", "").ToLower())
-            .ToList();
+        var empresasValidasNormalizadas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
 
+        // Pasamos el objeto 's' directamente
         return EvaluarListaReglasComentario(s, extraccionIA, reglas, empresasValidasNormalizadas);
     }
 }

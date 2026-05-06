@@ -4,13 +4,11 @@
 @{
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
     
-    // Lista centralizada con los tipos solicitados
     var tiposDisponibles = new[] {
         new { Id = "FORMATO_NUMERO_MENOR_QUE",     Nombre = "Numero Menor Que (<)",  Desc = "El valor numerico tiene que ser estrictamente menor que tu limite.",                 TipoDato = "numero", TipoInput = "number",       NumParams = 1 },
         new { Id = "FORMATO_NUMERO_MAYOR_QUE",     Nombre = "Numero Mayor Que (>)",  Desc = "El valor numerico tiene que ser estrictamente mayor que tu limite.",                 TipoDato = "numero", TipoInput = "number",       NumParams = 1 },
         new { Id = "FORMATO_MULTIPLO",             Nombre = "Es Multiplo",           Desc = "Asegura que el numero sea divisible exactamente por el valor (ej. bloques de 15).",  TipoDato = "numero", TipoInput = "number",       NumParams = 1 },
         
-        // Regla que no necesita parámetros (NumParams = 0)
         new { Id = "FORMATO_SOLO_DIGITOS",         Nombre = "Solo digitos",          Desc = "El texto solo puede contener digitos numericos (sin letras ni simbolos).",           TipoDato = "texto",  TipoInput = "text",         NumParams = 0 },
         
         new { Id = "FORMATO_CAMPO_CONTIENE",       Nombre = "El campo contiene texto", Desc = "Verifica si el campo incluye una palabra clave o frase en su interior.",           TipoDato = "texto",  TipoInput = "text",         NumParams = 1 },
@@ -31,22 +29,21 @@
     #modalWizardGeneral .modal-content { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
     #modalWizardGeneral #wizardForm { display: flex; flex-direction: column; flex: 1 1 auto; overflow: hidden; }
     #modalWizardGeneral .modal-body { overflow-y: auto; flex: 1 1 auto; }
-    #modalWizardGeneral .wiz-radio-label {
-        transition: all 0.2s ease;
-        border-width: 2px !important;
-        text-align: left;
-        /* Bootstrap pone white-space:nowrap en .btn; lo desactivamos para que
-           las descripciones de varias palabras hagan wrap dentro de la tarjeta. */
-        white-space: normal !important;
-        overflow-wrap: break-word;
-        word-break: break-word;
+    
+    /* MODIFICACIONES AQUÍ PARA SOLUCIONAR EL TEXTO Y EL TAMAÑO */
+    .wiz-radio-label { 
+        transition: all 0.2s ease; 
+        border-width: 2px !important; 
+        text-align: left; 
+        white-space: normal !important; /* Fuerza a que el texto haga saltos de línea */
+        min-height: 125px; /* Hace que todas las tarjetas sean un poco más altas y uniformes */
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
     }
-    #modalWizardGeneral .wiz-radio-label > div { white-space: normal; overflow-wrap: break-word; word-break: break-word; }
-    #modalWizardGeneral .btn-check:checked + .wiz-radio-label { border-color: #0d6efd !important; background-color: #f8f9fa; transform: translateY(-2px); box-shadow: 0 .125rem .25rem rgba(0,0,0,.075); }
-    #modalWizardGeneral .btn-check:hover + .wiz-radio-label { border-color: #a5c8fd; }
-    /* Caja del bloque de params: borde sutil para que se note como "panel del tipo" */
-    #modalWizardGeneral .wiz-params-block { border: 1px solid #e6e6e6; border-radius: 8px; padding: 1rem; background: #fbfbfd; }
-    #modalWizardGeneral .wiz-params-empty { color: #6c757d; font-style: italic; }
+    
+    .btn-check:checked + .wiz-radio-label { border-color: #0d6efd !important; background-color: #f8f9fa; transform: translateY(-2px); box-shadow: 0 .125rem .25rem rgba(0,0,0,.075); }
+    .btn-check:hover + .wiz-radio-label { border-color: #a5c8fd; }
 </style>
 
 <div class="modal fade" id="modalWizardGeneral" tabindex="-1" aria-hidden="true">
@@ -57,7 +54,7 @@
         <input type="hidden" name="Activa" value="true" />
 
         <div class="modal-header bg-dark text-white flex-shrink-0">
-          <h5 class="modal-title"><i class="bi bi-magic me-2"></i>Crear regla general &mdash; paso <span id="wizStepLabel">1</span>/3</h5>
+          <h5 class="modal-title"><i class="bi bi-magic me-2"></i>Crear regla general — paso <span id="wizStepLabel">1</span>/3</h5>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
 
@@ -69,14 +66,15 @@
 
         <div class="modal-body">
 
-          @* PASO 1: Tipo de Validacion *@
+          <!-- PASO 1: Tipo de Validación -->
           <div class="wiz-step" data-step="1">
-            <h6 class="mb-3"><i class="bi bi-list-check me-1"></i>1. &iquest;Que tipo de validacion necesitas?</h6>
+            <h6 class="mb-3"><i class="bi bi-list-check me-1"></i>1. ¿Qué tipo de validación necesitas?</h6>
             <div class="row g-2">
               @foreach (var tipo in tiposDisponibles)
               {
                   <div class="col-md-6">
-                      <input type="radio" class="btn-check wiz-tipo" name="TipoValidacion" id="t-@tipo.Id" value="@tipo.Id" data-familia="@tipo.TipoDato" autocomplete="off">
+                      <input type="radio" class="btn-check wiz-tipo" name="TipoValidacion" id="t-@tipo.Id" value="@tipo.Id" 
+                             data-familia="@tipo.TipoDato" data-input="@tipo.TipoInput" data-params="@tipo.NumParams" autocomplete="off">
                       <label class="btn btn-outline-light text-dark border wiz-radio-label w-100 h-100 p-3" for="t-@tipo.Id">
                           <div class="fw-bold text-primary mb-1">@tipo.Nombre</div>
                           <div class="small text-muted" style="line-height: 1.3;">@tipo.Desc</div>
@@ -86,131 +84,38 @@
             </div>
           </div>
 
-          @* PASO 2: Campo de actuacion (filtrado por familia) *@
+          <!-- PASO 2: Campo de Actuación -->
           <div class="wiz-step d-none" data-step="2">
-            <h6 class="mb-3"><i class="bi bi-bullseye me-1"></i>2. &iquest;Sobre que campo del Historico se aplica?</h6>
+            <h6 class="mb-3"><i class="bi bi-bullseye me-1"></i>2. ¿Sobre qué campo del Histórico se aplica?</h6>
             <div class="alert alert-info small py-2"><i class="bi bi-info-circle me-1"></i>Mostrando solo campos compatibles con el tipo de regla elegido.</div>
-
+            
             <div class="mb-3">
               <label class="form-label">Campo a validar <span class="text-danger">*</span></label>
               <select name="CampoRuta" id="wizCampoRuta" class="form-select form-select-lg">
                   <option value="">-- Selecciona un campo --</option>
               </select>
             </div>
-
+            
             <div class="row g-2 bg-light p-3 rounded border">
               <div class="col-md-6">
-                <label class="form-label small text-muted">Tabla logica (autocompletado)</label>
+                <label class="form-label small text-muted">Tabla Lógica (Autocompletado)</label>
                 <input type="text" name="Tabla" id="wizTabla" class="form-control form-control-sm" readonly tabindex="-1" />
               </div>
               <div class="col-md-6">
-                <label class="form-label small text-muted">Campo corto (autocompletado)</label>
+                <label class="form-label small text-muted">Campo Corto (Autocompletado)</label>
                 <input type="text" name="Campo" id="wizCampo" class="form-control form-control-sm" readonly tabindex="-1" />
               </div>
             </div>
           </div>
 
-          @* PASO 3: Parametros (dinamicos por tipo) + descripcion + severidad + codigo *@
+          <!-- PASO 3: Parámetros, Descripción y Severidad -->
           <div class="wiz-step d-none" data-step="3">
-            <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>3. Configuracion final</h6>
-
-            @* === BLOQUES DE PARAMETROS POR TIPO ============================
-               Patron heredado de Osman: un <div> oculto + disabled por cada
-               tipo. Solo se habilita el del tipo elegido en paso 1, asi el
-               form solo envia los Parametro1/Parametro2 correctos.
-               =============================================================== *@
-            <div id="wizParamsContainer" class="mb-3">
-              @foreach (var tipo in tiposDisponibles)
-              {
-                  var info = TipoReglaMetadata.InfoGeneral(tipo.Id);
-                  <div class="wiz-params-block d-none" data-tipo="@tipo.Id">
-                      <div class="text-muted small mb-2">
-                          <i class="bi bi-tag me-1"></i><strong>@tipo.Nombre</strong>
-                      </div>
-
-                      @if (!info.UsaAlgunParametro)
-                      {
-                          <div class="wiz-params-empty">
-                              <i class="bi bi-check2-circle me-1"></i>
-                              Esta regla no requiere parametros adicionales.
-                          </div>
-                      }
-                      else
-                      {
-                          if (info.UsaParametro1)
-                          {
-                              <div class="mb-3">
-                                  <label class="form-label fw-semibold">
-                                      @info.EtiquetaP1 <span class="text-danger">*</span>
-                                  </label>
-                                  @if (info.TieneOpcionesP1)
-                                  {
-                                      <select name="Parametro1" class="form-select wiz-param-input" disabled>
-                                          <option value="">-- @info.PlaceholderP1 --</option>
-                                          @foreach (var op in info.OpcionesP1!)
-                                          {
-                                              <option value="@op.Valor">@op.Etiqueta</option>
-                                          }
-                                      </select>
-                                  }
-                                  else
-                                  {
-                                      <input type="text" name="Parametro1" class="form-control wiz-param-input"
-                                             placeholder="@info.PlaceholderP1" disabled />
-                                  }
-                              </div>
-                          }
-                          if (info.UsaParametro2)
-                          {
-                              <div class="mb-3">
-                                  <label class="form-label fw-semibold">
-                                      @info.EtiquetaP2 <span class="text-danger">*</span>
-                                  </label>
-                                  @if (info.TieneOpcionesP2)
-                                  {
-                                      <select name="Parametro2" class="form-select wiz-param-input" disabled>
-                                          <option value="">-- @info.PlaceholderP2 --</option>
-                                          @foreach (var op in info.OpcionesP2!)
-                                          {
-                                              <option value="@op.Valor">@op.Etiqueta</option>
-                                          }
-                                      </select>
-                                  }
-                                  else
-                                  {
-                                      <input type="text" name="Parametro2" class="form-control wiz-param-input"
-                                             placeholder="@info.PlaceholderP2" disabled />
-                                  }
-
-                              </div>
-                          }
-
-                          @if (!string.IsNullOrEmpty(info.Advertencia))
-                          {
-                              <div class="alert alert-warning small py-2 mb-0">
-                                  <i class="bi bi-exclamation-triangle me-1"></i>
-                                  <strong>Precaucion:</strong> @info.Advertencia
-                              </div>
-                          }
-
-                          @if (!string.IsNullOrEmpty(info.Ejemplo))
-                          {
-                              <div class="text-muted small mt-2">
-                                  <i class="bi bi-info-circle me-1"></i>@info.Ejemplo
-                              </div>
-                          }
-                      }
-                  </div>
-              }
-            </div>
-
-            <hr />
-
-            @* === DETALLES ADMINISTRATIVOS (siempre visibles) === *@
+            <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>3. Configuración Final</h6>
+            
             <div class="row g-3">
                 <div class="col-md-6" id="containerParam1">
                     <label class="form-label text-primary fw-bold" id="lblParam1">Parámetro Principal <span class="text-danger">*</span></label>
-                    <input type="text" name="Parametro1" id="wizParam1" class="form-control" />
+                    <input type="text" name="Parametro1" id="wizParam1" class="form-control" required />
                     <select name="Parametro1" id="wizParam1Select" class="form-select d-none" disabled>
                         <option value="">-- Selecciona campo de fecha --</option>
                     </select>
@@ -220,21 +125,21 @@
                     <input type="text" name="Parametro2" id="wizParam2" class="form-control" />
                 </div>
 
-                <div class="col-12 mt-4"><hr /></div>
+                <div class="col-12 mt-4" id="wizParamDivider"><hr /></div>
 
                 <div class="col-md-6">
-                    <label class="form-label">Codigo <small class="text-muted">(vacio = auto)</small></label>
-                    <input type="text" name="Codigo" id="wizCodigo" class="form-control" placeholder="Auto: FMT-NNN" />
+                    <label class="form-label">Código Autogenerado</label>
+                    <input type="text" name="Codigo" id="wizCodigo" class="form-control bg-light text-muted" readonly tabindex="-1" />
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label">Nivel de severidad <span class="text-danger">*</span></label>
+                    <label class="form-label">Nivel de Severidad <span class="text-danger">*</span></label>
                     <select name="Severidad" class="form-select">
-                        @foreach (var s in severidades) { <option value="@s">@s</option> }
+                        @foreach(var s in severidades) { <option value="@s">@s</option> }
                     </select>
                 </div>
 
-                <div class="col-12">
-                    <label class="form-label">Mensaje de error para el usuario <span class="text-danger">*</span></label>
+                <div class="col-12 mt-2">
+                    <label class="form-label">Mensaje de Error para el usuario <span class="text-danger">*</span></label>
                     <textarea name="Descripcion" class="form-control" rows="2" placeholder="Ej: La cantidad de horas no puede superar las 8." required></textarea>
                 </div>
             </div>
@@ -243,10 +148,10 @@
         </div>
 
         <div class="modal-footer flex-shrink-0 d-flex justify-content-between">
-            <button type="button" class="btn btn-outline-secondary" id="wizBackBtn" disabled><i class="bi bi-chevron-left"></i> Atras</button>
+            <button type="button" class="btn btn-outline-secondary" id="wizBackBtn" disabled><i class="bi bi-chevron-left"></i> Atrás</button>
             <div>
                 <button type="button" class="btn btn-primary" id="wizNextBtn" disabled>Siguiente <i class="bi bi-chevron-right"></i></button>
-                <button type="submit" class="btn btn-success d-none" id="wizSubmitBtn"><i class="bi bi-save me-1"></i>Crear regla</button>
+                <button type="submit" class="btn btn-success d-none" id="wizSubmitBtn"><i class="bi bi-save me-1"></i>Crear Regla</button>
             </div>
         </div>
       </form>
@@ -255,19 +160,25 @@
 </div>
 
 <script>
-(function () {
-    document.addEventListener('DOMContentLoaded', function () {
-        const wiz = document.getElementById('modalWizardGeneral');
-        if (!wiz) return;
+document.addEventListener('DOMContentLoaded', function() {
+    const wiz = document.getElementById('modalWizardGeneral');
+    if(!wiz) return;
 
-        let step = 1;
-        const maxSteps = 3;
-        const stepLabel = document.getElementById('wizStepLabel');
-        const progress  = document.getElementById('wizProgress');
-        const btnNext   = document.getElementById('wizNextBtn');
-        const btnBack   = document.getElementById('wizBackBtn');
-        const btnSub    = document.getElementById('wizSubmitBtn');
-        const selectCampos = document.getElementById('wizCampoRuta');
+    let step = 1;
+    const maxSteps = 3;
+    const stepLabel = document.getElementById('wizStepLabel');
+    const progress = document.getElementById('wizProgress');
+    const btnNext = document.getElementById('wizNextBtn');
+    const btnBack = document.getElementById('wizBackBtn');
+    const btnSub = document.getElementById('wizSubmitBtn');
+    const selectCampos = document.getElementById('wizCampoRuta');
+    
+    const inputParam1 = document.getElementById('wizParam1');
+    const selectParam1 = document.getElementById('wizParam1Select');
+    const lblParam1 = document.getElementById('lblParam1');
+    const inputParam2 = document.getElementById('wizParam2');
+    const containerParam1 = document.getElementById('containerParam1');
+    const containerParam2 = document.getElementById('containerParam2');
 
     const camposHistorico = [
         { ruta: "IdEmpleado", etiqueta: "IdEmpleado", tabla: "Solicitudes", tipo: "numero" },
@@ -305,9 +216,20 @@
         return 'Ej: Palabra clave, Código...';
     }
 
+    // Evaluador estricto para encender/apagar el botón Siguiente
+    const reevaluarBotonSiguiente = () => {
+        if (step === 1) {
+            btnNext.disabled = !wiz.querySelector('.wiz-tipo:checked');
+        } else if (step === 2) {
+            btnNext.disabled = !selectCampos.value;
+        } else if (step === 3) {
+            btnNext.disabled = false;
+        }
+    };
+
     wiz.querySelectorAll('.wiz-tipo').forEach(radio => {
         radio.addEventListener('change', (e) => {
-            btnNext.disabled = false;
+            reevaluarBotonSiguiente();
             
             const prefix = e.target.value.includes('FECHA') ? 'FCH' : (e.target.value.includes('NUMERO') ? 'NUM' : 'FMT');
             document.getElementById('wizCodigo').value = generarCodigoUnico(prefix);
@@ -316,28 +238,31 @@
             const tipoInput = e.target.dataset.input;
             const numParams = parseInt(e.target.dataset.params);
             
-            // --- LÓGICA DE VISIBILIDAD Y OBLIGATORIEDAD DE PARÁMETROS (0, 1 o 2) ---
+            // --- LÓGICA DE VISIBILIDAD DE PARÁMETROS (0, 1 o 2) ---
             if (numParams === 0) {
-                // Ocultar ambos parámetros
                 containerParam1.classList.add('d-none');
                 containerParam2.classList.add('d-none');
+                
                 inputParam1.removeAttribute('required');
                 selectParam1.removeAttribute('required');
                 inputParam2.removeAttribute('required');
+                
+                inputParam1.value = 'N/A'; 
             } else if (numParams === 1) {
-                // Mostrar solo el parámetro 1 y expandirlo
                 containerParam1.classList.remove('d-none');
                 containerParam1.classList.replace('col-md-6', 'col-md-12');
                 containerParam2.classList.add('d-none');
+                
                 inputParam2.removeAttribute('required');
+                if(inputParam1.value === 'N/A') inputParam1.value = ''; 
             } else {
-                // Mostrar ambos parámetros
                 containerParam1.classList.remove('d-none');
                 containerParam1.classList.replace('col-md-12', 'col-md-6');
                 containerParam2.classList.remove('d-none');
+                
                 inputParam2.setAttribute('required', 'required');
+                if(inputParam1.value === 'N/A') inputParam1.value = '';
             }
-        ];
 
             // --- LÓGICA DEL TIPO DE INPUT (Incluyendo Select) SOLO SI SE NECESITAN PARÁMETROS ---
             if (numParams > 0) {
@@ -384,55 +309,39 @@
             camposHistorico.forEach(campo => {
                 if(familiaSeleccionada === 'todos' || campo.tipo === familiaSeleccionada) {
                     const opt = document.createElement('option');
-                    opt.value = '';
-                    opt.disabled = true;
-                    opt.textContent = '(no hay campos de tipo "' + familia + '")';
+                    opt.value = campo.ruta;
+                    opt.textContent = campo.etiqueta;
+                    opt.dataset.tabla = campo.tabla;
+                    opt.dataset.etiquetaCorta = campo.etiqueta;
+                    opt.dataset.tipoCampo = campo.tipo;
                     selectCampos.appendChild(opt);
                 }
-
-                // 2) Mostrar el bloque de parametros del tipo elegido y
-                //    habilitar sus inputs (los demas siguen disabled, asi
-                //    no viajan al servidor).
-                wiz.querySelectorAll('.wiz-params-block').forEach(blk => {
-                    const matches = blk.dataset.tipo === tipoElegido;
-                    blk.classList.toggle('d-none', !matches);
-                    blk.querySelectorAll('.wiz-param-input').forEach(inp => {
-                        inp.disabled = !matches;
-                    });
-                });
             });
         });
+    });
 
-        selectCampos.addEventListener('change', function (e) {
-            const option = e.target.options[e.target.selectedIndex];
-            if (option && option.value) {
-                document.getElementById('wizTabla').value = option.dataset.tabla || '';
-                document.getElementById('wizCampo').value = option.dataset.campoCorto || '';
-                btnNext.disabled = false;
-            } else {
-                document.getElementById('wizTabla').value = '';
-                document.getElementById('wizCampo').value = '';
-                btnNext.disabled = true;
-            }
+    selectCampos.addEventListener('change', function(e) {
+        const option = e.target.options[e.target.selectedIndex];
+        if (option.value) {
+            document.getElementById('wizTabla').value = option.dataset.tabla;
+            document.getElementById('wizCampo').value = option.dataset.etiquetaCorta;
             
-            btnNext.disabled = false;
+            // --- LÓGICA PARA "DINÁMICO" ("todos") ---
+            const radioElegido = document.querySelector('.wiz-tipo:checked');
+            if (radioElegido && radioElegido.dataset.input === 'dinamico') {
+                const mapTipos = { 'numero': 'number', 'fecha': 'date', 'texto': 'text' };
+                const tipoFinal = mapTipos[option.dataset.tipoCampo] || 'text';
+                
+                inputParam1.type = tipoFinal;
+                inputParam2.type = tipoFinal;
+                inputParam1.placeholder = setPlaceholder(tipoFinal);
+                inputParam2.placeholder = setPlaceholder(tipoFinal);
+            }
         } else {
             document.getElementById('wizTabla').value = '';
             document.getElementById('wizCampo').value = '';
-            document.getElementById('wizCodigo').value = '';
-            // Reset bloques de parametros: ocultar todos y deshabilitar inputs
-            wiz.querySelectorAll('.wiz-params-block').forEach(blk => {
-                blk.classList.add('d-none');
-                blk.querySelectorAll('.wiz-param-input').forEach(inp => {
-                    inp.disabled = true;
-                    if (inp.tagName === 'INPUT')  inp.value = '';
-                    if (inp.tagName === 'SELECT') inp.selectedIndex = 0;
-                });
-            });
-            step = 1;
-            btnNext.disabled = true;
-            renderStep();
-        });
+        }
+        reevaluarBotonSiguiente();
     });
 
     const renderStep = () => {
@@ -444,9 +353,7 @@
         btnNext.classList.toggle('d-none', step === maxSteps);
         btnSub.classList.toggle('d-none', step !== maxSteps);
 
-        if (step === 1 && !wiz.querySelector('.wiz-tipo:checked')) btnNext.disabled = true;
-        if (step === 2 && !selectCampos.value) btnNext.disabled = true;
-        if (step === 3) btnNext.disabled = false; 
+        reevaluarBotonSiguiente();
     };
 
     btnNext.addEventListener('click', () => { if (step < maxSteps) { step++; renderStep(); } });
@@ -465,8 +372,12 @@
         inputParam2.type = 'text';
         inputParam1.classList.remove('d-none');
         inputParam1.disabled = false;
+        inputParam1.setAttribute('required', 'required');
+        inputParam1.value = ''; // Limpiar N/A si lo hubiera
+        
         selectParam1.classList.add('d-none');
         selectParam1.disabled = true;
+        selectParam1.removeAttribute('required');
         lblParam1.innerHTML = 'Parámetro Principal <span class="text-danger">*</span>';
 
         containerParam1.classList.remove('d-none');
@@ -474,7 +385,7 @@
         containerParam2.classList.remove('d-none');
         
         step = 1; 
-        btnNext.disabled = true;
+        reevaluarBotonSiguiente();
         renderStep();
     });
 });
