@@ -78,7 +78,6 @@ En entornos con gran volumen de solicitudes de empleados (guardias, ON-CALL, int
 - **ASP.NET Core Session** — Persistencia de `ManagerID` y `ManagerName` durante la sesión (TTL: 60 minutos).
 - Control de acceso: solo usuarios registrados como managers en la BD pueden operar la aplicación.
 - **Antiforgery** — Tokens CSRF emitidos también vía header (`X-XSRF-TOKEN`) para los endpoints AJAX del CRUD de reglas.
-- **Azure Key Vault** (opcional) — Soporte para inyectar secrets en runtime sin tocar `appsettings.json`. Ver `docs/KeyVault_Setup.md`.
 
 ### Base de Datos
 - **SQL Server / Azure SQL** (incluye Azure SQL Serverless con auto-pause).
@@ -150,7 +149,6 @@ Project_DXC/
 │   └── Shared/_Layout.cshtml
 ├── SQL/                                    # Scripts DDL + migraciones (ver sección Base de Datos)
 ├── docs/                                   # Documentación complementaria
-│   ├── KeyVault_Setup.md
 │   ├── BD_Pausada.md
 │   └── CRUD_Reglas.md
 ├── wwwroot/                                # Recursos estáticos (CSS, JS)
@@ -239,7 +237,6 @@ Documentación complementaria en la carpeta [`docs/`](./docs/):
 | Documento | Contenido |
 |---|---|
 | [`docs/CRUD_Reglas.md`](./docs/CRUD_Reglas.md) | Guía funcional del módulo de administración de reglas: wizards de creación, edición de parámetros con razón obligatoria, auditoría dual app + triggers, y patrón de invalidación de caché. |
-| [`docs/KeyVault_Setup.md`](./docs/KeyVault_Setup.md) | Configuración opcional de Azure Key Vault para inyectar secrets en producción sin tocar `appsettings.json` (claves `ConnectionStrings--DefaultConnection`, `ApiComentario--BaseUrl`, etc.). |
 | [`docs/BD_Pausada.md`](./docs/BD_Pausada.md) | Comportamiento esperado y tuning del flujo cuando la BD Azure SQL Serverless está dormida (timeouts, reintentos, `DatabasePausedMiddleware`). |
 | [`Services/EvaluadoresEliminados.md`](./Services/EvaluadoresEliminados.md) | Bitácora de evaluadores que se han retirado del motor con su código original preservado, instrucciones de cómo reactivar uno y migración recomendada para reglas existentes en BD. |
 
