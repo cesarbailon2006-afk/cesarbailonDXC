@@ -78,12 +78,10 @@ public static class TipoReglaMetadata
     // =========================================================
     // CATEGORIAS para agrupar en el dropdown de creacion
     // =========================================================
-    private const string GrupoObligatoriedad = "Obligatoriedad";
     private const string GrupoFormatoTexto = "Formato de texto";
     private const string GrupoFormatoNumerico = "Formato numerico";
     private const string GrupoFechas = "Fechas";
     private const string GrupoComparacion = "Comparaciones";
-    private const string GrupoSubtipo = "Subtipo";
     private const string GrupoCategoriaFecha = "Fechas y dias";
     private const string GrupoCategoriaHora = "Horas";
     private const string GrupoCategoriaImporte = "Importes";
@@ -93,99 +91,21 @@ public static class TipoReglaMetadata
     // =========================================================
     // REGLAS GENERALES (tabla ReglasValidacion)
     // =========================================================
+    // El catalogo solo lista tipos que TIENEN evaluador en
+    // Validador_solicitud.EvaluarRegla. Los siguientes se eliminaron de aqui
+    // porque el switch ya no los procesa (caian al `_ => false` y no disparaban
+    // nunca):
+    //   OBLIGATORIO_ENTERO, OBLIGATORIO_TEXTO, OBLIGATORIO_FECHA,
+    //   FORMATO_EMAIL, FORMATO_ENTERO_POSITIVO,
+    //   FORMATO_DECIMAL_NEGATIVO, FORMATO_DECIMAL_POSITIVO,
+    //   FORMATO_SOLO_DIGITOS, FORMATO_CONTIENE_ESPACIO,
+    //   FORMATO_FECHA_FUTURA, FORMATO_FECHA_FUTURA_DIAS,
+    //   SUBTIPO_VALIDO, FORMATO_ESTADO_VALIDO, FORMATO_REGEX,
+    //   COMPARAR_CAMPO,
+    //   FORMATO_RANGO_MAX, FORMATO_FECHA_MINIMA, FORMATO_FECHA_MAXIMA
+    //     (reemplazados por NUMERO_*/FECHA_*_QUE).
     private static readonly Dictionary<string, TipoReglaInfo> Generales = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["OBLIGATORIO_ENTERO"] = new()
-        {
-            TipoValidacion = "OBLIGATORIO_ENTERO",
-            EtiquetaHumana = "Numero entero obligatorio",
-            Categoria = GrupoObligatoriedad,
-            DescripcionAyuda = "Dispara si el numero entero es 0 o nulo.",
-            Ejemplo = "Ej: ManagerID no puede ser 0."
-        },
-        ["OBLIGATORIO_TEXTO"] = new()
-        {
-            TipoValidacion = "OBLIGATORIO_TEXTO",
-            EtiquetaHumana = "Texto obligatorio",
-            Categoria = GrupoObligatoriedad,
-            DescripcionAyuda = "Dispara si el texto esta vacio o es nulo.",
-            Ejemplo = "Ej: NombreEmpleado obligatorio."
-        },
-        ["OBLIGATORIO_FECHA"] = new()
-        {
-            TipoValidacion = "OBLIGATORIO_FECHA",
-            EtiquetaHumana = "Fecha obligatoria",
-            Categoria = GrupoObligatoriedad,
-            DescripcionAyuda = "Dispara si la fecha es nula o el valor minimo.",
-            Ejemplo = "Ej: DateCreated debe estar."
-        },
-        ["FORMATO_EMAIL"] = new()
-        {
-            TipoValidacion = "FORMATO_EMAIL",
-            EtiquetaHumana = "Email valido",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "Dispara si el texto no parece un email valido.",
-            Ejemplo = "Ej: empleado@dxc.com."
-        },
-        ["FORMATO_ENTERO_POSITIVO"] = new()
-        {
-            TipoValidacion = "FORMATO_ENTERO_POSITIVO",
-            EtiquetaHumana = "Entero positivo (>0)",
-            Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "Dispara si el entero es <= 0.",
-            Ejemplo = "Ej: IdSolicitud > 0."
-        },
-        ["FORMATO_DECIMAL_NEGATIVO"] = new()
-        {
-            TipoValidacion = "FORMATO_DECIMAL_NEGATIVO",
-            EtiquetaHumana = "Decimal no negativo",
-            Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "Dispara si el decimal es negativo.",
-            Ejemplo = "Ej: HorasPagadas no puede ser negativo."
-        },
-        ["FORMATO_DECIMAL_POSITIVO"] = new()
-        {
-            TipoValidacion = "FORMATO_DECIMAL_POSITIVO",
-            EtiquetaHumana = "Decimal positivo (>0)",
-            Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "Dispara si el decimal es <= 0.",
-            Ejemplo = "Ej: AmountInHours debe ser > 0."
-        },
-        ["FORMATO_SOLO_DIGITOS"] = new()
-        {
-            TipoValidacion = "FORMATO_SOLO_DIGITOS",
-            EtiquetaHumana = "Solo digitos numericos",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "Dispara si el texto contiene caracteres no numericos.",
-            Ejemplo = "Ej: ID empleado solo digitos."
-        },
-        ["FORMATO_CONTIENE_ESPACIO"] = new()
-        {
-            TipoValidacion = "FORMATO_CONTIENE_ESPACIO",
-            EtiquetaHumana = "Debe contener espacio",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "Dispara si el texto NO contiene un espacio.",
-            Ejemplo = "Ej: Nombre completo (al menos 2 palabras)."
-        },
-        ["FORMATO_FECHA_FUTURA"] = new()
-        {
-            TipoValidacion = "FORMATO_FECHA_FUTURA",
-            EtiquetaHumana = "Fecha NO en futuro",
-            Categoria = GrupoFechas,
-            DescripcionAyuda = "Dispara si la fecha esta en el futuro.",
-            Ejemplo = "Ej: FechaInicio no puede ser despues de hoy."
-        },
-        ["SUBTIPO_VALIDO"] = new()
-        {
-            TipoValidacion = "SUBTIPO_VALIDO",
-            EtiquetaHumana = "Subtipo registrado",
-            Categoria = GrupoSubtipo,
-            DescripcionAyuda = "Dispara si el subtipo no esta en la lista de SubtiposValidos.",
-            Ejemplo = "Ej: el codigo del subtipo debe estar en BD."
-        },
-        // FORMATO_RANGO_MAX eliminado: redundante con FORMATO_NUMERO_MENOR_QUE.
-        // Las reglas existentes en BD se pueden migrar con
-        // SQL/MigrarRangoYFechaMinMax.sql (ajusta Param1 +1 al portar a NUMERO_MENOR_QUE).
         ["FORMATO_LONGITUD_MAX"] = new()
         {
             TipoValidacion = "FORMATO_LONGITUD_MAX",
@@ -197,100 +117,27 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Longitud maxima (caracteres)",
             PlaceholderP1 = "Ej: 250"
         },
-        ["FORMATO_FECHA_FUTURA_DIAS"] = new()
+        ["FORMATO_LONGITUD_MINIMA"] = new()
         {
-            TipoValidacion = "FORMATO_FECHA_FUTURA_DIAS",
-            EtiquetaHumana = "Fecha futura limitada a N dias",
-            Categoria = GrupoFechas,
-            DescripcionAyuda = "Dispara si la fecha esta a mas de N dias en el futuro.",
-            Ejemplo = "Ej: solicitud no mas de 30 dias en el futuro.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Dias maximos en el futuro",
-            PlaceholderP1 = "Ej: 30"
-        },
-        // FORMATO_FECHA_MINIMA eliminado: redundante con FORMATO_FECHA_MAYOR_QUE.
-        // Las reglas existentes en BD se pueden migrar con
-        // SQL/MigrarRangoYFechaMinMax.sql (ajusta Param1 +1 dia al portar a FECHA_MAYOR_QUE).
-        ["FORMATO_MULTIPLO"] = new()
-        {
-            TipoValidacion = "FORMATO_MULTIPLO",
-            EtiquetaHumana = "Multiplo de un numero",
-            Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "Dispara si el numero no es multiplo del valor indicado.",
-            Ejemplo = "Ej: horas en multiplos de 0.5.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Multiplo",
-            PlaceholderP1 = "Ej: 0.5"
-        },
-        ["FORMATO_ESTADO_VALIDO"] = new()
-        {
-            TipoValidacion = "FORMATO_ESTADO_VALIDO",
-            EtiquetaHumana = "Estado dentro de lista permitida",
-            Categoria = GrupoComparacion,
-            DescripcionAyuda = "Dispara si el valor no esta en la lista permitida.",
-            Ejemplo = "Ej: estado debe ser APPROVED, REJECTED o PENDING.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Valores validos (separados por | )",
-            PlaceholderP1 = "APPROVED|REJECTED|PENDING"
-        },
-        ["FORMATO_VALOR_IGUAL"] = new()
-        {
-            TipoValidacion = "FORMATO_VALOR_IGUAL",
-            EtiquetaHumana = "Valor igual a un texto",
-            Categoria = GrupoComparacion,
-            DescripcionAyuda = "Dispara si el valor es IGUAL al texto indicado (lo contrario de lo que parece).",
-            Ejemplo = "Ej: estado distinto de SUBMITTED (dispara cuando es SUBMITTED).",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Valor a comparar",
-            PlaceholderP1 = "Ej: SUBMITTED"
-        },
-        ["FORMATO_FECHA_ANTERIOR_A_CAMPO"] = new()
-        {
-            TipoValidacion = "FORMATO_FECHA_ANTERIOR_A_CAMPO",
-            EtiquetaHumana = "Fecha anterior a otro campo del modelo",
-            Categoria = GrupoFechas,
-            DescripcionAyuda = "Dispara si la fecha del campo es anterior a la del campo de referencia.",
-            Ejemplo = "Ej: FechaInicio antes de FechaFin.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Campo de referencia (CampoRuta exacto)",
-            PlaceholderP1 = "detalles.FechaFin"
-        },
-        ["FORMATO_REGEX"] = new()
-        {
-            TipoValidacion = "FORMATO_REGEX",
-            EtiquetaHumana = "Patron regex",
+            TipoValidacion = "FORMATO_LONGITUD_MINIMA",
+            EtiquetaHumana = "Longitud mínima",
             Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "Dispara si el texto NO encaja con la expresion regular.",
-            Ejemplo = "Ej: codigo tipo ABC-123 con patron ^[A-Z]{3}-\\d+$.",
+            DescripcionAyuda = "Dispara si el texto tiene menos caracteres de los indicados.",
+            Ejemplo = "Ej: Mínimo 10 caracteres",
             UsaParametro1 = true,
-            EtiquetaP1 = "Patron (regex)",
-            PlaceholderP1 = "^[A-Z]{3}-\\d+$"
+            EtiquetaP1 = "Caracteres mínimos",
+            PlaceholderP1 = "Ej: 10"
         },
-        ["COMPARAR_CAMPO"] = new()
+        ["FORMATO_CAMPO_CONTIENE"] = new()
         {
-            TipoValidacion = "COMPARAR_CAMPO",
-            EtiquetaHumana = "Comparacion generica (>, <, =, IN, etc.)",
-            Categoria = GrupoComparacion,
-            DescripcionAyuda = "Compara CampoRuta contra un valor con el operador elegido. Dispara cuando la condicion se cumple.",
-            Ejemplo = "Ej: AmountInHours > 12.",
+            TipoValidacion = "FORMATO_CAMPO_CONTIENE",
+            EtiquetaHumana = "El campo contiene texto",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el campo no contiene la palabra indicada.",
+            Ejemplo = "Ej: Debe contener 'Urgente'",
             UsaParametro1 = true,
-            UsaParametro2 = true,
-            EtiquetaP1 = "Operador",
-            EtiquetaP2 = "Valor a comparar",
-            PlaceholderP1 = "Selecciona operador",
-            PlaceholderP2 = "Ej: 12  o  APPROVED|REJECTED  para EN_LISTA",
-            OpcionesP1 = new[]
-            {
-                new OpcionParametro("IGUAL",       "= (igual)"),
-                new OpcionParametro("DISTINTO",    "!= (distinto)"),
-                new OpcionParametro("MAYOR",       "> (mayor)"),
-                new OpcionParametro("MENOR",       "< (menor)"),
-                new OpcionParametro("MAYOR_IGUAL", ">= (mayor o igual)"),
-                new OpcionParametro("MENOR_IGUAL", "<= (menor o igual)"),
-                new OpcionParametro("EN_LISTA",    "IN (en lista, separar con |)"),
-                new OpcionParametro("EMPIEZA_CON", "STARTSWITH (empieza con)"),
-                new OpcionParametro("CONTIENE",    "CONTAINS (contiene)")
-            }
+            EtiquetaP1 = "Texto a buscar",
+            PlaceholderP1 = "Ej: Urgente"
         },
         ["FORMATO_NUMERO_MENOR_QUE"] = new()
         {
@@ -314,27 +161,38 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Límite numérico",
             PlaceholderP1 = "Ej: 0"
         },
-        ["FORMATO_CAMPO_CONTIENE"] = new()
+        ["FORMATO_MULTIPLO"] = new()
         {
-            TipoValidacion = "FORMATO_CAMPO_CONTIENE",
-            EtiquetaHumana = "El campo contiene texto",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "Dispara si el campo no contiene la palabra indicada.",
-            Ejemplo = "Ej: Debe contener 'Urgente'",
+            TipoValidacion = "FORMATO_MULTIPLO",
+            EtiquetaHumana = "Multiplo de un numero",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el numero no es multiplo del valor indicado.",
+            Ejemplo = "Ej: horas en multiplos de 0.5.",
             UsaParametro1 = true,
-            EtiquetaP1 = "Texto a buscar",
-            PlaceholderP1 = "Ej: Urgente"
+            EtiquetaP1 = "Multiplo",
+            PlaceholderP1 = "Ej: 0.5"
         },
-        ["FORMATO_LONGITUD_MINIMA"] = new()
+        ["FORMATO_VALOR_IGUAL"] = new()
         {
-            TipoValidacion = "FORMATO_LONGITUD_MINIMA",
-            EtiquetaHumana = "Longitud mínima",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "Dispara si el texto tiene menos caracteres de los indicados.",
-            Ejemplo = "Ej: Mínimo 10 caracteres",
+            TipoValidacion = "FORMATO_VALOR_IGUAL",
+            EtiquetaHumana = "Valor igual a un texto",
+            Categoria = GrupoComparacion,
+            DescripcionAyuda = "Dispara si el valor es IGUAL al texto indicado (lo contrario de lo que parece).",
+            Ejemplo = "Ej: estado distinto de SUBMITTED (dispara cuando es SUBMITTED).",
             UsaParametro1 = true,
-            EtiquetaP1 = "Caracteres mínimos",
-            PlaceholderP1 = "Ej: 10"
+            EtiquetaP1 = "Valor a comparar",
+            PlaceholderP1 = "Ej: SUBMITTED"
+        },
+        ["FORMATO_FECHA_ANTERIOR_A_CAMPO"] = new()
+        {
+            TipoValidacion = "FORMATO_FECHA_ANTERIOR_A_CAMPO",
+            EtiquetaHumana = "Fecha anterior a otro campo del modelo",
+            Categoria = GrupoFechas,
+            DescripcionAyuda = "Dispara si la fecha del campo es anterior a la del campo de referencia.",
+            Ejemplo = "Ej: FechaInicio antes de FechaFin.",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Campo de referencia (CampoRuta exacto)",
+            PlaceholderP1 = "detalles.FechaFin"
         },
         ["FORMATO_FECHA_MENOR_QUE"] = new()
         {
@@ -358,9 +216,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Fecha límite (YYYY-MM-DD)",
             PlaceholderP1 = "Ej: 2024-01-01"
         }
-        // FORMATO_FECHA_MAXIMA eliminado: redundante con FORMATO_FECHA_MENOR_QUE.
-        // Las reglas existentes en BD se pueden migrar con
-        // SQL/MigrarRangoYFechaMinMax.sql (ajusta Param1 -1 dia al portar a FECHA_MENOR_QUE).
     };
 
     // =========================================================
