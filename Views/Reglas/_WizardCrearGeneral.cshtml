@@ -4,26 +4,25 @@
 @{
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
     
-    // Lista centralizada. Ojo al TipoInput de "FORMATO_FECHA_ANTERIOR_A_CAMPO"
+    // Lista centralizada con los tipos solicitados
     var tiposDisponibles = new[] {
-        new { Id = "FORMATO_RANGO_MAX", Nombre = "Rango Máximo", Desc = "El número no puede superar el límite establecido.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
-        new { Id = "FORMATO_NUMERO_MENOR_QUE", Nombre = "Número Menor Que (<)", Desc = "El valor numérico tiene que ser menor que tu límite.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
-        new { Id = "FORMATO_NUMERO_MAYOR_QUE", Nombre = "Número Mayor Que (>)", Desc = "El valor numérico tiene que ser mayor que tu límite.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
-        new { Id = "FORMATO_MULTIPLO", Nombre = "Es Múltiplo", Desc = "Asegura que el número sea divisible por el valor.", TipoDato = "numero", TipoInput = "number", NumParams = 1 },
+        new { Id = "FORMATO_NUMERO_MENOR_QUE",     Nombre = "Numero Menor Que (<)",  Desc = "El valor numerico tiene que ser estrictamente menor que tu limite.",                 TipoDato = "numero", TipoInput = "number",       NumParams = 1 },
+        new { Id = "FORMATO_NUMERO_MAYOR_QUE",     Nombre = "Numero Mayor Que (>)",  Desc = "El valor numerico tiene que ser estrictamente mayor que tu limite.",                 TipoDato = "numero", TipoInput = "number",       NumParams = 1 },
+        new { Id = "FORMATO_MULTIPLO",             Nombre = "Es Multiplo",           Desc = "Asegura que el numero sea divisible exactamente por el valor (ej. bloques de 15).",  TipoDato = "numero", TipoInput = "number",       NumParams = 1 },
         
-        new { Id = "FORMATO_CAMPO_CONTIENE", Nombre = "El campo contiene texto", Desc = "Verifica si el campo incluye una palabra clave.", TipoDato = "texto", TipoInput = "text", NumParams = 1 },
-        new { Id = "FORMATO_LONGITUD_MAX", Nombre = "Longitud Máxima", Desc = "Restringe la cantidad máxima de caracteres.", TipoDato = "texto", TipoInput = "number", NumParams = 1 }, 
-        new { Id = "FORMATO_LONGITUD_MINIMA", Nombre = "Longitud Mínima", Desc = "Exige que el texto tenga una cantidad mínima de caracteres.", TipoDato = "texto", TipoInput = "number", NumParams = 1 }, 
+        // Regla que no necesita parámetros (NumParams = 0)
+        new { Id = "FORMATO_SOLO_DIGITOS",         Nombre = "Solo digitos",          Desc = "El texto solo puede contener digitos numericos (sin letras ni simbolos).",           TipoDato = "texto",  TipoInput = "text",         NumParams = 0 },
         
-        // A esta regla le ponemos TipoInput = "select_fecha"
-        new { Id = "FORMATO_FECHA_ANTERIOR_A_CAMPO", Nombre = "Fecha anterior a otro campo", Desc = "Comprueba que la fecha sea anterior a la de otro campo.", TipoDato = "fecha", TipoInput = "select_fecha", NumParams = 1 }, 
+        new { Id = "FORMATO_CAMPO_CONTIENE",       Nombre = "El campo contiene texto", Desc = "Verifica si el campo incluye una palabra clave o frase en su interior.",           TipoDato = "texto",  TipoInput = "text",         NumParams = 1 },
+        new { Id = "FORMATO_LONGITUD_MAX",         Nombre = "Longitud Maxima",       Desc = "Restringe la cantidad maxima de letras o numeros permitidos en el texto.",           TipoDato = "texto",  TipoInput = "number",       NumParams = 1 },
+        new { Id = "FORMATO_LONGITUD_MINIMA",      Nombre = "Longitud Minima",       Desc = "Exige que el texto tenga una cantidad minima de caracteres obligatoria.",            TipoDato = "texto",  TipoInput = "number",       NumParams = 1 },
         
-        new { Id = "FORMATO_FECHA_MENOR_QUE", Nombre = "Fecha menor que (<)", Desc = "Asegura que la fecha elegida sea más antigua.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
-        new { Id = "FORMATO_FECHA_MAYOR_QUE", Nombre = "Fecha mayor que (>)", Desc = "Asegura que la fecha elegida sea más reciente.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
-        new { Id = "FORMATO_FECHA_MINIMA", Nombre = "Fecha Mínima (Fija)", Desc = "Impide que se introduzcan fechas anteriores a este día.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
-        new { Id = "FORMATO_FECHA_MAXIMA", Nombre = "Fecha Máxima (Fija)", Desc = "Impide que se introduzcan fechas posteriores a este día.", TipoDato = "fecha", TipoInput = "date", NumParams = 1 },
+        new { Id = "FORMATO_FECHA_ANTERIOR_A_CAMPO",  Nombre = "Fecha anterior a otro campo",   Desc = "Comprueba que la fecha sea anterior a la de otro campo (ej. Inicio antes que Fin).", TipoDato = "fecha", TipoInput = "select_fecha", NumParams = 1 },
+        new { Id = "FORMATO_FECHA_POSTERIOR_A_CAMPO", Nombre = "Fecha posterior a otro campo",  Desc = "Comprueba que la fecha sea posterior a la de otro campo (ej. Fin despues que Inicio).", TipoDato = "fecha", TipoInput = "select_fecha", NumParams = 1 },
+        new { Id = "FORMATO_FECHA_MENOR_QUE",      Nombre = "Fecha menor que (<)",   Desc = "Asegura que la fecha elegida sea mas antigua que una fecha de referencia.",          TipoDato = "fecha",  TipoInput = "date",         NumParams = 1 },
+        new { Id = "FORMATO_FECHA_MAYOR_QUE",      Nombre = "Fecha mayor que (>)",   Desc = "Asegura que la fecha elegida sea mas reciente que una fecha de referencia.",         TipoDato = "fecha",  TipoInput = "date",         NumParams = 1 },
         
-        new { Id = "FORMATO_VALOR_IGUAL", Nombre = "Valor Exacto", Desc = "Obliga a que el contenido coincida al 100%.", TipoDato = "todos", TipoInput = "dinamico", NumParams = 1 }
+        new { Id = "FORMATO_VALOR_IGUAL",          Nombre = "Valor exacto",          Desc = "Obliga a que el contenido coincida al 100% con la palabra o numero que escribas.",   TipoDato = "todos",  TipoInput = "dinamico",     NumParams = 1 }
     };
 }
 
@@ -106,10 +105,8 @@
             <div class="row g-3">
                 <div class="col-md-6" id="containerParam1">
                     <label class="form-label text-primary fw-bold" id="lblParam1">Parámetro Principal <span class="text-danger">*</span></label>
-                    <!-- Input de texto/numero/fecha estándar -->
-                    <input type="text" name="Parametro1" id="wizParam1" class="form-control" required />
-                    <!-- Select especial para campos de fecha (Oculto por defecto) -->
-                    <select name="Parametro1" id="wizParam1Select" class="form-select d-none" disabled required>
+                    <input type="text" name="Parametro1" id="wizParam1" class="form-control" />
+                    <select name="Parametro1" id="wizParam1Select" class="form-select d-none" disabled>
                         <option value="">-- Selecciona campo de fecha --</option>
                     </select>
                 </div>
@@ -220,52 +217,65 @@ document.addEventListener('DOMContentLoaded', function() {
             const tipoInput = e.target.dataset.input;
             const numParams = parseInt(e.target.dataset.params);
             
-            // --- LOGICA DE VISIBILIDAD DE PARÁMETROS ---
-            if(numParams === 1) {
+            // --- LÓGICA DE VISIBILIDAD Y OBLIGATORIEDAD DE PARÁMETROS (0, 1 o 2) ---
+            if (numParams === 0) {
+                // Ocultar ambos parámetros
+                containerParam1.classList.add('d-none');
+                containerParam2.classList.add('d-none');
+                inputParam1.removeAttribute('required');
+                selectParam1.removeAttribute('required');
+                inputParam2.removeAttribute('required');
+            } else if (numParams === 1) {
+                // Mostrar solo el parámetro 1 y expandirlo
+                containerParam1.classList.remove('d-none');
+                containerParam1.classList.replace('col-md-6', 'col-md-12');
                 containerParam2.classList.add('d-none');
                 inputParam2.removeAttribute('required');
-                containerParam1.classList.replace('col-md-6', 'col-md-12');
             } else {
+                // Mostrar ambos parámetros
+                containerParam1.classList.remove('d-none');
+                containerParam1.classList.replace('col-md-12', 'col-md-6');
                 containerParam2.classList.remove('d-none');
                 inputParam2.setAttribute('required', 'required');
-                containerParam1.classList.replace('col-md-12', 'col-md-6');
             }
 
-            // --- LÓGICA DEL TIPO DE INPUT (Incluyendo Select) ---
-            if (tipoInput === 'select_fecha') {
-                // Ocultamos el input normal y lo deshabilitamos para que no se envíe
-                inputParam1.classList.add('d-none');
-                inputParam1.disabled = true;
-                
-                // Mostramos el select y lo habilitamos
-                selectParam1.classList.remove('d-none');
-                selectParam1.disabled = false;
-                lblParam1.innerHTML = 'Campo de Fecha a comparar <span class="text-danger">*</span>';
-                
-                // Llenamos el select solo con los campos de fecha
-                selectParam1.innerHTML = '<option value="">-- Selecciona campo de fecha --</option>';
-                camposHistorico.forEach(c => {
-                    if(c.tipo === 'fecha') {
-                        const opt = document.createElement('option');
-                        opt.value = c.ruta;
-                        opt.textContent = c.etiqueta;
-                        selectParam1.appendChild(opt);
-                    }
-                });
-            } else {
-                // Volvemos al estado normal
-                inputParam1.classList.remove('d-none');
-                inputParam1.disabled = false;
-                
-                selectParam1.classList.add('d-none');
-                selectParam1.disabled = true;
-                lblParam1.innerHTML = 'Parámetro Principal <span class="text-danger">*</span>';
+            // --- LÓGICA DEL TIPO DE INPUT (Incluyendo Select) SOLO SI SE NECESITAN PARÁMETROS ---
+            if (numParams > 0) {
+                if (tipoInput === 'select_fecha') {
+                    inputParam1.classList.add('d-none');
+                    inputParam1.disabled = true;
+                    inputParam1.removeAttribute('required');
+                    
+                    selectParam1.classList.remove('d-none');
+                    selectParam1.disabled = false;
+                    selectParam1.setAttribute('required', 'required');
+                    lblParam1.innerHTML = 'Campo de Fecha a comparar <span class="text-danger">*</span>';
+                    
+                    selectParam1.innerHTML = '<option value="">-- Selecciona campo de fecha --</option>';
+                    camposHistorico.forEach(c => {
+                        if(c.tipo === 'fecha') {
+                            const opt = document.createElement('option');
+                            opt.value = c.ruta;
+                            opt.textContent = c.etiqueta;
+                            selectParam1.appendChild(opt);
+                        }
+                    });
+                } else {
+                    inputParam1.classList.remove('d-none');
+                    inputParam1.disabled = false;
+                    inputParam1.setAttribute('required', 'required');
+                    
+                    selectParam1.classList.add('d-none');
+                    selectParam1.disabled = true;
+                    selectParam1.removeAttribute('required');
+                    lblParam1.innerHTML = 'Parámetro Principal <span class="text-danger">*</span>';
 
-                if (tipoInput !== 'dinamico') {
-                    inputParam1.type = tipoInput;
-                    inputParam2.type = tipoInput;
-                    inputParam1.placeholder = setPlaceholder(tipoInput);
-                    inputParam2.placeholder = setPlaceholder(tipoInput);
+                    if (tipoInput !== 'dinamico') {
+                        inputParam1.type = tipoInput;
+                        inputParam2.type = tipoInput;
+                        inputParam1.placeholder = setPlaceholder(tipoInput);
+                        inputParam2.placeholder = setPlaceholder(tipoInput);
+                    }
                 }
             }
 
@@ -303,8 +313,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 inputParam2.placeholder = setPlaceholder(tipoFinal);
             }
             
-            // Si el input en uso es un select_fecha o el input normal, validamos si habilitamos Next
-            // (Esta logica ya habilita el boton de next)
             btnNext.disabled = false;
         } else {
             document.getElementById('wizTabla').value = '';
@@ -347,8 +355,9 @@ document.addEventListener('DOMContentLoaded', function() {
         selectParam1.disabled = true;
         lblParam1.innerHTML = 'Parámetro Principal <span class="text-danger">*</span>';
 
-        containerParam2.classList.remove('d-none');
+        containerParam1.classList.remove('d-none');
         containerParam1.classList.replace('col-md-12', 'col-md-6');
+        containerParam2.classList.remove('d-none');
         
         step = 1; 
         btnNext.disabled = true;
