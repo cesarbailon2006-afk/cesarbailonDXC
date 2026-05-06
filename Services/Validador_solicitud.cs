@@ -139,39 +139,31 @@ public class Validador_solicitud
         {
             return regla.TipoValidacion switch
             {
-                // ========================================================
-                // NUMEROS (parametrizables, alineados con main)
-                // ========================================================
+                // Numericos: solo se conservan NUMERO_MENOR_QUE/MAYOR_QUE.
+                // FORMATO_RANGO_MAX se elimino por ser redundante (equivalente
+                // a NUMERO_MENOR_QUE con ajuste +1).
                 "FORMATO_NUMERO_MENOR_QUE" => EvalNumeroMenorQue(regla, s),
                 "FORMATO_NUMERO_MAYOR_QUE" => EvalNumeroMayorQue(regla, s),
                 "FORMATO_MULTIPLO" => EvalMultiplo(regla, s),
                 "FORMATO_SOLO_DIGITOS" => EvalSoloDigitos(regla, s),
 
-                // ========================================================
-                // TEXTO
-                // ========================================================
+                "FORMATO_CAMPO_CONTIENE" => EvalCampoContiene(regla, s),
+
                 "FORMATO_LONGITUD_MAX" => EvalLongitudMax(regla, s),
                 "FORMATO_LONGITUD_MINIMA" => EvalLongitudMinima(regla, s),
                 "FORMATO_CAMPO_CONTIENE" => EvalCampoContiene(regla, s),
                 "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
 
-                // ========================================================
-                // FECHAS (parametrizables, alineados con main)
-                // ========================================================
+                "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
+
+                // Fechas: solo se conservan FECHA_MENOR_QUE/MAYOR_QUE.
+                // FORMATO_FECHA_MINIMA y FORMATO_FECHA_MAXIMA se eliminaron por
+                // ser redundantes (equivalentes a FECHA_MAYOR_QUE / FECHA_MENOR_QUE
+                // con ajuste de +/- 1 dia).
                 "FORMATO_FECHA_MENOR_QUE" => EvalFechaMenorQue(regla, s),
                 "FORMATO_FECHA_MAYOR_QUE" => EvalFechaMayorQue(regla, s),
                 "FORMATO_FECHA_ANTERIOR_A_CAMPO" => EvalFechaAnteriorACampo(regla, s),
                 "FORMATO_FECHA_POSTERIOR_A_CAMPO" => EvalFechaPosteriorACampo(regla, s),
-
-                // ========================================================
-                // COMPARACIONES ENTRE CAMPOS
-                // ========================================================
-                // COMPARAR_CAMPO eliminado temporalmente. El metodo
-                // EvalCompararCampo + helpers se conservan abajo en este mismo
-                // archivo para reactivarlo cuando se necesite (basta con
-                // descomentar la linea siguiente y volver a anadir la entrada
-                // en TipoReglaMetadata + el bloque del wizard).
-                // "COMPARAR_CAMPO" => EvalCompararCampo(regla, s),
 
                 _ => false
             };
@@ -185,11 +177,7 @@ public class Validador_solicitud
         }
     }
 
-    /// <summary>
-    /// Evaluador FORMATO_NUMERO_MENOR_QUE: dispara si el valor numerico NO es
-    /// estrictamente menor que el limite indicado en Parametro1. Si Parametro1
-    /// esta vacio el limite por defecto es 0.
-    /// </summary>
+    // La regla exige que el valor sea MENOR que Parametro1. Falla si es >=
     private bool EvalNumeroMenorQue(ReglaValidacion regla, Solicitud s)
     {
         var valor = ObtenerValor(regla.CampoRuta, s);

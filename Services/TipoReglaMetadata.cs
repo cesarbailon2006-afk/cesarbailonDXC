@@ -112,12 +112,10 @@ public static class TipoReglaMetadata
     // =========================================================
     // CATEGORIAS para agrupar en el dropdown de creacion
     // =========================================================
-    private const string GrupoObligatoriedad = "Obligatoriedad";
     private const string GrupoFormatoTexto = "Formato de texto";
     private const string GrupoFormatoNumerico = "Formato numerico";
     private const string GrupoFechas = "Fechas";
     private const string GrupoComparacion = "Comparaciones";
-    private const string GrupoSubtipo = "Subtipo";
     private const string GrupoCategoriaFecha = "Fechas y dias";
     private const string GrupoCategoriaHora = "Horas";
     private const string GrupoCategoriaImporte = "Importes";
@@ -127,61 +125,21 @@ public static class TipoReglaMetadata
     // =========================================================
     // REGLAS GENERALES (tabla ReglasValidacion)
     // =========================================================
-
+    // El catalogo solo lista tipos que TIENEN evaluador en
+    // Validador_solicitud.EvaluarRegla. Los siguientes se eliminaron de aqui
+    // porque el switch ya no los procesa (caian al `_ => false` y no disparaban
+    // nunca):
+    //   OBLIGATORIO_ENTERO, OBLIGATORIO_TEXTO, OBLIGATORIO_FECHA,
+    //   FORMATO_EMAIL, FORMATO_ENTERO_POSITIVO,
+    //   FORMATO_DECIMAL_NEGATIVO, FORMATO_DECIMAL_POSITIVO,
+    //   FORMATO_SOLO_DIGITOS, FORMATO_CONTIENE_ESPACIO,
+    //   FORMATO_FECHA_FUTURA, FORMATO_FECHA_FUTURA_DIAS,
+    //   SUBTIPO_VALIDO, FORMATO_ESTADO_VALIDO, FORMATO_REGEX,
+    //   COMPARAR_CAMPO,
+    //   FORMATO_RANGO_MAX, FORMATO_FECHA_MINIMA, FORMATO_FECHA_MAXIMA
+    //     (reemplazados por NUMERO_*/FECHA_*_QUE).
     private static readonly Dictionary<string, TipoReglaInfo> Generales = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["FORMATO_NUMERO_MENOR_QUE"] = new()
-        {
-            TipoValidacion = "FORMATO_NUMERO_MENOR_QUE",
-            EtiquetaHumana = "Numero menor que (<)",
-            Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "Dispara si el valor numerico NO es estrictamente menor que el limite. Si el limite esta vacio se asume 0 (equivalente al antiguo 'decimal no negativo').",
-            Ejemplo = "Ej: HorasExtra menor que 5 (limite=5).",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Limite numerico (vacio = 0)",
-            PlaceholderP1 = "Ej: 0, 5, 100..."
-        },
-        ["FORMATO_NUMERO_MAYOR_QUE"] = new()
-        {
-            TipoValidacion = "FORMATO_NUMERO_MAYOR_QUE",
-            EtiquetaHumana = "Numero mayor que (>)",
-            Categoria = GrupoFormatoNumerico,
-            DescripcionAyuda = "Dispara si el valor numerico NO es estrictamente mayor que el limite. Si el limite esta vacio se asume 0 (equivalente al antiguo 'decimal positivo').",
-            Ejemplo = "Ej: AmountInHours mayor que 0 (limite=0).",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Limite numerico (vacio = 0)",
-            PlaceholderP1 = "Ej: 0, 8, 24..."
-        },
-        ["FORMATO_SOLO_DIGITOS"] = new()
-        {
-            TipoValidacion = "FORMATO_SOLO_DIGITOS",
-            EtiquetaHumana = "Solo digitos numericos",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "Dispara si el texto contiene caracteres no numericos.",
-            Ejemplo = "Ej: ID empleado solo digitos."
-        },
-        ["FORMATO_FECHA_MENOR_QUE"] = new()
-        {
-            TipoValidacion = "FORMATO_FECHA_MENOR_QUE",
-            EtiquetaHumana = "Fecha menor que (<)",
-            Categoria = GrupoFechas,
-            DescripcionAyuda = "Dispara si la fecha NO es estrictamente menor que la referencia. Si la referencia esta vacia se usa la fecha actual (Now).",
-            Ejemplo = "Ej: FechaInicio menor que 2026-12-31.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Fecha de referencia ISO (vacio = ahora)",
-            PlaceholderP1 = "Ej: 2026-12-31"
-        },
-        ["FORMATO_FECHA_MAYOR_QUE"] = new()
-        {
-            TipoValidacion = "FORMATO_FECHA_MAYOR_QUE",
-            EtiquetaHumana = "Fecha mayor que (>)",
-            Categoria = GrupoFechas,
-            DescripcionAyuda = "Dispara si la fecha NO es estrictamente mayor que la referencia. Si la referencia esta vacia se usa la fecha actual (Now).",
-            Ejemplo = "Ej: FechaSolicitud mayor que 2026-01-01.",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Fecha de referencia ISO (vacio = ahora)",
-            PlaceholderP1 = "Ej: 2026-01-01"
-        },
         ["FORMATO_LONGITUD_MAX"] = new()
         {
             TipoValidacion = "FORMATO_LONGITUD_MAX",
@@ -193,7 +151,50 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Longitud maxima (caracteres)",
             PlaceholderP1 = "Ej: 250"
         },
-
+        ["FORMATO_LONGITUD_MINIMA"] = new()
+        {
+            TipoValidacion = "FORMATO_LONGITUD_MINIMA",
+            EtiquetaHumana = "Longitud mínima",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el texto tiene menos caracteres de los indicados.",
+            Ejemplo = "Ej: Mínimo 10 caracteres",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Caracteres mínimos",
+            PlaceholderP1 = "Ej: 10"
+        },
+        ["FORMATO_CAMPO_CONTIENE"] = new()
+        {
+            TipoValidacion = "FORMATO_CAMPO_CONTIENE",
+            EtiquetaHumana = "El campo contiene texto",
+            Categoria = GrupoFormatoTexto,
+            DescripcionAyuda = "Dispara si el campo no contiene la palabra indicada.",
+            Ejemplo = "Ej: Debe contener 'Urgente'",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Texto a buscar",
+            PlaceholderP1 = "Ej: Urgente"
+        },
+        ["FORMATO_NUMERO_MENOR_QUE"] = new()
+        {
+            TipoValidacion = "FORMATO_NUMERO_MENOR_QUE",
+            EtiquetaHumana = "Número menor que (<)",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el número NO es estrictamente menor que el límite.",
+            Ejemplo = "Ej: Horas < 12",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Límite numérico",
+            PlaceholderP1 = "Ej: 12"
+        },
+        ["FORMATO_NUMERO_MAYOR_QUE"] = new()
+        {
+            TipoValidacion = "FORMATO_NUMERO_MAYOR_QUE",
+            EtiquetaHumana = "Número mayor que (>)",
+            Categoria = GrupoFormatoNumerico,
+            DescripcionAyuda = "Dispara si el número NO es estrictamente mayor que el límite.",
+            Ejemplo = "Ej: Horas > 0",
+            UsaParametro1 = true,
+            EtiquetaP1 = "Límite numérico",
+            PlaceholderP1 = "Ej: 0"
+        },
         ["FORMATO_MULTIPLO"] = new()
         {
             TipoValidacion = "FORMATO_MULTIPLO",
@@ -205,7 +206,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Multiplo",
             PlaceholderP1 = "Ej: 0.5"
         },
-
         ["FORMATO_VALOR_IGUAL"] = new()
         {
             TipoValidacion = "FORMATO_VALOR_IGUAL",
@@ -217,7 +217,6 @@ public static class TipoReglaMetadata
             EtiquetaP1 = "Valor a comparar",
             PlaceholderP1 = "Ej: SUBMITTED"
         },
-
         ["FORMATO_FECHA_ANTERIOR_A_CAMPO"] = new()
         {
             TipoValidacion = "FORMATO_FECHA_ANTERIOR_A_CAMPO",
@@ -227,32 +226,7 @@ public static class TipoReglaMetadata
             Ejemplo = "Ej: FechaInicio antes de FechaFin.",
             UsaParametro1 = true,
             EtiquetaP1 = "Campo de referencia (CampoRuta exacto)",
-            PlaceholderP1 = "detalles.FechaFin",
-            Nivel = NivelSeguridadEdicion.Peligroso,
-            Advertencia = "Este parametro es un nombre interno del modelo de Solicitud. Si lo cambias a un campo que no existe, la regla quedara deshabilitada en silencio."
-        },
-
-        // COMPARAR_CAMPO eliminado temporalmente. La definicion completa
-        // (con OpcionesP1 de 11 operadores) esta en EvaluadoresEliminados.md
-        // por si hay que reactivarlo. Si vuelve, restaurar tambien la entrada
-        // en el switch del Validador y la tarjeta en _WizardCrearGeneral.cshtml.
-
-        // =========================================================
-        // EXTRAS de Lira_pruebas (no estan en main).
-        // Se conservan porque cubren casos que main no cubre directamente.
-        // =========================================================
-
-        // --- Texto: longitud minima ---
-        ["FORMATO_LONGITUD_MINIMA"] = new()
-        {
-            TipoValidacion = "FORMATO_LONGITUD_MINIMA",
-            EtiquetaHumana = "Longitud minima de texto",
-            Categoria = GrupoFormatoTexto,
-            DescripcionAyuda = "El texto debe tener al menos N caracteres.",
-            Ejemplo = "Ej: nombre con al menos 3 caracteres",
-            UsaParametro1 = true,
-            EtiquetaP1 = "Longitud minima (caracteres)",
-            PlaceholderP1 = "Ej: 3"
+            PlaceholderP1 = "detalles.FechaFin"
         },
 
         // --- Texto: contiene ---
@@ -277,10 +251,8 @@ public static class TipoReglaMetadata
             DescripcionAyuda = "La fecha debe ser estrictamente posterior a otra fecha del mismo registro.",
             Ejemplo = "Ej: FechaFin > FechaInicio",
             UsaParametro1 = true,
-            EtiquetaP1 = "Campo de referencia (CampoRuta exacto)",
-            PlaceholderP1 = "detalles.FechaInicio",
-            Nivel = NivelSeguridadEdicion.Peligroso,
-            Advertencia = "Este parametro es un nombre interno del modelo de Solicitud. Si lo cambias a un campo que no existe, la regla quedara deshabilitada en silencio."
+            EtiquetaP1 = "Fecha límite (YYYY-MM-DD)",
+            PlaceholderP1 = "Ej: 2024-01-01"
         }
     };
 
