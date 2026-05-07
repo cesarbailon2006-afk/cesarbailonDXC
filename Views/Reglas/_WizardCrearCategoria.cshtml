@@ -4,21 +4,21 @@
 @{
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
     
-    // Mapeamos los métodos de EvaluarReglaCategoria a descripciones claras
+    // Mapeamos los mï¿½todos de EvaluarReglaCategoria a descripciones claras
     var tiposCategoria = new[] {
-        new { Id = "FECHA_INICIO_IGUAL_FIN", Nombre = "Fechas Coincidentes", Desc = "Exige que la fecha de inicio y la fecha de fin sean exactamente el mismo día." },
-        new { Id = "FECHA_DIA_SEMANA", Nombre = "Día de la Semana", Desc = "Restringe la solicitud a un día concreto (ej. Solo se puede pedir un Lunes)." },
+        new { Id = "FECHA_INICIO_IGUAL_FIN", Nombre = "Fechas Coincidentes", Desc = "Exige que la fecha de inicio y la fecha de fin sean exactamente el mismo dï¿½a." },
+        new { Id = "FECHA_DIA_SEMANA", Nombre = "Dï¿½a de la Semana", Desc = "Restringe la solicitud a un dï¿½a concreto (ej. Solo se puede pedir un Lunes)." },
         new { Id = "AMOUNT_DEBE_SER_CERO", Nombre = "Cantidad Cero", Desc = "Obliga a que el campo AmountInHours sea exactamente 0." },
         new { Id = "HORA_INICIO_OBLIGATORIA", Nombre = "Hora de Inicio Obligatoria", Desc = "Falla si el empleado no especifica una hora de inicio." },
-        new { Id = "HORA_INICIO_NO_REQUERIDA", Nombre = "Sin Hora de Inicio", Desc = "Falla si el empleado introduce una hora de inicio (no debería indicarla)." },
-        new { Id = "AMOUNT_MAX_HORAS", Nombre = "Máximo de Horas", Desc = "Limita la cantidad de horas (AmountInHours) a un tope especificado." },
-        new { Id = "HORA_EN_RANGO", Nombre = "Hora en Rango", Desc = "Asegura que la hora de inicio caiga dentro de un horario específico (ej. 08:00 a 15:00)." },
+        new { Id = "HORA_INICIO_NO_REQUERIDA", Nombre = "Sin Hora de Inicio", Desc = "Falla si el empleado introduce una hora de inicio (no deberï¿½a indicarla)." },
+        new { Id = "AMOUNT_MAX_HORAS", Nombre = "Mï¿½ximo de Horas", Desc = "Limita la cantidad de horas (AmountInHours) a un tope especificado." },
+        new { Id = "HORA_EN_RANGO", Nombre = "Hora en Rango", Desc = "Asegura que la hora de inicio caiga dentro de un horario especï¿½fico (ej. 08:00 a 15:00)." },
         new { Id = "HORA_EN_RANGO_NOCTURNO", Nombre = "Hora en Rango Nocturno", Desc = "Garantiza que la hora de inicio pertenezca a un turno de noche." },
-        new { Id = "FIN_SEMANA_REQUIERE_FESTIVO", Nombre = "Fin de Semana / Festivo", Desc = "Si la fecha es Sábado/Domingo, exige que el subtipo esté marcado como Festivo o Fin de Semana." },
-        new { Id = "FESTIVO_EN_DIA_LABORAL", Nombre = "Festivo en Día Laboral", Desc = "Impide usar un subtipo 'Festivo' si la fecha cae entre Lunes y Viernes." }
+        new { Id = "FIN_SEMANA_REQUIERE_FESTIVO", Nombre = "Fin de Semana / Festivo", Desc = "Si la fecha es Sï¿½bado/Domingo, exige que el subtipo estï¿½ marcado como Festivo o Fin de Semana." },
+        new { Id = "FESTIVO_EN_DIA_LABORAL", Nombre = "Festivo en Dï¿½a Laboral", Desc = "Impide usar un subtipo 'Festivo' si la fecha cae entre Lunes y Viernes." }
     };
 
-    // Categorías estáticas extraídas de ParsearCategoriaFallback
+    // Categorï¿½as estï¿½ticas extraï¿½das de ParsearCategoriaFallback
     var categoriasValidas = new[] {
         "ON_CALL", "INTERVENCION", "SERV_TIME", "HORAS_EXTRA", "EXTENSION_SERVICIO", "NOCTURNIDAD", "AUSENCIA"
     };
@@ -30,7 +30,7 @@
     #modalWizardCategoria #wizardCatForm { display: flex; flex-direction: column; flex: 1 1 auto; overflow: hidden; }
     #modalWizardCategoria .modal-body { overflow-y: auto; flex: 1 1 auto; }
     
-    /* ESTILOS CORREGIDOS AQUÍ */
+    /* ESTILOS CORREGIDOS AQUï¿½ */
     .wiz-cat-radio-label { 
         transition: all 0.2s ease; 
         border-width: 2px !important; 
@@ -54,7 +54,7 @@
         <input type="hidden" name="Activa" value="true" />
 
         <div class="modal-header bg-primary text-white flex-shrink-0">
-          <h5 class="modal-title"><i class="bi bi-tags me-2"></i>Crear regla de Categoría — paso <span id="wizCatStepLabel">1</span>/3</h5>
+          <h5 class="modal-title"><i class="bi bi-tags me-2"></i>Crear regla de Categorï¿½a ï¿½ paso <span id="wizCatStepLabel">1</span>/3</h5>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
 
@@ -66,9 +66,9 @@
 
         <div class="modal-body">
 
-          <!-- PASO 1: Tipo de Validación -->
+          <!-- PASO 1: Tipo de Validaciï¿½n -->
           <div class="wiz-cat-step" data-step="1">
-            <h6 class="mb-3"><i class="bi bi-list-check me-1"></i>1. ¿Qué tipo de regla quieres aplicar?</h6>
+            <h6 class="mb-3"><i class="bi bi-list-check me-1"></i>1. ï¿½Quï¿½ tipo de regla quieres aplicar?</h6>
             <div class="row g-2">
               @foreach (var tipo in tiposCategoria)
               {
@@ -83,18 +83,18 @@
             </div>
           </div>
 
-          <!-- PASO 2: Selección de Categoría y Turno -->
+          <!-- PASO 2: Selecciï¿½n de Categorï¿½a y Turno -->
           <div class="wiz-cat-step d-none" data-step="2">
-            <h6 class="mb-3"><i class="bi bi-diagram-3 me-1"></i>2. ¿A qué categoría de subtipos aplica?</h6>
+            <h6 class="mb-3"><i class="bi bi-diagram-3 me-1"></i>2. ï¿½A quï¿½ categorï¿½a de subtipos aplica?</h6>
             <div class="alert alert-info small py-2">
                 <i class="bi bi-info-circle me-1"></i>
-                Las reglas de categoría no se aplican a campos sueltos, sino a grupos enteros de peticiones (ej. Todas las peticiones de Horas Extra).
+                Las reglas de categorï¿½a no se aplican a campos sueltos, sino a grupos enteros de peticiones (ej. Todas las peticiones de Horas Extra).
             </div>
             
             <div class="mb-4">
-              <label class="form-label text-primary fw-bold">Categoría Afectada <span class="text-danger">*</span></label>
+              <label class="form-label text-primary fw-bold">Categorï¿½a Afectada <span class="text-danger">*</span></label>
               <select name="Categoria" id="wizCatCategoria" class="form-select form-select-lg" required>
-                  <option value="">-- Elige una Categoría --</option>
+                  <option value="">-- Elige una Categorï¿½a --</option>
                   @foreach(var cat in categoriasValidas)
                   {
                       <option value="@cat">@cat.Replace("_", " ")</option>
@@ -104,34 +104,38 @@
             
             <div class="p-3 bg-light border rounded">
                 <label class="form-label text-muted fw-semibold">Filtro de Turno (Opcional)</label>
-                <p class="small text-muted mb-2">Si quieres que esta regla solo salte para turnos de día o de noche, selecciónalo aquí. Déjalo en "Todos" para que aplique siempre.</p>
+                <p class="small text-muted mb-2">Si quieres que esta regla solo salte para turnos de dï¿½a o de noche, selecciï¿½nalo aquï¿½. Dï¿½jalo en "Todos" para que aplique siempre.</p>
                 <select name="AplicaATurno" class="form-select">
-                    <option value="">Todos los turnos (Día y Noche)</option>
-                    <option value="DIA">Solo Turno de Día</option>
+                    <option value="">Todos los turnos (Dï¿½a y Noche)</option>
+                    <option value="DIA">Solo Turno de Dï¿½a</option>
                     <option value="NOCHE">Solo Turno de Noche</option>
                 </select>
             </div>
           </div>
 
-          <!-- PASO 3: Parámetros, Descripción y Severidad -->
+          <!-- PASO 3: Parï¿½metros, Descripciï¿½n y Severidad -->
           <div class="wiz-cat-step d-none" data-step="3">
-            <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>3. Configuración Final</h6>
+            <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>3. Configuraciï¿½n Final</h6>
             
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label text-primary fw-bold">Parámetro 1 <span class="small text-muted fw-normal">(Solo si la regla lo necesita)</span></label>
+                    <label class="form-label text-primary fw-bold">Parï¿½metro 1 <span class="small text-muted fw-normal">(Solo si la regla lo necesita)</span></label>
                     <input type="text" name="Parametro1" id="wizCatParam1" class="form-control" placeholder="Ej: Monday, 8.5, 08:00..." />
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label text-primary">Parámetro 2 <span class="small text-muted fw-normal">(Solo si la regla lo necesita)</span></label>
+                    <label class="form-label text-primary">Parï¿½metro 2 <span class="small text-muted fw-normal">(Solo si la regla lo necesita)</span></label>
                     <input type="text" name="Parametro2" id="wizCatParam2" class="form-control" placeholder="Ej: 15:00..." />
                 </div>
 
                 <div class="col-12 mt-4"><hr /></div>
 
                 <div class="col-md-6">
-                    <label class="form-label">Código Autogenerado</label>
-                    <input type="text" name="Codigo" id="wizCatCodigo" class="form-control bg-light text-muted" readonly tabindex="-1" />
+                    <label class="form-label">Cï¿½digo Autogenerado</label>
+                    @* Lista de codigos CAT existentes para que el JS calcule el
+                       siguiente secuencial: max(NNN) + 1 con padding a 3 digitos. *@
+                    <input type="text" name="Codigo" id="wizCatCodigo"
+                           class="form-control bg-light text-muted" readonly tabindex="-1"
+                           data-codigos-existentes="@string.Join(",", Model.Categoria.Select(r => r.Codigo ?? string.Empty).Where(c => !string.IsNullOrWhiteSpace(c)))" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Nivel de Severidad <span class="text-danger">*</span></label>
@@ -150,10 +154,10 @@
         </div>
 
         <div class="modal-footer flex-shrink-0 d-flex justify-content-between">
-            <button type="button" class="btn btn-outline-secondary" id="wizCatBackBtn" disabled><i class="bi bi-chevron-left"></i> Atrás</button>
+            <button type="button" class="btn btn-outline-secondary" id="wizCatBackBtn" disabled><i class="bi bi-chevron-left"></i> Atrï¿½s</button>
             <div>
                 <button type="button" class="btn btn-primary" id="wizCatNextBtn" disabled>Siguiente <i class="bi bi-chevron-right"></i></button>
-                <button type="submit" class="btn btn-primary d-none" id="wizCatSubmitBtn"><i class="bi bi-save me-1"></i>Crear Regla de Categoría</button>
+                <button type="submit" class="btn btn-primary d-none" id="wizCatSubmitBtn"><i class="bi bi-save me-1"></i>Crear Regla de Categorï¿½a</button>
             </div>
         </div>
       </form>
@@ -175,13 +179,22 @@ document.addEventListener('DOMContentLoaded', function() {
     const btnSub = document.getElementById('wizCatSubmitBtn');
     const selectCat = document.getElementById('wizCatCategoria');
 
-    function generarCodigoCat() {
-        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-        let result = '';
-        for (let i = 0; i < 4; i++) {
-            result += chars.charAt(Math.floor(Math.random() * chars.length));
+    // Calcula el siguiente codigo CAT-NNN secuencial: max(NNN existente) + 1.
+    // Mismo algoritmo que TipoReglaMetadata.SugerirSiguienteCodigo en el server.
+    function siguienteCodigoCat(codigosCsv) {
+        const lista = (codigosCsv || '').split(',').filter(Boolean);
+        const re = /^CAT-(\d+)$/i;
+        let max = 0;
+        for (const c of lista) {
+            const m = c.match(re);
+            if (m) {
+                const n = parseInt(m[1], 10);
+                if (!isNaN(n) && n > max) max = n;
+            }
         }
-        return `CAT-${result}`;
+        const next = max + 1;
+        const padded = next >= 1000 ? String(next) : String(next).padStart(3, '0');
+        return 'CAT-' + padded;
     }
 
     // Evaluador estricto de botones
@@ -198,7 +211,8 @@ document.addEventListener('DOMContentLoaded', function() {
     wizCat.querySelectorAll('.wiz-cat-tipo').forEach(radio => {
         radio.addEventListener('change', (e) => {
             reevaluarBotonSiguiente();
-            document.getElementById('wizCatCodigo').value = generarCodigoCat();
+            const codigoInput = document.getElementById('wizCatCodigo');
+            codigoInput.value = siguienteCodigoCat(codigoInput.dataset.codigosExistentes);
             
             const tipo = e.target.value;
             const param1 = document.getElementById('wizCatParam1');

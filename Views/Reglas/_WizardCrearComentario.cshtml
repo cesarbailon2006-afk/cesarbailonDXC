@@ -95,7 +95,11 @@
 
                 <div class="col-md-6">
                     <label class="form-label">Código Autogenerado</label>
-                    <input type="text" name="Codigo" id="wizCmtCodigo" class="form-control bg-light text-muted" readonly tabindex="-1" />
+                    @* Lista de codigos CMT existentes para que el JS calcule el
+                       siguiente secuencial: max(NNN) + 1 con padding a 3 digitos. *@
+                    <input type="text" name="Codigo" id="wizCmtCodigo"
+                           class="form-control bg-light text-muted" readonly tabindex="-1"
+                           data-codigos-existentes="@string.Join(",", Model.Comentarios.Select(r => r.Codigo ?? string.Empty).Where(c => !string.IsNullOrWhiteSpace(c)))" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Nivel de Severidad <span class="text-danger">*</span></label>
@@ -138,13 +142,22 @@ document.addEventListener('DOMContentLoaded', function() {
     const btnBack = document.getElementById('wizCmtBackBtn');
     const btnSub = document.getElementById('wizCmtSubmitBtn');
 
-    function generarCodigoCmt() {
-        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-        let result = '';
-        for (let i = 0; i < 4; i++) {
-            result += chars.charAt(Math.floor(Math.random() * chars.length));
+    // Calcula el siguiente codigo CMT-NNN secuencial: max(NNN existente) + 1.
+    // Mismo algoritmo que TipoReglaMetadata.SugerirSiguienteCodigo en el server.
+    function siguienteCodigoCmt(codigosCsv) {
+        const lista = (codigosCsv || '').split(',').filter(Boolean);
+        const re = /^CMT-(\d+)$/i;
+        let max = 0;
+        for (const c of lista) {
+            const m = c.match(re);
+            if (m) {
+                const n = parseInt(m[1], 10);
+                if (!isNaN(n) && n > max) max = n;
+            }
         }
-        return `CMT-${result}`;
+        const next = max + 1;
+        const padded = next >= 1000 ? String(next) : String(next).padStart(3, '0');
+        return 'CMT-' + padded;
     }
 
     // Evaluador estricto de botones
@@ -159,7 +172,8 @@ document.addEventListener('DOMContentLoaded', function() {
     wizCmt.querySelectorAll('.wiz-cmt-tipo').forEach(radio => {
         radio.addEventListener('change', (e) => {
             reevaluarBotonSiguiente();
-            document.getElementById('wizCmtCodigo').value = generarCodigoCmt();
+            const codigoInput = document.getElementById('wizCmtCodigo');
+            codigoInput.value = siguienteCodigoCmt(codigoInput.dataset.codigosExistentes);
             
             const tipo = e.target.value;
             const param1Cont = document.getElementById('wizCmtParam1Container');

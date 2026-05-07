@@ -129,7 +129,12 @@
 
                 <div class="col-md-6">
                     <label class="form-label">Código Autogenerado</label>
-                    <input type="text" name="Codigo" id="wizCodigo" class="form-control bg-light text-muted" readonly tabindex="-1" />
+                    @* La lista de codigos existentes (Generales + auditorias previas) se
+                       pasa via data-attribute para que el JS calcule el siguiente
+                       secuencial por prefijo (FMT/FCH/NUM): max(NNN existente) + 1. *@
+                    <input type="text" name="Codigo" id="wizCodigo"
+                           class="form-control bg-light text-muted" readonly tabindex="-1"
+                           data-codigos-existentes="@string.Join(",", Model.Generales.Select(r => r.Codigo ?? string.Empty).Where(c => !string.IsNullOrWhiteSpace(c)))" />
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Nivel de Severidad <span class="text-danger">*</span></label>
@@ -203,11 +208,25 @@ document.addEventListener('DOMContentLoaded', function() {
         { ruta: "detalles.FechaFin", etiqueta: "FechaFin", tabla: "DetalleSolicitud", tipo: "fecha" }
     ];
 
-    function generarCodigoUnico(prefix) {
-        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-        let result = '';
-        for (let i = 0; i < 4; i++) { result += chars.charAt(Math.floor(Math.random() * chars.length)); }
-        return `${prefix}-${result}`;
+    // Calcula el siguiente codigo secuencial por prefijo: busca todos los
+    // codigos existentes que matchean `{prefix}-NNN`, toma el mayor NNN y
+    // devuelve `{prefix}-(NNN+1)` con padding minimo a 3 digitos. Si no hay
+    // ninguno con ese prefijo, devuelve `{prefix}-001`. Mismo algoritmo que
+    // TipoReglaMetadata.SugerirSiguienteCodigo en el server.
+    function siguienteCodigo(prefix, codigosCsv) {
+        const lista = (codigosCsv || '').split(',').filter(Boolean);
+        const re = new RegExp('^' + prefix + '-(\\d+)$', 'i');
+        let max = 0;
+        for (const c of lista) {
+            const m = c.match(re);
+            if (m) {
+                const n = parseInt(m[1], 10);
+                if (!isNaN(n) && n > max) max = n;
+            }
+        }
+        const next = max + 1;
+        const padded = next >= 1000 ? String(next) : String(next).padStart(3, '0');
+        return prefix + '-' + padded;
     }
 
     function setPlaceholder(inputType) {
@@ -232,7 +251,8 @@ document.addEventListener('DOMContentLoaded', function() {
             reevaluarBotonSiguiente();
             
             const prefix = e.target.value.includes('FECHA') ? 'FCH' : (e.target.value.includes('NUMERO') ? 'NUM' : 'FMT');
-            document.getElementById('wizCodigo').value = generarCodigoUnico(prefix);
+            const codigoInput = document.getElementById('wizCodigo');
+            codigoInput.value = siguienteCodigo(prefix, codigoInput.dataset.codigosExistentes);
 
             const familiaSeleccionada = e.target.dataset.familia;
             const tipoInput = e.target.dataset.input;
