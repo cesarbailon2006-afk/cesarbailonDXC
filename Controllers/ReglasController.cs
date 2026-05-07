@@ -482,7 +482,7 @@ namespace ProyectoExcel.Controllers
             {
                 regla.Parametro1 = p1;
                 regla.Parametro2 = p2;
-                await Auditar(TablaComentario, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla), razon!.Trim());
+                await Auditar(TablaComentario, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla));
             }
             return ResultadoConDisplay(ok,
                 $"Parametros de regla de comentario #{id} actualizados.",

@@ -426,6 +426,7 @@ public static class TipoReglaMetadata
             TipoValidacion = "COMMENT_DESCRIPCION_REQUERIDA",
             EtiquetaHumana = "Descripcion (no solo codigo y empresa)",
             Categoria = GrupoComentarioContenido,
+            UsaParametro1 = true,
             DescripcionAyuda = "Dispara si tras quitar el codigo y la empresa no queda nada descriptivo.",
             Ejemplo = "Ej: Solo 'ES1-1AB BBVA' no basta; falta motivo del trabajo."
         },
@@ -462,6 +463,7 @@ public static class TipoReglaMetadata
             DescripcionAyuda = "Dispara si el comentario incluye una palabra o frase prohibida.",
             Ejemplo = "Ej: el comentario no debe llevar 'cancelado'.",
             UsaParametro1 = true,
+            UsaParametro2 =true,
             EtiquetaP1 = "Palabra o frase prohibida",
             PlaceholderP1 = "Ej: cancelado"
         }
