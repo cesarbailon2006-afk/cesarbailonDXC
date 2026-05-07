@@ -153,7 +153,7 @@
                                     <div class="btn-group btn-group-sm" role="group">
                                         <button type="button" class="btn btn-outline-primary btn-sm"
                                                 data-bs-toggle="modal" data-bs-target="#modalParamsGen-@regla.IdRegla"
-                                                title="Editar parametros">
+                                                title="Editar regla (parametros y descripcion)">
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <button type="button" class="btn btn-outline-info btn-duplicar"
@@ -277,7 +277,7 @@
                                     <div class="btn-group btn-group-sm" role="group">
                                         <button type="button" class="btn btn-outline-primary btn-sm"
                                                 data-bs-toggle="modal" data-bs-target="#modalParamsCat-@regla.IdReglaCategoria"
-                                                title="Editar parametros">
+                                                title="Editar regla (parametros y descripcion)">
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <button type="button" class="btn btn-outline-info btn-duplicar"
@@ -393,7 +393,7 @@
                                     <div class="btn-group btn-group-sm" role="group">
                                         <button type="button" class="btn btn-outline-primary btn-sm"
                                                 data-bs-toggle="modal" data-bs-target="#modalParamsCmt-@regla.IdReglaComentario"
-                                                title="Editar parametros">
+                                                title="Editar regla (parametros y descripcion)">
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <button type="button" class="btn btn-outline-info btn-duplicar"
@@ -694,6 +694,7 @@
                 });
             });
 
+
             // --- Modal de parametros ------------------------------------------
             document.querySelectorAll('.form-parametros').forEach(function (form) {
                 form.addEventListener('submit', function (e) {
@@ -757,25 +758,16 @@
                 });
             });
 
-            // --- Eliminar regla (confirm + razon + POST) SIN RECARGAR -----------------------
+            // --- Eliminar regla (confirm + POST) SIN RECARGAR ---------------------------------
             document.querySelectorAll('.btn-eliminar').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     const codigo = btn.dataset.codigo || ('#' + btn.dataset.id);
                     if (!confirm(`Eliminar regla ${codigo}? Esta accion no se puede deshacer.`)) return;
-                    
-                    const razon = prompt('Razon de la eliminacion (minimo 10 caracteres):');
-                    if (razon === null) return;
-                    
-                    if (razon.trim().length < 10) {
-                        mostrarToast('Razon obligatoria (minimo 10 caracteres). Eliminacion cancelada.', 'warning');
-                        return;
-                    }
-                    
+
                     const body = new FormData();
                     body.append('__RequestVerificationToken', token);
                     body.append('id', btn.dataset.id);
-                    body.append('razon', razon.trim());
-                    
+
                     const icono = btn.querySelector('i');
                     const claseOriginal = icono.className;
                     icono.className = 'spinner-border spinner-border-sm';

@@ -13,16 +13,18 @@ public class ReglaCategoriaDAO
     private readonly DbConnection _db;
     private readonly IMemoryCache _cache;
     private readonly ILogger<ReglaCategoriaDAO> _logger;
+    private readonly CacheInvalidator _invalidator;
     private const string CacheKey = "reglas_categoria_all";
 
     // Prefijo usado por Validador_solicitud para el cache por categoria.
     private const string CacheKeyValidadorPrefijo = "ReglasCat_";
 
-    public ReglaCategoriaDAO(DbConnection db, IMemoryCache cache, ILogger<ReglaCategoriaDAO> logger)
+    public ReglaCategoriaDAO(DbConnection db, IMemoryCache cache, ILogger<ReglaCategoriaDAO> logger, CacheInvalidator invalidator)
     {
         _db = db;
         _cache = cache;
         _logger = logger;
+        _invalidator = invalidator;
     }
 
     public async Task<List<ReglaCategoria>> ObtenerReglasPorCategoriaAsync(string categoria)
@@ -132,6 +134,19 @@ public class ReglaCategoriaDAO
             idRegla, categoria);
     }
 
+    /// <summary>
+    /// Actualiza la descripcion de una regla por categoria. Tras el UPDATE,
+    /// invalida los caches para que las siguientes validaciones de solicitud
+    /// muestren el texto nuevo en sus <c>ValidationError</c>.
+    /// </summary>
+    public async Task<bool> ActualizarDescripcionAsync(int idRegla, string descripcion, string categoria)
+    {
+        return await EjecutarActualizacionAsync(
+            AuditContextMarker.SetSql + "UPDATE ReglasCategoria SET Descripcion = @Valor WHERE IdReglaCategoria = @IdRegla",
+            new[] { ("@Valor", (object)descripcion) },
+            idRegla, categoria);
+    }
+
     public async Task<bool> ActualizarParametrosAsync(int idRegla, string? parametro1, string? parametro2, string categoria)
     {
         const string query = AuditContextMarker.SetSql + @"
@@ -209,6 +224,9 @@ public class ReglaCategoriaDAO
         _cache.Remove(CacheKey);
         if (!string.IsNullOrWhiteSpace(categoria))
             _cache.Remove($"{CacheKeyValidadorPrefijo}{categoria}");
+        // Token global por si hay otras categorias cacheadas en paralelo o
+        // si el evento dispara invalidacion en cascada (descripcion comun).
+        _invalidator.InvalidateAll();
     }
 
     private async Task<List<ReglaCategoria>> ObtenerTodasActivasAsync()
@@ -216,6 +234,7 @@ public class ReglaCategoriaDAO
         return await _cache.GetOrCreateAsync(CacheKey, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            entry.AddExpirationToken(_invalidator.RulesToken);
 
             var reglas = new List<ReglaCategoria>();
 

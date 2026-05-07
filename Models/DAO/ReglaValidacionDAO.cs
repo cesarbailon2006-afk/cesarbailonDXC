@@ -14,17 +14,19 @@ public class ReglaValidacionDAO
     private readonly DbConnection _db;
     private readonly IMemoryCache _cache;
     private readonly ILogger<ReglaValidacionDAO> _logger;
+    private readonly CacheInvalidator _invalidator;
     private const string CacheKey = "reglas_validacion";
 
     // Clave usada por Validador_solicitud para su cache de reglas genericas.
     // Debe invalidarse a la par cuando se activa/desactiva una regla.
     private const string CacheKeyValidador = "ReglasGenericas";
 
-    public ReglaValidacionDAO(DbConnection db, IMemoryCache cache, ILogger<ReglaValidacionDAO> logger)
+    public ReglaValidacionDAO(DbConnection db, IMemoryCache cache, ILogger<ReglaValidacionDAO> logger, CacheInvalidator invalidator)
     {
         _db = db;
         _cache = cache;
         _logger = logger;
+        _invalidator = invalidator;
     }
 
     /// <summary>
@@ -35,6 +37,8 @@ public class ReglaValidacionDAO
         return await _cache.GetOrCreateAsync(CacheKey, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            // Cualquier write llama a InvalidateAll() y evicta esto en O(1).
+            entry.AddExpirationToken(_invalidator.RulesToken);
 
             var reglas = new List<ReglaValidacion>();
 
@@ -168,6 +172,19 @@ public class ReglaValidacionDAO
             idRegla);
     }
 
+    /// <summary>
+    /// Actualiza la descripcion de una regla. Tras el UPDATE, invalida los
+    /// caches para que la siguiente <c>ValidarAsync(s)</c> use el texto nuevo
+    /// en los <c>ValidationError</c> que devuelva.
+    /// </summary>
+    public async Task<bool> ActualizarDescripcionAsync(int idRegla, string descripcion)
+    {
+        return await EjecutarActualizacionAsync(
+            AuditContextMarker.SetSql + "UPDATE ReglasValidacion SET Descripcion = @Valor WHERE IdRegla = @IdRegla",
+            new[] { ("@Valor", (object)descripcion) },
+            idRegla);
+    }
+
     public async Task<bool> ActualizarParametrosAsync(int idRegla, string? parametro1, string? parametro2)
     {
         const string query = AuditContextMarker.SetSql + @"
@@ -250,8 +267,14 @@ public class ReglaValidacionDAO
 
     private void InvalidarCache()
     {
+        // Eliminacion explicita de las claves conocidas (rapido y permite a
+        // los tests verificar el estado del cache sin esperar al token).
         _cache.Remove(CacheKey);
         _cache.Remove(CacheKeyValidador);
+        // Y disparo el token global por si hubiera otros caches dinamicos
+        // dependientes de reglas (NLP por hash de comentario, etc.) que se
+        // hayan poblado en paralelo.
+        _invalidator.InvalidateAll();
     }
 
     private static void AnadirParametros(SqlCommand cmd, ReglaValidacion r)

@@ -56,6 +56,9 @@ public class Validador_solicitud
         var reglas = await _cache.GetOrCreateAsync("ReglasGenericas", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            // Cualquier write en una regla general dispara InvalidateRules()
+            // y evicta esta entrada inmediatamente, sin esperar al TTL.
+            entry.AddExpirationToken(_invalidator.RulesToken);
             return await _reglaDAO.ObtenerReglasActivasAsync();
         }) ?? new List<ReglaValidacion>();
 
@@ -99,6 +102,7 @@ public class Validador_solicitud
                 var reglasCategoria = await _cache.GetOrCreateAsync($"ReglasCat_{categoria}", async entry =>
                 {
                     entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+                    entry.AddExpirationToken(_invalidator.RulesToken);
                     return await _reglaCategoriaDAO.ObtenerReglasPorCategoriaAsync(categoria);
                 }) ?? new List<ReglaCategoria>();
 
