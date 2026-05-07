@@ -4,21 +4,21 @@
 @{
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
     
-    // Mapeamos los m�todos de EvaluarReglaCategoria a descripciones claras
+    // Mapeamos los metodos de EvaluarReglaCategoria a descripciones claras
     var tiposCategoria = new[] {
-        new { Id = "FECHA_INICIO_IGUAL_FIN", Nombre = "Fechas Coincidentes", Desc = "Exige que la fecha de inicio y la fecha de fin sean exactamente el mismo d�a." },
-        new { Id = "FECHA_DIA_SEMANA", Nombre = "D�a de la Semana", Desc = "Restringe la solicitud a un d�a concreto (ej. Solo se puede pedir un Lunes)." },
+        new { Id = "FECHA_INICIO_IGUAL_FIN", Nombre = "Fechas Coincidentes", Desc = "Exige que la fecha de inicio y la fecha de fin sean exactamente el mismo dia." },
+        new { Id = "FECHA_DIA_SEMANA", Nombre = "Dia de la Semana", Desc = "Restringe la solicitud a un dia concreto (ej. Solo se puede pedir un Lunes)." },
         new { Id = "AMOUNT_DEBE_SER_CERO", Nombre = "Cantidad Cero", Desc = "Obliga a que el campo AmountInHours sea exactamente 0." },
         new { Id = "HORA_INICIO_OBLIGATORIA", Nombre = "Hora de Inicio Obligatoria", Desc = "Falla si el empleado no especifica una hora de inicio." },
-        new { Id = "HORA_INICIO_NO_REQUERIDA", Nombre = "Sin Hora de Inicio", Desc = "Falla si el empleado introduce una hora de inicio (no deber�a indicarla)." },
-        new { Id = "AMOUNT_MAX_HORAS", Nombre = "M�ximo de Horas", Desc = "Limita la cantidad de horas (AmountInHours) a un tope especificado." },
-        new { Id = "HORA_EN_RANGO", Nombre = "Hora en Rango", Desc = "Asegura que la hora de inicio caiga dentro de un horario espec�fico (ej. 08:00 a 15:00)." },
+        new { Id = "HORA_INICIO_NO_REQUERIDA", Nombre = "Sin Hora de Inicio", Desc = "Falla si el empleado introduce una hora de inicio (no deberia indicarla)." },
+        new { Id = "AMOUNT_MAX_HORAS", Nombre = "Maximo de Horas", Desc = "Limita la cantidad de horas (AmountInHours) a un tope especificado." },
+        new { Id = "HORA_EN_RANGO", Nombre = "Hora en Rango", Desc = "Asegura que la hora de inicio caiga dentro de un horario especifico (ej. 08:00 a 15:00)." },
         new { Id = "HORA_EN_RANGO_NOCTURNO", Nombre = "Hora en Rango Nocturno", Desc = "Garantiza que la hora de inicio pertenezca a un turno de noche." },
-        new { Id = "FIN_SEMANA_REQUIERE_FESTIVO", Nombre = "Fin de Semana / Festivo", Desc = "Si la fecha es S�bado/Domingo, exige que el subtipo est� marcado como Festivo o Fin de Semana." },
-        new { Id = "FESTIVO_EN_DIA_LABORAL", Nombre = "Festivo en D�a Laboral", Desc = "Impide usar un subtipo 'Festivo' si la fecha cae entre Lunes y Viernes." }
+        new { Id = "FIN_SEMANA_REQUIERE_FESTIVO", Nombre = "Fin de Semana / Festivo", Desc = "Si la fecha es Sabado/Domingo, exige que el subtipo esta marcado como Festivo o Fin de Semana." },
+        new { Id = "FESTIVO_EN_DIA_LABORAL", Nombre = "Festivo en Dia Laboral", Desc = "Impide usar un subtipo 'Festivo' si la fecha cae entre Lunes y Viernes." }
     };
 
-    // Categor�as est�ticas extra�das de ParsearCategoriaFallback
+    // Categorias esteticas extraidas de ParsearCategoriaFallback
     var categoriasValidas = new[] {
         "ON_CALL", "INTERVENCION", "SERV_TIME", "HORAS_EXTRA", "EXTENSION_SERVICIO", "NOCTURNIDAD", "AUSENCIA"
     };
@@ -30,7 +30,7 @@
     #modalWizardCategoria #wizardCatForm { display: flex; flex-direction: column; flex: 1 1 auto; overflow: hidden; }
     #modalWizardCategoria .modal-body { overflow-y: auto; flex: 1 1 auto; }
     
-    /* ESTILOS CORREGIDOS AQU� */
+    /* ESTILOS CORREGIDOS AQUi */
     .wiz-cat-radio-label { 
         transition: all 0.2s ease; 
         border-width: 2px !important; 
@@ -54,7 +54,7 @@
         <input type="hidden" name="Activa" value="true" />
 
         <div class="modal-header bg-primary text-white flex-shrink-0">
-          <h5 class="modal-title"><i class="bi bi-tags me-2"></i>Crear regla de Categor�a � paso <span id="wizCatStepLabel">1</span>/3</h5>
+          <h5 class="modal-title"><i class="bi bi-tags me-2"></i>Crear regla de Categoria - paso <span id="wizCatStepLabel">1</span>/3</h5>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
 
@@ -66,9 +66,9 @@
 
         <div class="modal-body">
 
-          <!-- PASO 1: Tipo de Validaci�n -->
+          <!-- PASO 1: Tipo de Validacion -->
           <div class="wiz-cat-step" data-step="1">
-            <h6 class="mb-3"><i class="bi bi-list-check me-1"></i>1. �Qu� tipo de regla quieres aplicar?</h6>
+            <h6 class="mb-3"><i class="bi bi-list-check me-1"></i>1. ¿Que tipo de regla quieres aplicar?</h6>
             <div class="row g-2">
               @foreach (var tipo in tiposCategoria)
               {
@@ -83,18 +83,18 @@
             </div>
           </div>
 
-          <!-- PASO 2: Selecci�n de Categor�a y Turno -->
+          <!-- PASO 2: Seleccion de Categoria y Turno -->
           <div class="wiz-cat-step d-none" data-step="2">
-            <h6 class="mb-3"><i class="bi bi-diagram-3 me-1"></i>2. �A qu� categor�a de subtipos aplica?</h6>
+            <h6 class="mb-3"><i class="bi bi-diagram-3 me-1"></i>2. ¿A que categoria de subtipos aplica?</h6>
             <div class="alert alert-info small py-2">
                 <i class="bi bi-info-circle me-1"></i>
-                Las reglas de categor�a no se aplican a campos sueltos, sino a grupos enteros de peticiones (ej. Todas las peticiones de Horas Extra).
+                Las reglas de categoria no se aplican a campos sueltos, sino a grupos enteros de peticiones (ej. Todas las peticiones de Horas Extra).
             </div>
             
             <div class="mb-4">
-              <label class="form-label text-primary fw-bold">Categor�a Afectada <span class="text-danger">*</span></label>
+              <label class="form-label text-primary fw-bold">Categoria Afectada <span class="text-danger">*</span></label>
               <select name="Categoria" id="wizCatCategoria" class="form-select form-select-lg" required>
-                  <option value="">-- Elige una Categor�a --</option>
+                  <option value="">-- Elige una Categoria --</option>
                   @foreach(var cat in categoriasValidas)
                   {
                       <option value="@cat">@cat.Replace("_", " ")</option>
@@ -104,33 +104,33 @@
             
             <div class="p-3 bg-light border rounded">
                 <label class="form-label text-muted fw-semibold">Filtro de Turno (Opcional)</label>
-                <p class="small text-muted mb-2">Si quieres que esta regla solo salte para turnos de d�a o de noche, selecci�nalo aqu�. D�jalo en "Todos" para que aplique siempre.</p>
+                <p class="small text-muted mb-2">Si quieres que esta regla solo salte para turnos de dia o de noche, seleccionalo aqui. Dejalo en "Todos" para que aplique siempre.</p>
                 <select name="AplicaATurno" class="form-select">
-                    <option value="">Todos los turnos (D�a y Noche)</option>
-                    <option value="DIA">Solo Turno de D�a</option>
+                    <option value="">Todos los turnos (Dia y Noche)</option>
+                    <option value="DIA">Solo Turno de Dia</option>
                     <option value="NOCHE">Solo Turno de Noche</option>
                 </select>
             </div>
           </div>
 
-          <!-- PASO 3: Par�metros, Descripci�n y Severidad -->
+          <!-- PASO 3: Parametros, Descripcion y Severidad -->
           <div class="wiz-cat-step d-none" data-step="3">
-            <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>3. Configuraci�n Final</h6>
+            <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>3. Configuracion Final</h6>
             
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label text-primary fw-bold">Par�metro 1 <span class="small text-muted fw-normal">(Solo si la regla lo necesita)</span></label>
+                    <label class="form-label text-primary fw-bold">Parametro 1 <span class="small text-muted fw-normal">(Solo si la regla lo necesita)</span></label>
                     <input type="text" name="Parametro1" id="wizCatParam1" class="form-control" placeholder="Ej: Monday, 8.5, 08:00..." />
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label text-primary">Par�metro 2 <span class="small text-muted fw-normal">(Solo si la regla lo necesita)</span></label>
+                    <label class="form-label text-primary">Parametro 2 <span class="small text-muted fw-normal">(Solo si la regla lo necesita)</span></label>
                     <input type="text" name="Parametro2" id="wizCatParam2" class="form-control" placeholder="Ej: 15:00..." />
                 </div>
 
                 <div class="col-12 mt-4"><hr /></div>
 
                 <div class="col-md-6">
-                    <label class="form-label">C�digo Autogenerado</label>
+                    <label class="form-label">Codigo Autogenerado</label>
                     @* Lista de codigos CAT existentes para que el JS calcule el
                        siguiente secuencial: max(NNN) + 1 con padding a 3 digitos. *@
                     <input type="text" name="Codigo" id="wizCatCodigo"
@@ -154,10 +154,10 @@
         </div>
 
         <div class="modal-footer flex-shrink-0 d-flex justify-content-between">
-            <button type="button" class="btn btn-outline-secondary" id="wizCatBackBtn" disabled><i class="bi bi-chevron-left"></i> Atr�s</button>
+            <button type="button" class="btn btn-outline-secondary" id="wizCatBackBtn" disabled><i class="bi bi-chevron-left"></i> Atras</button>
             <div>
                 <button type="button" class="btn btn-primary" id="wizCatNextBtn" disabled>Siguiente <i class="bi bi-chevron-right"></i></button>
-                <button type="submit" class="btn btn-primary d-none" id="wizCatSubmitBtn"><i class="bi bi-save me-1"></i>Crear Regla de Categor�a</button>
+                <button type="submit" class="btn btn-primary d-none" id="wizCatSubmitBtn"><i class="bi bi-save me-1"></i>Crear Regla de Categoria</button>
             </div>
         </div>
       </form>
