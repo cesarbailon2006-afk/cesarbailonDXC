@@ -266,7 +266,7 @@ public class Validador_solicitud
         if (valorFecha.Value == DateTime.MinValue || valorRef.Value == DateTime.MinValue)
             return false;
 
-        return valorFecha.Value >= valorRef.Value;
+        return valorFecha.Value > valorRef.Value;
     }
 
     // La regla exige que valorFecha sea POSTERIOR a valorRef. Falla si es MENOR o IGUAL (<=)
@@ -280,7 +280,7 @@ public class Validador_solicitud
         if (valorFecha.Value == DateTime.MinValue || valorRef.Value == DateTime.MinValue)
             return false;
 
-        return valorFecha.Value <= valorRef.Value;
+        return valorFecha.Value < valorRef.Value;
     }
 
     // La fecha debe ser MENOR que la fecha indicada en Parametro1. Falla si es >=
