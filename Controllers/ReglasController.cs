@@ -131,57 +131,73 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DescripcionGeneral(int id, string descripcion)
+        public async Task<IActionResult> ParametrosGeneral(int id, string? parametro1, string? parametro2, string? descripcion, string? razon)
         {
+            var errorRazon = ValidarRazonCambio(razon);
+            if (errorRazon != null) return Resultado(false, "", errorRazon);
+
             var errorDesc = ValidarDescripcion(descripcion);
             if (errorDesc != null) return Resultado(false, "", errorDesc);
 
             var (regla, error) = await CargarGeneralSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
-            var nuevaDesc = descripcion!.Trim();
-            if (string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal))
-                return Resultado(true, $"Descripcion de regla #{id} sin cambios.", "");
-
-            var antes = Serializar(regla);
-            var ok = await _reglaDAO.ActualizarDescripcionAsync(id, nuevaDesc);
-            if (ok)
-            {
-                regla.Descripcion = nuevaDesc;
-                await Auditar(TablaGeneral, id, regla.Codigo, "DESCRIPCION", antes, Serializar(regla));
-            }
-            return Resultado(ok,
-                $"Descripcion de regla #{id} actualizada.",
-                $"No se pudo actualizar la descripcion de la regla #{id}.");
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosGeneral(int id, string? parametro1, string? parametro2, string? razon)
-        {
-            var errorRazon = ValidarRazonCambio(razon);
-            if (errorRazon != null) return Resultado(false, "", errorRazon);
-
-            var (regla, error) = await CargarGeneralSiEditable(id);
-            if (regla == null) return Resultado(false, "", error!);
-
             var info = TipoReglaMetadata.InfoGeneral(regla.TipoValidacion);
-            if (!info.UsaAlgunParametro)
-                return Resultado(false, "", $"La regla '{regla.TipoValidacion}' no admite parametros.");
-
             var antes = Serializar(regla);
-            var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, parametro1, parametro2);
-            var ok = await _reglaDAO.ActualizarParametrosAsync(id, p1, p2);
-            var display = TipoReglaMetadata.FormatearParametros(info, p1, p2);
+
+            // Detectar que cambio: parametros y/o descripcion. Permite usar el
+            // mismo modal para reglas con o sin parametros (en este ultimo caso
+            // solo se actualiza la descripcion).
+            var (p1, p2) = info.UsaAlgunParametro
+                ? TipoReglaMetadata.NormalizarParametros(info, parametro1, parametro2)
+                : (regla.Parametro1, regla.Parametro2);
+
+            var paramsCambiaron = info.UsaAlgunParametro &&
+                (!string.Equals(regla.Parametro1 ?? string.Empty, p1 ?? string.Empty, StringComparison.Ordinal)
+              || !string.Equals(regla.Parametro2 ?? string.Empty, p2 ?? string.Empty, StringComparison.Ordinal));
+
+            var nuevaDesc = descripcion!.Trim();
+            var descCambio = !string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal);
+
+            if (!paramsCambiaron && !descCambio)
+                return Resultado(true, $"Regla #{id} sin cambios.", "");
+
+            var paramsOk = true;
+            if (paramsCambiaron)
+            {
+                paramsOk = await _reglaDAO.ActualizarParametrosAsync(id, p1, p2);
+                if (paramsOk)
+                {
+                    regla.Parametro1 = p1;
+                    regla.Parametro2 = p2;
+                }
+            }
+
+            var descOk = true;
+            if (descCambio && paramsOk)
+            {
+                descOk = await _reglaDAO.ActualizarDescripcionAsync(id, nuevaDesc);
+                if (descOk) regla.Descripcion = nuevaDesc;
+            }
+
+            var ok = paramsOk && descOk;
+            var display = TipoReglaMetadata.FormatearParametros(info, regla.Parametro1, regla.Parametro2);
+
             if (ok)
             {
-                regla.Parametro1 = p1;
-                regla.Parametro2 = p2;
-                await Auditar(TablaGeneral, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla), razon!.Trim());
+                var accion = (paramsCambiaron, descCambio) switch
+                {
+                    (true, true) => "PARAMETROS+DESCRIPCION",
+                    (true, false) => "PARAMETROS",
+                    (false, true) => "DESCRIPCION",
+                    _ => "EDIT"
+                };
+                await Auditar(TablaGeneral, id, regla.Codigo, accion, antes, Serializar(regla), razon!.Trim());
             }
+
             return ResultadoConDisplay(ok,
-                $"Parametros de regla #{id} actualizados.",
-                $"No se pudo actualizar los parametros de la regla #{id}.",
+                $"Regla #{id} actualizada.",
+                $"No se pudo actualizar la regla #{id}.",
                 display);
         }
 
@@ -322,57 +338,70 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DescripcionCategoria(int id, string descripcion, string categoria)
+        public async Task<IActionResult> ParametrosCategoria(int id, string? parametro1, string? parametro2, string categoria, string? descripcion, string? razon)
         {
+            var errorRazon = ValidarRazonCambio(razon);
+            if (errorRazon != null) return Resultado(false, "", errorRazon);
+
             var errorDesc = ValidarDescripcion(descripcion);
             if (errorDesc != null) return Resultado(false, "", errorDesc);
 
             var (regla, error) = await CargarCategoriaSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
-            var nuevaDesc = descripcion!.Trim();
-            if (string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal))
-                return Resultado(true, $"Descripcion de regla de categoria #{id} sin cambios.", "");
-
-            var antes = Serializar(regla);
-            var ok = await _reglaCategoriaDAO.ActualizarDescripcionAsync(id, nuevaDesc, categoria ?? string.Empty);
-            if (ok)
-            {
-                regla.Descripcion = nuevaDesc;
-                await Auditar(TablaCategoria, id, regla.Codigo, "DESCRIPCION", antes, Serializar(regla));
-            }
-            return Resultado(ok,
-                $"Descripcion de regla de categoria #{id} actualizada.",
-                $"No se pudo actualizar la descripcion de la regla de categoria #{id}.");
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosCategoria(int id, string? parametro1, string? parametro2, string categoria, string? razon)
-        {
-            var errorRazon = ValidarRazonCambio(razon);
-            if (errorRazon != null) return Resultado(false, "", errorRazon);
-
-            var (regla, error) = await CargarCategoriaSiEditable(id);
-            if (regla == null) return Resultado(false, "", error!);
-
             var info = TipoReglaMetadata.InfoCategoria(regla.TipoValidacion);
-            if (!info.UsaAlgunParametro)
-                return Resultado(false, "", $"La regla '{regla.TipoValidacion}' no admite parametros.");
-
             var antes = Serializar(regla);
-            var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, parametro1, parametro2);
-            var ok = await _reglaCategoriaDAO.ActualizarParametrosAsync(id, p1, p2, categoria ?? string.Empty);
-            var display = TipoReglaMetadata.FormatearParametros(info, p1, p2);
+
+            var (p1, p2) = info.UsaAlgunParametro
+                ? TipoReglaMetadata.NormalizarParametros(info, parametro1, parametro2)
+                : (regla.Parametro1, regla.Parametro2);
+
+            var paramsCambiaron = info.UsaAlgunParametro &&
+                (!string.Equals(regla.Parametro1 ?? string.Empty, p1 ?? string.Empty, StringComparison.Ordinal)
+              || !string.Equals(regla.Parametro2 ?? string.Empty, p2 ?? string.Empty, StringComparison.Ordinal));
+
+            var nuevaDesc = descripcion!.Trim();
+            var descCambio = !string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal);
+
+            if (!paramsCambiaron && !descCambio)
+                return Resultado(true, $"Regla de categoria #{id} sin cambios.", "");
+
+            var paramsOk = true;
+            if (paramsCambiaron)
+            {
+                paramsOk = await _reglaCategoriaDAO.ActualizarParametrosAsync(id, p1, p2, categoria ?? string.Empty);
+                if (paramsOk)
+                {
+                    regla.Parametro1 = p1;
+                    regla.Parametro2 = p2;
+                }
+            }
+
+            var descOk = true;
+            if (descCambio && paramsOk)
+            {
+                descOk = await _reglaCategoriaDAO.ActualizarDescripcionAsync(id, nuevaDesc, categoria ?? string.Empty);
+                if (descOk) regla.Descripcion = nuevaDesc;
+            }
+
+            var ok = paramsOk && descOk;
+            var display = TipoReglaMetadata.FormatearParametros(info, regla.Parametro1, regla.Parametro2);
+
             if (ok)
             {
-                regla.Parametro1 = p1;
-                regla.Parametro2 = p2;
-                await Auditar(TablaCategoria, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla), razon!.Trim());
+                var accion = (paramsCambiaron, descCambio) switch
+                {
+                    (true, true) => "PARAMETROS+DESCRIPCION",
+                    (true, false) => "PARAMETROS",
+                    (false, true) => "DESCRIPCION",
+                    _ => "EDIT"
+                };
+                await Auditar(TablaCategoria, id, regla.Codigo, accion, antes, Serializar(regla), razon!.Trim());
             }
+
             return ResultadoConDisplay(ok,
-                $"Parametros de regla de categoria #{id} actualizados.",
-                $"No se pudo actualizar los parametros de la regla de categoria #{id}.",
+                $"Regla de categoria #{id} actualizada.",
+                $"No se pudo actualizar la regla de categoria #{id}.",
                 display);
         }
 
@@ -514,57 +543,70 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DescripcionComentario(int id, string descripcion)
+        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2, string? descripcion, string? razon)
         {
+            var errorRazon = ValidarRazonCambio(razon);
+            if (errorRazon != null) return Resultado(false, "", errorRazon);
+
             var errorDesc = ValidarDescripcion(descripcion);
             if (errorDesc != null) return Resultado(false, "", errorDesc);
 
             var (regla, error) = await CargarComentarioSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
-            var nuevaDesc = descripcion!.Trim();
-            if (string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal))
-                return Resultado(true, $"Descripcion de regla de comentario #{id} sin cambios.", "");
-
-            var antes = Serializar(regla);
-            var ok = await _reglaComentarioDAO.ActualizarDescripcionAsync(id, nuevaDesc);
-            if (ok)
-            {
-                regla.Descripcion = nuevaDesc;
-                await Auditar(TablaComentario, id, regla.Codigo, "DESCRIPCION", antes, Serializar(regla));
-            }
-            return Resultado(ok,
-                $"Descripcion de regla de comentario #{id} actualizada.",
-                $"No se pudo actualizar la descripcion de la regla de comentario #{id}.");
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2, string? razon)
-        {
-            var errorRazon = ValidarRazonCambio(razon);
-            if (errorRazon != null) return Resultado(false, "", errorRazon);
-
-            var (regla, error) = await CargarComentarioSiEditable(id);
-            if (regla == null) return Resultado(false, "", error!);
-
             var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
-            if (!info.UsaAlgunParametro)
-                return Resultado(false, "", $"La regla '{regla.TipoValidacion}' no admite parametros.");
-
             var antes = Serializar(regla);
-            var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, parametro1, parametro2);
-            var ok = await _reglaComentarioDAO.ActualizarParametrosAsync(id, p1, p2);
-            var display = TipoReglaMetadata.FormatearParametros(info, p1, p2);
+
+            var (p1, p2) = info.UsaAlgunParametro
+                ? TipoReglaMetadata.NormalizarParametros(info, parametro1, parametro2)
+                : (regla.Parametro1, regla.Parametro2);
+
+            var paramsCambiaron = info.UsaAlgunParametro &&
+                (!string.Equals(regla.Parametro1 ?? string.Empty, p1 ?? string.Empty, StringComparison.Ordinal)
+              || !string.Equals(regla.Parametro2 ?? string.Empty, p2 ?? string.Empty, StringComparison.Ordinal));
+
+            var nuevaDesc = descripcion!.Trim();
+            var descCambio = !string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal);
+
+            if (!paramsCambiaron && !descCambio)
+                return Resultado(true, $"Regla de comentario #{id} sin cambios.", "");
+
+            var paramsOk = true;
+            if (paramsCambiaron)
+            {
+                paramsOk = await _reglaComentarioDAO.ActualizarParametrosAsync(id, p1, p2);
+                if (paramsOk)
+                {
+                    regla.Parametro1 = p1;
+                    regla.Parametro2 = p2;
+                }
+            }
+
+            var descOk = true;
+            if (descCambio && paramsOk)
+            {
+                descOk = await _reglaComentarioDAO.ActualizarDescripcionAsync(id, nuevaDesc);
+                if (descOk) regla.Descripcion = nuevaDesc;
+            }
+
+            var ok = paramsOk && descOk;
+            var display = TipoReglaMetadata.FormatearParametros(info, regla.Parametro1, regla.Parametro2);
+
             if (ok)
             {
-                regla.Parametro1 = p1;
-                regla.Parametro2 = p2;
-                await Auditar(TablaComentario, id, regla.Codigo, "PARAMETROS", antes, Serializar(regla), razon!.Trim());
+                var accion = (paramsCambiaron, descCambio) switch
+                {
+                    (true, true) => "PARAMETROS+DESCRIPCION",
+                    (true, false) => "PARAMETROS",
+                    (false, true) => "DESCRIPCION",
+                    _ => "EDIT"
+                };
+                await Auditar(TablaComentario, id, regla.Codigo, accion, antes, Serializar(regla), razon!.Trim());
             }
+
             return ResultadoConDisplay(ok,
-                $"Parametros de regla de comentario #{id} actualizados.",
-                $"No se pudo actualizar los parametros de la regla de comentario #{id}.",
+                $"Regla de comentario #{id} actualizada.",
+                $"No se pudo actualizar la regla de comentario #{id}.",
                 display);
         }
 

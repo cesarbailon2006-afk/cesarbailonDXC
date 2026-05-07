@@ -16,14 +16,14 @@
                 <div class="modal-header bg-dark text-white">
                     <h5 class="modal-title">
                         <i class="bi bi-pencil-square me-2"></i>
-                        Editar parametros &mdash; @Model.Codigo
+                        Editar regla &mdash; @Model.Codigo
                     </h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
 
                 <div class="modal-body">
                     <p class="small text-muted mb-3">
-                        Tipo: <code>@Model.TipoValidacion</code>. @Model.Descripcion
+                        Tipo: <code>@Model.TipoValidacion</code>
                     </p>
 
                     <div class="mb-3">
@@ -90,6 +90,23 @@
                                    value="@Model.Parametro2" placeholder="@Model.Info.PlaceholderP2"
                             @(Model.Info.UsaParametro2 ? "" : "disabled") />
                         }
+                    </div>
+
+                    @* Edicion de descripcion: siempre visible, incluso para reglas
+                       que no usan parametros. Al guardar, el endpoint detecta si
+                       cambio respecto al original y la actualiza junto con los
+                       parametros en una sola operacion auditada. *@
+                    <div class="mb-3 border-top pt-3">
+                        <label class="form-label fw-semibold">
+                            <i class="bi bi-card-text me-1"></i>Descripcion
+                            <span class="text-danger">*</span>
+                        </label>
+                        <textarea name="descripcion" class="form-control" rows="2"
+                                  required minlength="5" maxlength="500"
+                                  data-valor-original="@Model.Descripcion">@Model.Descripcion</textarea>
+                        <div class="form-text">
+                            Texto que se muestra al manager cuando la regla dispara. Entre 5 y 500 caracteres.
+                        </div>
                     </div>
 
                     <div class="mb-2 border-top pt-3">

@@ -134,24 +134,7 @@
                                 <td><strong>@regla.Codigo</strong></td>
                                 <td>@regla.Campo</td>
                                 <td><code>@regla.TipoValidacion</code></td>
-                                <td class="text-wrap" style="white-space: normal; max-width: 360px;">
-                                    <form asp-action="DescripcionGeneral" method="post"
-                                          class="form-ajax form-descripcion d-flex gap-1 align-items-start mb-0">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@regla.IdRegla" />
-                                        <textarea name="descripcion"
-                                                  rows="2"
-                                                  class="form-control form-control-sm descripcion-input"
-                                                  minlength="5" maxlength="500"
-                                                  data-valor-original="@regla.Descripcion"
-                                                  required>@regla.Descripcion</textarea>
-                                        <button type="submit"
-                                                class="btn btn-sm btn-success descripcion-save d-none"
-                                                title="Guardar descripcion">
-                                            <i class="bi bi-check-lg"></i>
-                                        </button>
-                                    </form>
-                                </td>
+                                <td class="text-wrap" style="white-space: normal; max-width: 360px;">@regla.Descripcion</td>
                                 <td>
                                     <form asp-action="SeveridadGeneral" method="post" class="form-ajax form-severidad d-inline">
                                         @Html.AntiForgeryToken()
@@ -170,7 +153,7 @@
                                     <div class="btn-group btn-group-sm" role="group">
                                         <button type="button" class="btn btn-outline-primary btn-sm"
                                                 data-bs-toggle="modal" data-bs-target="#modalParamsGen-@regla.IdRegla"
-                                                title="Editar parametros">
+                                                title="Editar regla (parametros y descripcion)">
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <button type="button" class="btn btn-outline-info btn-duplicar"
@@ -273,25 +256,7 @@
                                 <td><strong>@regla.Codigo</strong></td>
                                 <td><span class="badge bg-primary">@regla.Categoria</span></td>
                                 <td><code>@regla.TipoValidacion</code></td>
-                                <td class="text-wrap" style="white-space: normal; max-width: 320px;">
-                                    <form asp-action="DescripcionCategoria" method="post"
-                                          class="form-ajax form-descripcion d-flex gap-1 align-items-start mb-0">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@regla.IdReglaCategoria" />
-                                        <input type="hidden" name="categoria" value="@regla.Categoria" />
-                                        <textarea name="descripcion"
-                                                  rows="2"
-                                                  class="form-control form-control-sm descripcion-input"
-                                                  minlength="5" maxlength="500"
-                                                  data-valor-original="@regla.Descripcion"
-                                                  required>@regla.Descripcion</textarea>
-                                        <button type="submit"
-                                                class="btn btn-sm btn-success descripcion-save d-none"
-                                                title="Guardar descripcion">
-                                            <i class="bi bi-check-lg"></i>
-                                        </button>
-                                    </form>
-                                </td>
+                                <td class="text-wrap" style="white-space: normal; max-width: 320px;">@regla.Descripcion</td>
                                 <td>
                                     <form asp-action="SeveridadCategoria" method="post" class="form-ajax form-severidad d-inline">
                                         @Html.AntiForgeryToken()
@@ -312,7 +277,7 @@
                                     <div class="btn-group btn-group-sm" role="group">
                                         <button type="button" class="btn btn-outline-primary btn-sm"
                                                 data-bs-toggle="modal" data-bs-target="#modalParamsCat-@regla.IdReglaCategoria"
-                                                title="Editar parametros">
+                                                title="Editar regla (parametros y descripcion)">
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <button type="button" class="btn btn-outline-info btn-duplicar"
@@ -409,24 +374,7 @@
                                 <td><strong>@regla.Codigo</strong></td>
                                 <td><code>@regla.Campo</code></td>
                                 <td><code>@regla.TipoValidacion</code></td>
-                                <td class="text-wrap" style="white-space: normal;">
-                                    <form asp-action="DescripcionComentario" method="post"
-                                          class="form-ajax form-descripcion d-flex gap-1 align-items-start mb-0">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@regla.IdReglaComentario" />
-                                        <textarea name="descripcion"
-                                                  rows="2"
-                                                  class="form-control form-control-sm descripcion-input"
-                                                  minlength="5" maxlength="500"
-                                                  data-valor-original="@regla.Descripcion"
-                                                  required>@regla.Descripcion</textarea>
-                                        <button type="submit"
-                                                class="btn btn-sm btn-success descripcion-save d-none"
-                                                title="Guardar descripcion">
-                                            <i class="bi bi-check-lg"></i>
-                                        </button>
-                                    </form>
-                                </td>
+                                <td class="text-wrap" style="white-space: normal;">@regla.Descripcion</td>
                                 <td>
                                     <form asp-action="SeveridadComentario" method="post" class="form-ajax form-severidad d-inline">
                                         @Html.AntiForgeryToken()
@@ -445,7 +393,7 @@
                                     <div class="btn-group btn-group-sm" role="group">
                                         <button type="button" class="btn btn-outline-primary btn-sm"
                                                 data-bs-toggle="modal" data-bs-target="#modalParamsCmt-@regla.IdReglaComentario"
-                                                title="Editar parametros">
+                                                title="Editar regla (parametros y descripcion)">
                                             <i class="bi bi-pencil"></i>
                                         </button>
                                         <button type="button" class="btn btn-outline-info btn-duplicar"
@@ -746,57 +694,6 @@
                 });
             });
 
-            // --- Edicion inline de Descripcion --------------------------------
-            // El boton "Guardar" solo aparece cuando el texto difiere del original
-            // (data-valor-original). Al confirmar, hace POST AJAX y actualiza el
-            // data-search del row para que el buscador siga encontrando la fila.
-            // Como CacheInvalidator.InvalidateAll() se dispara desde el endpoint,
-            // la siguiente validacion de solicitudes ve la descripcion nueva sin
-            // esperar al TTL del cache (mismo flujo que el toggle).
-            document.querySelectorAll('.form-descripcion').forEach(function (form) {
-                const ta = form.querySelector('.descripcion-input');
-                const btn = form.querySelector('.descripcion-save');
-                if (!ta || !btn) return;
-
-                const sincronizarBoton = function () {
-                    const cambio = (ta.value || '').trim() !== (ta.dataset.valorOriginal || '').trim();
-                    btn.classList.toggle('d-none', !cambio);
-                };
-
-                ta.addEventListener('input', sincronizarBoton);
-
-                form.addEventListener('submit', function (e) {
-                    e.preventDefault();
-                    if (ta.disabled || ta.readOnly) return;
-
-                    const valorNuevo = (ta.value || '').trim();
-                    const valorPrevio = ta.dataset.valorOriginal;
-                    if (valorNuevo === (valorPrevio || '').trim()) {
-                        btn.classList.add('d-none');
-                        return;
-                    }
-
-                    enviarFormAjax(form,
-                        () => {
-                            ta.dataset.valorOriginal = valorNuevo;
-                            btn.classList.add('d-none');
-                            // Actualizar data-search del row para que el filtro de
-                            // busqueda siga haciendo match con la descripcion nueva.
-                            const row = form.closest('tr');
-                            if (row && row.dataset.search) {
-                                const codigo = row.querySelector('strong')?.textContent || '';
-                                const tipo = row.querySelector('code')?.textContent || '';
-                                row.dataset.search = `${codigo} ${tipo} ${valorNuevo}`.toLowerCase();
-                            }
-                            aplicarFiltros();
-                        },
-                        () => {
-                            ta.value = valorPrevio;
-                            btn.classList.add('d-none');
-                        }
-                    );
-                });
-            });
 
             // --- Modal de parametros ------------------------------------------
             document.querySelectorAll('.form-parametros').forEach(function (form) {
