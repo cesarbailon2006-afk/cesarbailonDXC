@@ -58,7 +58,7 @@ namespace ProyectoExcel.Controllers
             HttpContext.Session.SetInt32("ManagerID", manager.ManagerID);
             HttpContext.Session.SetString("ManagerName", manager.ManagerName ?? "Manager");
 
-            return RedirectToAction("Index", "CargarExcel");
+            return RedirectToAction("Index", "Home");
         }
 
         [HttpPost]
