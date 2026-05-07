@@ -40,6 +40,8 @@ namespace ProyectoExcel.Models.DAO
             return await _cache.GetOrCreateAsync(CacheKey, async entry =>
             {
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+                // Cualquier write llama a InvalidateAll() y evicta esto en O(1).
+                entry.AddExpirationToken(_invalidator.RulesToken);
                 var reglas = new List<ReglaComentario>();
 
                 using var conexion = _db.GetConnection();
@@ -131,7 +133,7 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@Orden", regla.Orden);
 
             var idGenerado = (int)(await cmd.ExecuteScalarAsync() ?? 0);
-            if (idGenerado > 0) _invalidator.InvalidateCmtApi();
+            if (idGenerado > 0) _invalidator.InvalidateAll();
             return idGenerado;
         }
 
@@ -149,7 +151,7 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
             var filas = await cmd.ExecuteNonQueryAsync();
-            if (filas > 0) _invalidator.InvalidateCmtApi();
+            if (filas > 0) _invalidator.InvalidateAll();
             return filas > 0 ? regla : null;
         }
 
@@ -165,7 +167,7 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
             var filas = await cmd.ExecuteNonQueryAsync();
-            if (filas > 0) _invalidator.InvalidateCmtApi();
+            if (filas > 0) _invalidator.InvalidateAll();
             return filas > 0;
         }
 
@@ -181,7 +183,28 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
             var filas = await cmd.ExecuteNonQueryAsync();
-            if (filas > 0) _invalidator.InvalidateCmtApi();
+            if (filas > 0) _invalidator.InvalidateAll();
+            return filas > 0;
+        }
+
+        /// <summary>
+        /// Actualiza la descripcion de una regla de comentario. Tras el UPDATE,
+        /// invalida los caches para que las siguientes validaciones de
+        /// solicitudes muestren el texto nuevo en sus <c>ValidationError</c>.
+        /// </summary>
+        public async Task<bool> ActualizarDescripcionAsync(int idRegla, string descripcion)
+        {
+            const string sql = AuditContextMarker.SetSql + "UPDATE ReglasComentario SET Descripcion = @Descripcion WHERE IdReglaComentario = @IdRegla";
+
+            using var connection = _db.GetConnection();
+            await connection.OpenAsync();
+
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@Descripcion", descripcion);
+            cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+
+            var filas = await cmd.ExecuteNonQueryAsync();
+            if (filas > 0) _invalidator.InvalidateAll();
             return filas > 0;
         }
 
@@ -203,7 +226,7 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
             var filas = await cmd.ExecuteNonQueryAsync();
-            if (filas > 0) _invalidator.InvalidateCmtApi();
+            if (filas > 0) _invalidator.InvalidateAll();
             return filas > 0;
         }
 
@@ -237,7 +260,7 @@ namespace ProyectoExcel.Models.DAO
                 throw;
             }
 
-            if (filas > 0) _invalidator.InvalidateCmtApi();
+            if (filas > 0) _invalidator.InvalidateAll();
             return filas;
         }
 

@@ -131,6 +131,32 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DescripcionGeneral(int id, string descripcion)
+        {
+            var errorDesc = ValidarDescripcion(descripcion);
+            if (errorDesc != null) return Resultado(false, "", errorDesc);
+
+            var (regla, error) = await CargarGeneralSiEditable(id);
+            if (regla == null) return Resultado(false, "", error!);
+
+            var nuevaDesc = descripcion!.Trim();
+            if (string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal))
+                return Resultado(true, $"Descripcion de regla #{id} sin cambios.", "");
+
+            var antes = Serializar(regla);
+            var ok = await _reglaDAO.ActualizarDescripcionAsync(id, nuevaDesc);
+            if (ok)
+            {
+                regla.Descripcion = nuevaDesc;
+                await Auditar(TablaGeneral, id, regla.Codigo, "DESCRIPCION", antes, Serializar(regla));
+            }
+            return Resultado(ok,
+                $"Descripcion de regla #{id} actualizada.",
+                $"No se pudo actualizar la descripcion de la regla #{id}.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> ParametrosGeneral(int id, string? parametro1, string? parametro2, string? razon)
         {
             var errorRazon = ValidarRazonCambio(razon);
@@ -292,6 +318,32 @@ namespace ProyectoExcel.Controllers
             return Resultado(ok,
                 $"Severidad de regla de categoria #{id} cambiada a {nuevaSeveridad}.",
                 $"No se pudo actualizar la severidad de la regla de categoria #{id}.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DescripcionCategoria(int id, string descripcion, string categoria)
+        {
+            var errorDesc = ValidarDescripcion(descripcion);
+            if (errorDesc != null) return Resultado(false, "", errorDesc);
+
+            var (regla, error) = await CargarCategoriaSiEditable(id);
+            if (regla == null) return Resultado(false, "", error!);
+
+            var nuevaDesc = descripcion!.Trim();
+            if (string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal))
+                return Resultado(true, $"Descripcion de regla de categoria #{id} sin cambios.", "");
+
+            var antes = Serializar(regla);
+            var ok = await _reglaCategoriaDAO.ActualizarDescripcionAsync(id, nuevaDesc, categoria ?? string.Empty);
+            if (ok)
+            {
+                regla.Descripcion = nuevaDesc;
+                await Auditar(TablaCategoria, id, regla.Codigo, "DESCRIPCION", antes, Serializar(regla));
+            }
+            return Resultado(ok,
+                $"Descripcion de regla de categoria #{id} actualizada.",
+                $"No se pudo actualizar la descripcion de la regla de categoria #{id}.");
         }
 
         [HttpPost]
@@ -458,6 +510,32 @@ namespace ProyectoExcel.Controllers
             return Resultado(ok,
                 $"Severidad de regla de comentario #{id} cambiada a {nuevaSeveridad}.",
                 $"No se pudo actualizar la severidad de la regla de comentario #{id}.");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DescripcionComentario(int id, string descripcion)
+        {
+            var errorDesc = ValidarDescripcion(descripcion);
+            if (errorDesc != null) return Resultado(false, "", errorDesc);
+
+            var (regla, error) = await CargarComentarioSiEditable(id);
+            if (regla == null) return Resultado(false, "", error!);
+
+            var nuevaDesc = descripcion!.Trim();
+            if (string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal))
+                return Resultado(true, $"Descripcion de regla de comentario #{id} sin cambios.", "");
+
+            var antes = Serializar(regla);
+            var ok = await _reglaComentarioDAO.ActualizarDescripcionAsync(id, nuevaDesc);
+            if (ok)
+            {
+                regla.Descripcion = nuevaDesc;
+                await Auditar(TablaComentario, id, regla.Codigo, "DESCRIPCION", antes, Serializar(regla));
+            }
+            return Resultado(ok,
+                $"Descripcion de regla de comentario #{id} actualizada.",
+                $"No se pudo actualizar la descripcion de la regla de comentario #{id}.");
         }
 
         [HttpPost]
@@ -663,6 +741,24 @@ namespace ProyectoExcel.Controllers
         {
             if (string.IsNullOrWhiteSpace(razon) || razon.Trim().Length < RazonMinimaCaracteres)
                 return $"La razon del cambio es obligatoria (minimo {RazonMinimaCaracteres} caracteres).";
+            return null;
+        }
+
+        // Limites de la descripcion: refleja la columna NVARCHAR(500) en BD.
+        // Se valida server-side aunque la UI ya limite con maxlength, para
+        // proteger contra POST manuales.
+        private const int DescripcionMinimaCaracteres = 5;
+        private const int DescripcionMaximaCaracteres = 500;
+
+        private string? ValidarDescripcion(string? descripcion)
+        {
+            if (string.IsNullOrWhiteSpace(descripcion))
+                return "La descripcion es obligatoria.";
+            var trimmed = descripcion.Trim();
+            if (trimmed.Length < DescripcionMinimaCaracteres)
+                return $"La descripcion debe tener al menos {DescripcionMinimaCaracteres} caracteres.";
+            if (trimmed.Length > DescripcionMaximaCaracteres)
+                return $"La descripcion no puede exceder {DescripcionMaximaCaracteres} caracteres.";
             return null;
         }
 
