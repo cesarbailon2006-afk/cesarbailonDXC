@@ -467,14 +467,9 @@ public static class TipoReglaMetadata
         }
     };
 
-    // =========================================================
-    // CODIGOS BLOQUEADOS (inmutables aunque su tipo sea editable)
-    // =========================================================
+    
 
-    private static readonly HashSet<string> CodigosBloqueados = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "CAT-040"
-    };
+   
 
     // =========================================================
     // Lookup
@@ -533,17 +528,7 @@ public static class TipoReglaMetadata
     public static bool EsTipoComentarioValido(string? tipo) =>
         !string.IsNullOrWhiteSpace(tipo) && Comentarios.ContainsKey(tipo);
 
-    /// <summary>
-    /// Devuelve true si la regla esta bloqueada para edicion por cualquiera
-    /// de las dos vias: su tipo esta marcado SoloLectura, o su codigo esta
-    /// en la lista CodigosBloqueados.
-    /// </summary>
-    public static bool EsBloqueada(string? codigo, TipoReglaInfo info)
-    {
-        if (info.SoloLectura) return true;
-        if (!string.IsNullOrWhiteSpace(codigo) && CodigosBloqueados.Contains(codigo)) return true;
-        return false;
-    }
+   
 
     /// <summary>
     /// Normaliza un par de parametros a lo que la BD deberia guardar:
