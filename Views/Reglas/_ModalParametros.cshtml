@@ -96,7 +96,7 @@
                        que no usan parametros. Al guardar, el endpoint detecta si
                        cambio respecto al original y la actualiza junto con los
                        parametros en una sola operacion auditada. *@
-                    <div class="mb-3 border-top pt-3">
+                    <div class="mb-2 border-top pt-3">
                         <label class="form-label fw-semibold">
                             <i class="bi bi-card-text me-1"></i>Descripcion
                             <span class="text-danger">*</span>
@@ -106,18 +106,6 @@
                                   data-valor-original="@Model.Descripcion">@Model.Descripcion</textarea>
                         <div class="form-text">
                             Texto que se muestra al manager cuando la regla dispara. Entre 5 y 500 caracteres.
-                        </div>
-                    </div>
-
-                    <div class="mb-2 border-top pt-3">
-                        <label class="form-label fw-semibold">
-                            <i class="bi bi-chat-left-text me-1"></i>Razon del cambio
-                            <span class="text-danger">*</span>
-                        </label>
-                        <textarea name="razon" class="form-control" rows="2" required minlength="10"
-                                  placeholder="Por que se hace este cambio? (minimo 10 caracteres)"></textarea>
-                        <div class="form-text">
-                            Queda registrada en auditoria. Util para revisar el "porque" de cada cambio.
                         </div>
                     </div>
                 </div>

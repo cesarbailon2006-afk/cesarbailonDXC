@@ -131,11 +131,8 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosGeneral(int id, string? parametro1, string? parametro2, string? descripcion, string? razon)
+        public async Task<IActionResult> ParametrosGeneral(int id, string? parametro1, string? parametro2, string? descripcion)
         {
-            var errorRazon = ValidarRazonCambio(razon);
-            if (errorRazon != null) return Resultado(false, "", errorRazon);
-
             var errorDesc = ValidarDescripcion(descripcion);
             if (errorDesc != null) return Resultado(false, "", errorDesc);
 
@@ -192,7 +189,7 @@ namespace ProyectoExcel.Controllers
                     (false, true) => "DESCRIPCION",
                     _ => "EDIT"
                 };
-                await Auditar(TablaGeneral, id, regla.Codigo, accion, antes, Serializar(regla), razon!.Trim());
+                await Auditar(TablaGeneral, id, regla.Codigo, accion, antes, Serializar(regla));
             }
 
             return ResultadoConDisplay(ok,
@@ -238,11 +235,8 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EliminarGeneral(int id, string? razon)
+        public async Task<IActionResult> EliminarGeneral(int id)
         {
-            var errorRazon = ValidarRazonCambio(razon);
-            if (errorRazon != null) return Resultado(false, "", errorRazon);
-
             var (regla, error) = await CargarGeneralSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
@@ -250,7 +244,7 @@ namespace ProyectoExcel.Controllers
             var eliminada = await _reglaDAO.EliminarAsync(id);
             if (eliminada != null)
             {
-                await Auditar(TablaGeneral, null, regla.Codigo, "ELIMINAR", antes, null, razon!.Trim());
+                await Auditar(TablaGeneral, null, regla.Codigo, "ELIMINAR", antes, null);
                 return Resultado(true, $"Regla #{id} eliminada.", "");
             }
             return Resultado(false, "", $"No se pudo eliminar la regla #{id}.");
@@ -338,11 +332,8 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosCategoria(int id, string? parametro1, string? parametro2, string categoria, string? descripcion, string? razon)
+        public async Task<IActionResult> ParametrosCategoria(int id, string? parametro1, string? parametro2, string categoria, string? descripcion)
         {
-            var errorRazon = ValidarRazonCambio(razon);
-            if (errorRazon != null) return Resultado(false, "", errorRazon);
-
             var errorDesc = ValidarDescripcion(descripcion);
             if (errorDesc != null) return Resultado(false, "", errorDesc);
 
@@ -396,7 +387,7 @@ namespace ProyectoExcel.Controllers
                     (false, true) => "DESCRIPCION",
                     _ => "EDIT"
                 };
-                await Auditar(TablaCategoria, id, regla.Codigo, accion, antes, Serializar(regla), razon!.Trim());
+                await Auditar(TablaCategoria, id, regla.Codigo, accion, antes, Serializar(regla));
             }
 
             return ResultadoConDisplay(ok,
@@ -444,11 +435,8 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EliminarCategoria(int id, string? razon)
+        public async Task<IActionResult> EliminarCategoria(int id)
         {
-            var errorRazon = ValidarRazonCambio(razon);
-            if (errorRazon != null) return Resultado(false, "", errorRazon);
-
             var (regla, error) = await CargarCategoriaSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
@@ -456,7 +444,7 @@ namespace ProyectoExcel.Controllers
             var eliminada = await _reglaCategoriaDAO.EliminarAsync(id);
             if (eliminada != null)
             {
-                await Auditar(TablaCategoria, null, regla.Codigo, "ELIMINAR", antes, null, razon!.Trim());
+                await Auditar(TablaCategoria, null, regla.Codigo, "ELIMINAR", antes, null);
                 return Resultado(true, $"Regla de categoria #{id} eliminada.", "");
             }
             return Resultado(false, "", $"No se pudo eliminar la regla de categoria #{id}.");
@@ -543,11 +531,8 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2, string? descripcion, string? razon)
+        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2, string? descripcion)
         {
-            var errorRazon = ValidarRazonCambio(razon);
-            if (errorRazon != null) return Resultado(false, "", errorRazon);
-
             var errorDesc = ValidarDescripcion(descripcion);
             if (errorDesc != null) return Resultado(false, "", errorDesc);
 
@@ -601,7 +586,7 @@ namespace ProyectoExcel.Controllers
                     (false, true) => "DESCRIPCION",
                     _ => "EDIT"
                 };
-                await Auditar(TablaComentario, id, regla.Codigo, accion, antes, Serializar(regla), razon!.Trim());
+                await Auditar(TablaComentario, id, regla.Codigo, accion, antes, Serializar(regla));
             }
 
             return ResultadoConDisplay(ok,
@@ -635,11 +620,8 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EliminarComentario(int id, string? razon)
+        public async Task<IActionResult> EliminarComentario(int id)
         {
-            var errorRazon = ValidarRazonCambio(razon);
-            if (errorRazon != null) return Resultado(false, "", errorRazon);
-
             var (regla, error) = await CargarComentarioSiEditable(id);
             if (regla == null) return Resultado(false, "", error!);
 
@@ -647,7 +629,7 @@ namespace ProyectoExcel.Controllers
             var eliminada = await _reglaComentarioDAO.EliminarAsync(id);
             if (eliminada != null)
             {
-                await Auditar(TablaComentario, null, regla.Codigo, "ELIMINAR", antes, null, razon!.Trim());
+                await Auditar(TablaComentario, null, regla.Codigo, "ELIMINAR", antes, null);
                 return Resultado(true, $"Regla de comentario #{id} eliminada.", "");
             }
             return Resultado(false, "", $"No se pudo eliminar la regla de comentario #{id}.");
@@ -771,19 +753,6 @@ namespace ProyectoExcel.Controllers
                     "Fallo registrando auditoria para {TablaRegla} #{IdRegla} accion {Accion} (ManagerID={ManagerID})",
                     tablaRegla, idRegla, accion, managerId);
             }
-        }
-
-        // Politica de "razon del cambio" obligatoria: solo en operaciones con
-        // impacto real (PARAMETROS y ELIMINAR). Toggle, severidad, crear,
-        // duplicar y reordenar quedan exentos para no introducir friccion en
-        // los cambios cotidianos.
-        private const int RazonMinimaCaracteres = 10;
-
-        private string? ValidarRazonCambio(string? razon)
-        {
-            if (string.IsNullOrWhiteSpace(razon) || razon.Trim().Length < RazonMinimaCaracteres)
-                return $"La razon del cambio es obligatoria (minimo {RazonMinimaCaracteres} caracteres).";
-            return null;
         }
 
         // Limites de la descripcion: refleja la columna NVARCHAR(500) en BD.

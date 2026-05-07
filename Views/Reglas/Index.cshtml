@@ -758,25 +758,16 @@
                 });
             });
 
-            // --- Eliminar regla (confirm + razon + POST) SIN RECARGAR -----------------------
+            // --- Eliminar regla (confirm + POST) SIN RECARGAR ---------------------------------
             document.querySelectorAll('.btn-eliminar').forEach(function (btn) {
                 btn.addEventListener('click', function () {
                     const codigo = btn.dataset.codigo || ('#' + btn.dataset.id);
                     if (!confirm(`Eliminar regla ${codigo}? Esta accion no se puede deshacer.`)) return;
-                    
-                    const razon = prompt('Razon de la eliminacion (minimo 10 caracteres):');
-                    if (razon === null) return;
-                    
-                    if (razon.trim().length < 10) {
-                        mostrarToast('Razon obligatoria (minimo 10 caracteres). Eliminacion cancelada.', 'warning');
-                        return;
-                    }
-                    
+
                     const body = new FormData();
                     body.append('__RequestVerificationToken', token);
                     body.append('id', btn.dataset.id);
-                    body.append('razon', razon.trim());
-                    
+
                     const icono = btn.querySelector('i');
                     const claseOriginal = icono.className;
                     icono.className = 'spinner-border spinner-border-sm';
