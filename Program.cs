@@ -21,16 +21,36 @@ var builder = WebApplication.CreateBuilder(args);
 //   - Visual Studio / VS Code -> cuenta logueada
 //   - Local CLI -> `az login`
 // Si no hay Uri, seguimos con appsettings/user-secrets/env vars habituales.
+//
+// El try/catch hace que el Vault sea OPCIONAL: si el dev local no tiene rol
+// RBAC en el Vault (o no esta logueado), la app no crashea. Loguea un warning
+// y continua con appsettings.Development.json + variables de entorno. En
+// produccion con Managed Identity correctamente configurada, el catch nunca
+// dispara, asi que no enmascara errores reales.
 var keyVaultUri = builder.Configuration["KeyVault:Uri"];
 if (!string.IsNullOrWhiteSpace(keyVaultUri))
 {
-    builder.Configuration.AddAzureKeyVault(
-        new Uri(keyVaultUri),
-        new DefaultAzureCredential(),
-        new AzureKeyVaultConfigurationOptions
-        {
-            ReloadInterval = TimeSpan.FromMinutes(30)
-        });
+    try
+    {
+        builder.Configuration.AddAzureKeyVault(
+            new Uri(keyVaultUri),
+            new DefaultAzureCredential(),
+            new AzureKeyVaultConfigurationOptions
+            {
+                ReloadInterval = TimeSpan.FromMinutes(30)
+            });
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine(
+            $"[KeyVault] No se pudo conectar al Vault '{keyVaultUri}'. " +
+            $"La app continuara con la config local (appsettings.json + appsettings.Development.json). " +
+            $"Causa: {ex.GetType().Name}: {ex.Message}");
+        Console.WriteLine(
+            "[KeyVault] Si esto pasa en produccion, revisa la Managed Identity y el rol 'Key Vault Secrets User'. " +
+            "Si esto pasa en local, haz `az login` con cuenta autorizada o pon `KeyVault:Uri = \"\"` en " +
+            "appsettings.Development.json para forzar el uso de secretos locales.");
+    }
 }
 
 // Add services to the container.
