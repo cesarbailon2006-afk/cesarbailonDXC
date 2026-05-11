@@ -11,6 +11,8 @@ namespace ProyectoExcel.Services;
 
 public class Validador_solicitud
 {
+    private const string SubtipoSolicitudAusencia = "ES ABSENCE REQUEST - SOLICITUD DE AUSENCIA";
+
     private readonly ReglaValidacionDAO _reglaDAO;
     private readonly SubtipoValidoDAO _subtipoDAO;
     private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
@@ -718,10 +720,16 @@ public class Validador_solicitud
     {
         var resultados = new Dictionary<int, List<ValidationError>>();
         var listaComentarios = new List<string>();
+        var solicitudesConComentarioValidable = new List<Solicitud>();
 
         foreach (var s in solicitudes)
         {
             resultados[s.IdSolicitud] = new List<ValidationError>();
+
+            if (EsSolicitudAusencia(s))
+                continue;
+
+            solicitudesConComentarioValidable.Add(s);
             listaComentarios.Add(s.detalles?.CommentsNotes ?? string.Empty);
         }
 
@@ -759,9 +767,9 @@ public class Validador_solicitud
         var empresasValidasNormalizadas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
 
         // 3. CRUZAR DATOS IA CON REGLAS DE NEGOCIO
-        for (int i = 0; i < solicitudes.Count; i++)
+        for (int i = 0; i < solicitudesConComentarioValidable.Count; i++)
         {
-            var s = solicitudes[i];
+            var s = solicitudesConComentarioValidable[i];
             var iaInfo = (extraccionesIA != null && i < extraccionesIA.Count) ? extraccionesIA[i] : null;
 
             // Pasamos el objeto 's' en lugar de su texto
@@ -774,6 +782,9 @@ public class Validador_solicitud
 
     public async Task<List<ValidationError>> ValidarComentarioIndividualAsync(Solicitud s)
     {
+        if (EsSolicitudAusencia(s))
+            return new List<ValidationError>();
+
         var textoComentario = s.detalles?.CommentsNotes ?? string.Empty;
         var cacheKey = "CmtIA_" + textoComentario.GetHashCode().ToString("X");
 
@@ -806,5 +817,13 @@ public class Validador_solicitud
 
         // Pasamos el objeto 's' directamente
         return EvaluarListaReglasComentario(s, extraccionIA, reglas, empresasValidasNormalizadas);
+    }
+
+    private static bool EsSolicitudAusencia(Solicitud s)
+    {
+        return string.Equals(
+            s.SubtipoObj?.Codigo?.Trim(),
+            SubtipoSolicitudAusencia,
+            StringComparison.OrdinalIgnoreCase);
     }
 }

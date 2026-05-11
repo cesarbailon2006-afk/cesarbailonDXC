@@ -2,6 +2,33 @@
 
 @{
     ViewData["Title"] = "Solicitudes Pendientes";
+    var solicitudesValidas = Model.SolicitudesValidas ?? new List<ProyectoExcel.Models.SolicitudConErrores>();
+    var solicitudesConErrores = Model.SolicitudesConErrores ?? new List<ProyectoExcel.Models.SolicitudConErrores>();
+
+    var managersValidas = solicitudesValidas
+        .Select(e => e.Solicitud?.Manager?.ManagerName)
+        .Where(v => !string.IsNullOrWhiteSpace(v))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(v => v)
+        .ToList();
+    var subtiposValidas = solicitudesValidas
+        .Select(e => e.Solicitud?.SubtipoObj?.Codigo)
+        .Where(v => !string.IsNullOrWhiteSpace(v))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(v => v)
+        .ToList();
+    var managersErrores = solicitudesConErrores
+        .Select(e => e.Solicitud?.Manager?.ManagerName)
+        .Where(v => !string.IsNullOrWhiteSpace(v))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(v => v)
+        .ToList();
+    var subtiposErrores = solicitudesConErrores
+        .Select(e => e.Solicitud?.SubtipoObj?.Codigo)
+        .Where(v => !string.IsNullOrWhiteSpace(v))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(v => v)
+        .ToList();
 }
 
 <div class="container-fluid mt-2">
@@ -14,7 +41,7 @@
             </div>
             <div>
                 <h4>Solicitudes Validas</h4>
-                <small class="text-muted">@(Model.SolicitudesValidas?.Count ?? 0) registros listos para validar</small>
+                <small id="tablaValidasCounter" class="text-muted" data-total="@solicitudesValidas.Count">@solicitudesValidas.Count de @solicitudesValidas.Count registros visibles</small>
             </div>
         </div>
         <div class="d-flex gap-2">
@@ -37,6 +64,38 @@
         </div>
     </div>
 
+    <div class="row g-2 align-items-end mb-2" data-filter-panel="tablaValidas">
+        <div class="col-md-3">
+            <label class="form-label mb-1 small text-muted" for="tablaValidasManager">Manager</label>
+            <select id="tablaValidasManager" class="form-select form-select-sm" data-filter-field="manager">
+                <option value="">Todos los managers</option>
+                @foreach (var manager in managersValidas)
+                {
+                    <option value="@manager">@manager</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label mb-1 small text-muted" for="tablaValidasEmpleado">Empleado</label>
+            <input id="tablaValidasEmpleado" type="search" class="form-control form-control-sm" placeholder="Buscar empleado" data-filter-field="empleado" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label mb-1 small text-muted" for="tablaValidasSubtipo">Subtipo</label>
+            <select id="tablaValidasSubtipo" class="form-select form-select-sm" data-filter-field="subtipo">
+                <option value="">Todos los subtipos</option>
+                @foreach (var subtipo in subtiposValidas)
+                {
+                    <option value="@subtipo">@subtipo</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-auto">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-filter-clear>
+                <i class="bi bi-x-circle me-1"></i>Limpiar filtros
+            </button>
+        </div>
+    </div>
+
     <div class="table-container" style="max-height: 400px; overflow-y: auto; overflow-x: auto;">
         <table id="tablaValidas" class="table table-hover mb-0">
             <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
@@ -53,7 +112,7 @@
                     foreach (var entry in Model.SolicitudesValidas)
                     {
                         var item = entry.Solicitud;
-                        <tr>
+                        <tr data-filter-row data-empleado="@(item.Empleado?.NombreEmpleado ?? "")" data-manager="@(item.Manager?.ManagerName ?? "")" data-subtipo="@(item.SubtipoObj?.Codigo ?? "")">
                             <td>
                                     
                                 <div class="d-flex gap-1 align-items-center flex-wrap">
@@ -190,6 +249,11 @@
                             <td>@(item.SubtipoObj?.Codigo ?? "-")</td>
                         </tr>
                     }
+                    <tr class="d-none" data-empty-filter-row>
+                        <td colspan="20" class="text-center py-4 text-muted">
+                            <i class="bi bi-search" style="font-size: 1.5rem;"></i><br />No hay resultados para los filtros seleccionados.
+                        </td>
+                    </tr>
                 }
                 else
                 {
@@ -213,13 +277,45 @@
             </div>
             <div>
                 <h4>Solicitudes con Errores</h4>
-                <small class="text-muted">@(Model.SolicitudesConErrores?.Count ?? 0) registros con incidencias</small>
+                <small id="tablaErroresCounter" class="text-muted" data-total="@solicitudesConErrores.Count">@solicitudesConErrores.Count de @solicitudesConErrores.Count registros visibles</small>
             </div>
         </div>
         <a asp-action="DescargarConErrores" class="btn btn-danger btn-sm btn-export">
             <i class="bi bi-file-earmark-excel me-1"></i> Exportar Erroneas
         </a>
     </div>
+
+        <div class="row g-2 align-items-end mb-2" data-filter-panel="tablaErrores">
+            <div class="col-md-3">
+                <label class="form-label mb-1 small text-muted" for="tablaErroresManager">Manager</label>
+                <select id="tablaErroresManager" class="form-select form-select-sm" data-filter-field="manager">
+                    <option value="">Todos los managers</option>
+                    @foreach (var manager in managersErrores)
+                    {
+                        <option value="@manager">@manager</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label mb-1 small text-muted" for="tablaErroresEmpleado">Empleado</label>
+                <input id="tablaErroresEmpleado" type="search" class="form-control form-control-sm" placeholder="Buscar empleado" data-filter-field="empleado" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label mb-1 small text-muted" for="tablaErroresSubtipo">Subtipo</label>
+                <select id="tablaErroresSubtipo" class="form-select form-select-sm" data-filter-field="subtipo">
+                    <option value="">Todos los subtipos</option>
+                    @foreach (var subtipo in subtiposErrores)
+                    {
+                        <option value="@subtipo">@subtipo</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-auto">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-filter-clear>
+                    <i class="bi bi-x-circle me-1"></i>Limpiar filtros
+                </button>
+            </div>
+        </div>
 
         <div class="table-container" style="max-height: 500px; overflow-y: auto; overflow-x: auto;">
             <table id="tablaErrores" class="table table-hover mb-0">
@@ -238,7 +334,7 @@
                     foreach (var entry in Model.SolicitudesConErrores)
                     {
                         var item = entry.Solicitud;
-                        <tr>
+                        <tr data-filter-row data-empleado="@(item.Empleado?.NombreEmpleado ?? "")" data-manager="@(item.Manager?.ManagerName ?? "")" data-subtipo="@(item.SubtipoObj?.Codigo ?? "")">
                             <td style="white-space: normal;">
                                 <div class="d-flex flex-wrap gap-1">
                                     @foreach (var err in entry.Errores)
@@ -521,6 +617,11 @@
                             <td>@(item.SubtipoObj?.Codigo ?? "-")</td>
                         </tr>
                     }
+                    <tr class="d-none" data-empty-filter-row>
+                        <td colspan="20" class="text-center py-4 text-muted">
+                            <i class="bi bi-search" style="font-size: 1.5rem;"></i><br />No hay resultados para los filtros seleccionados.
+                        </td>
+                    </tr>
                 }
                 else
                 {
@@ -582,9 +683,69 @@
             });
         }
 
+        function normalizeFilterValue(value) {
+            return (value || '').trim().toLocaleLowerCase('es');
+        }
+
+        function initPendingRequestsFilters(tableId) {
+            const table = document.getElementById(tableId);
+            const panel = document.querySelector(`[data-filter-panel="${tableId}"]`);
+            const counter = document.getElementById(`${tableId}Counter`);
+
+            if (!table || !panel || !counter) return;
+
+            const rows = Array.from(table.querySelectorAll('tbody tr[data-filter-row]'));
+            const emptyRow = table.querySelector('tbody tr[data-empty-filter-row]');
+            const managerFilter = panel.querySelector('[data-filter-field="manager"]');
+            const empleadoFilter = panel.querySelector('[data-filter-field="empleado"]');
+            const subtipoFilter = panel.querySelector('[data-filter-field="subtipo"]');
+            const clearButton = panel.querySelector('[data-filter-clear]');
+
+            function applyFilters() {
+                const manager = normalizeFilterValue(managerFilter?.value);
+                const empleado = normalizeFilterValue(empleadoFilter?.value);
+                const subtipo = normalizeFilterValue(subtipoFilter?.value);
+                let visibleCount = 0;
+
+                rows.forEach(row => {
+                    const rowManager = normalizeFilterValue(row.dataset.manager);
+                    const rowEmpleado = normalizeFilterValue(row.dataset.empleado);
+                    const rowSubtipo = normalizeFilterValue(row.dataset.subtipo);
+                    const visible = (!manager || rowManager === manager)
+                        && (!empleado || rowEmpleado.includes(empleado))
+                        && (!subtipo || rowSubtipo === subtipo);
+
+                    row.classList.toggle('d-none', !visible);
+                    if (visible) visibleCount++;
+                });
+
+                if (emptyRow) {
+                    emptyRow.classList.toggle('d-none', visibleCount > 0 || rows.length === 0);
+                }
+
+                counter.textContent = `${visibleCount} de ${rows.length} registros visibles`;
+            }
+
+            [managerFilter, empleadoFilter, subtipoFilter].forEach(filter => {
+                if (!filter) return;
+                filter.addEventListener(filter.tagName === 'INPUT' ? 'input' : 'change', applyFilters);
+            });
+
+            clearButton?.addEventListener('click', () => {
+                if (managerFilter) managerFilter.value = '';
+                if (empleadoFilter) empleadoFilter.value = '';
+                if (subtipoFilter) subtipoFilter.value = '';
+                applyFilters();
+            });
+
+            applyFilters();
+        }
+
         document.addEventListener("DOMContentLoaded", function () {
             initSortableTable('tablaValidas');
             initSortableTable('tablaErrores');
+            initPendingRequestsFilters('tablaValidas');
+            initPendingRequestsFilters('tablaErrores');
 
            
 
