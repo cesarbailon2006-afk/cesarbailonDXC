@@ -135,23 +135,28 @@ namespace ProyectoExcel.Models.DAO
 
                 lista.Add(new HistoricoViewModel
                 {
-                    IdEmpleado = reader.GetInt32(ordIdEmpleado),
+                    // IDs y booleanos: protegidos con IsDBNull aunque deberian ser
+                    // NOT NULL en BD, por si la query los trae de un LEFT JOIN o
+                    // por filas viejas con datos sucios.
+                    IdEmpleado = reader.IsDBNull(ordIdEmpleado) ? 0 : reader.GetInt32(ordIdEmpleado),
                     NombreEmpleado = reader.IsDBNull(ordNombreEmpleado) ? "" : reader.GetString(ordNombreEmpleado),
                     EmployeeEmail = reader.IsDBNull(ordEmployeeEmail) ? "" : reader.GetString(ordEmployeeEmail),
                     CurrentEmployeePayrule = reader.IsDBNull(ordCurrentEmployeePayrule) ? "" : reader.GetString(ordCurrentEmployeePayrule),
-                    ManagerID = reader.GetInt32(ordManagerID),
+                    ManagerID = reader.IsDBNull(ordManagerID) ? 0 : reader.GetInt32(ordManagerID),
                     ManagerName = reader.IsDBNull(ordManagerName) ? "" : reader.GetString(ordManagerName),
                     ManagerEmail = reader.IsDBNull(ordManagerEmail) ? "" : reader.GetString(ordManagerEmail),
-                    IdSolicitud = reader.GetInt32(ordIdSolicitud),
+                    IdSolicitud = reader.IsDBNull(ordIdSolicitud) ? 0 : reader.GetInt32(ordIdSolicitud),
 
                     RequestSubtype = reader.IsDBNull(ordRequestSubtype) ? "" : reader.GetString(ordRequestSubtype),
 
-                    Validada = reader.GetBoolean(ordValidada),
+                    Validada = !reader.IsDBNull(ordValidada) && reader.GetBoolean(ordValidada),
                     DateCreated = reader.IsDBNull(ordDateCreated) ? null : reader.GetDateTime(ordDateCreated),
-                    DateFirstSubmitted = reader.GetDateTime(ordDateFirstSubmitted),
+                    // Fechas no-nullables en el modelo: fallback a DateTime.MinValue (default)
+                    // si en BD vienen NULL. Evita SqlNullValueException en GetDateTime.
+                    DateFirstSubmitted = reader.IsDBNull(ordDateFirstSubmitted) ? default : reader.GetDateTime(ordDateFirstSubmitted),
 
                     CurrentRequestStatus = reader.IsDBNull(ordCurrentRequestStatus) ? "" : reader.GetString(ordCurrentRequestStatus),
-                    CurrentRequestStatusDate = reader.GetDateTime(ordCurrentRequestStatusDate),
+                    CurrentRequestStatusDate = reader.IsDBNull(ordCurrentRequestStatusDate) ? default : reader.GetDateTime(ordCurrentRequestStatusDate),
                     FechaInicio = reader.IsDBNull(ordFechaInicio) ? default : reader.GetDateTime(ordFechaInicio),
                     FechaFin = reader.IsDBNull(ordFechaFin) ? default : reader.GetDateTime(ordFechaFin),
 
