@@ -49,7 +49,7 @@
             <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#5200b3,#7b2ff2); color:#fff;">
                 <div class="card-body py-3">
                     <h2 class="fw-bold mb-0">@Model.TotalSolicitudes</h2>
-                    <small>Solicitudes de vacaciones</small>
+                    <small>Solicitud de vacaciones</small>
                 </div>
             </div>
         </div>
@@ -81,7 +81,7 @@
 
     <div class="card shadow-sm border-0">
         <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
-            <h5 class="fw-bold" style="color: #2d0066;"><i class="bi bi-calendar-check text-info me-2"></i>Solicitudes de vacaciones</h5>
+            <h5 class="fw-bold" style="color: #2d0066;"><i class="bi bi-calendar-check text-info me-2"></i>Solicitud de vacaciones</h5>
         </div>
         <div class="card-body p-0">
             @if (Model.Solicitudes.Any())
@@ -92,7 +92,7 @@
                             <tr>
                                 <th>ID</th>
                                 <th>Nombre Empleado</th>
-                                <th>Vacaciones</th>
+                                <th>Solicitud de vacaciones</th>
                                 <th>Fecha Inicio</th>
                                 <th class="text-center">Acciones</th>
                             </tr>
@@ -100,20 +100,23 @@
                         <tbody>
                             @foreach (var item in Model.Solicitudes)
                             {
-                                var vacacionesTexto = item.detalles?.CodigoDePagoObj?.Codigo;
-                                if (string.IsNullOrWhiteSpace(vacacionesTexto))
-                                {
-                                    vacacionesTexto = "VACACIONES ANUALES";
-                                }
                                 <tr>
                                     <td>@item.IdSolicitud</td>
                                     <td class="fw-bold">@(item.Empleado?.NombreEmpleado ?? "-")</td>
-                                    <td>@vacacionesTexto</td>
+                                    <td>@Model.TotalSolicitudes</td>
                                     <td>@(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</td>
                                     <td class="text-center">
-                                        <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#modalVacacion-@item.IdSolicitud">
-                                            <i class="bi bi-eye me-1"></i> Ver
-                                        </button>
+                                        <span data-bs-toggle="tooltip"
+                                              data-bs-placement="top"
+                                              data-bs-custom-class="custom-tooltip"
+                                              data-bs-title="Ver Solicitud">
+                                            <button type="button"
+                                                    class="btn btn-outline-info btn-sm"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalVacacion-@item.IdSolicitud">
+                                                <i class="bi bi-eye me-1"></i>
+                                            </button>
+                                        </span>
                                     </td>
                                 </tr>
                             }
