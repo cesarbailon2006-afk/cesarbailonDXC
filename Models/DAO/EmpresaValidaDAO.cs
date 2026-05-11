@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,12 +15,17 @@ namespace ProyectoExcel.Models.DAO
     {
         private readonly DbConnection _db;
         private readonly IMemoryCache _cache;
+        private readonly string _apiBaseUrl;
         private const string CacheKey = "empresas_validas";
 
-        public EmpresaValidaDAO(DbConnection db, IMemoryCache cache)
+        public EmpresaValidaDAO(DbConnection db, IMemoryCache cache, IConfiguration configuration)
         {
             _db = db;
             _cache = cache;
+            // URL del API NLP de comentarios. Misma jerarquia que en Program.cs:
+            // Key Vault > appsettings.Development.json > env var > fallback productivo.
+            _apiBaseUrl = configuration["ApiComentario:BaseUrl"]
+                ?? "https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/";
         }
 
         public async Task<List<string>> ObtenerTodasAsync()
@@ -64,8 +70,10 @@ namespace ProyectoExcel.Models.DAO
             {
                 using var client = new HttpClient();
 
-                // Usamos 127.0.0.1 que es más seguro que "localhost"
-                var response = await client.PostAsJsonAsync("https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/detectar_empresas_lote", new { comentarios = comentarios });
+                // URL leida en el constructor desde configuracion (Key Vault o
+                // appsettings). Concatenamos el path del endpoint del API NLP.
+                var endpoint = _apiBaseUrl.TrimEnd('/') + "/detectar_empresas_lote";
+                var response = await client.PostAsJsonAsync(endpoint, new { comentarios = comentarios });
 
                 if (response.IsSuccessStatusCode)
                 {

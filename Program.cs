@@ -178,9 +178,19 @@ builder.Services.AddScoped<TipoValidacionConstraintSync>();
 builder.Services.AddSingleton<CacheInvalidator>();
 
 
+// URL del servidor Python (API de comentarios). Se lee de la jerarquia normal
+// de configuracion:
+//   - Azure Key Vault: secreto `ApiComentario--BaseUrl`
+//   - appsettings.Development.json (dev local): seccion `ApiComentario:BaseUrl`
+//   - variable de entorno: `ApiComentario__BaseUrl`
+// Fallback al endpoint productivo conocido si nada esta configurado, para que
+// la app no crashee si un dev olvida el setting.
+var apiComentarioBaseUrl = builder.Configuration["ApiComentario:BaseUrl"]
+    ?? "https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/";
+
 builder.Services.AddHttpClient<Validador_solicitud>(client =>
 {
-    client.BaseAddress = new Uri("https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/"); // URL del servidor Uvicorn (Python)
+    client.BaseAddress = new Uri(apiComentarioBaseUrl);
     client.Timeout = TimeSpan.FromSeconds(5); // evita que un cuelgue de la API Python bloquee la pantalla
 });
 
