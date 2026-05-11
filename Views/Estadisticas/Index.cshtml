@@ -1,10 +1,20 @@
-﻿@model List<ProyectoExcel.Models.Empleado>
+﻿@model ProyectoExcel.Models.EstadisticasIndexViewModel
 
 @{
     ViewData["Title"] = "Estadísticas";
     var empresas = ViewBag.Empresas as List<string> ?? new List<string>();
+    var empleados = Model.Empleados ?? new List<ProyectoExcel.Models.Empleado>();
+    var empleadosVacaciones = Model.EmpleadosVacaciones ?? new List<ProyectoExcel.Models.EmpleadoVacacionesViewModel>();
+    var managersVacaciones = empleadosVacaciones
+        .SelectMany(e => e.Managers)
+        .Where(m => !string.IsNullOrWhiteSpace(m))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(m => m)
+        .ToList();
     var tabActiva = Context.Request.Query["tab"].ToString();
     var esEmpresa = tabActiva == "empresas";
+    var esVacaciones = tabActiva == "vacaciones";
+    var esEmpleado = !esEmpresa && !esVacaciones;
 }
 
 <div class="container-fluid mt-4">
@@ -15,14 +25,14 @@
             </div>
             <div>
                 <h4 class="mb-0">Estadísticas</h4>
-                <small class="text-muted">Consulte analíticas por empleado o por cliente</small>
+                <small class="text-muted">Consulte analíticas por empleado, por cliente o por vacaciones</small>
             </div>
         </div>
     </div>
 
     <ul class="nav nav-tabs mb-3" id="tabEstadisticas" role="tablist">
         <li class="nav-item" role="presentation">
-            <button class="nav-link @(esEmpresa ? "" : "active") fw-bold" id="tab-trabajadores" data-bs-toggle="tab" data-bs-target="#panel-trabajadores" type="button" role="tab">
+            <button class="nav-link @(esEmpleado ? "active" : "") fw-bold" id="tab-trabajadores" data-bs-toggle="tab" data-bs-target="#panel-trabajadores" type="button" role="tab">
                 <i class="bi bi-people-fill me-1"></i> Por Empleado
             </button>
         </li>
@@ -31,11 +41,16 @@
                 <i class="bi bi-building me-1"></i> Por Cliente
             </button>
         </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(esVacaciones ? "active" : "") fw-bold" id="tab-vacaciones" data-bs-toggle="tab" data-bs-target="#panel-vacaciones" type="button" role="tab">
+                <i class="bi bi-calendar-check me-1"></i> Vacaciones
+            </button>
+        </li>
     </ul>
 
     <div class="tab-content" id="tabEstadisticasContent">
         @* ===== TAB TRABAJADORES ===== *@
-        <div class="tab-pane fade @(esEmpresa ? "" : "show active")" id="panel-trabajadores" role="tabpanel">
+        <div class="tab-pane fade @(esEmpleado ? "show active" : "")" id="panel-trabajadores" role="tabpanel">
             <div class="card shadow-sm">
                 <div class="card-body pb-0">
                     <div class="row mb-3">
@@ -59,9 +74,9 @@
                                 </tr>
                             </thead>
                             <tbody id="tablaEmpleados">
-                                @if (Model != null && Model.Any())
+                                @if (empleados.Any())
                                 {
-                                    foreach (var emp in Model)
+                                    foreach (var emp in empleados)
                                     {
                                         <tr style="cursor: pointer;" onclick="window.location.href='@Url.Action("Detalle", new { id = emp.IdEmpleado })'">
                                             <td>@emp.IdEmpleado</td>
@@ -160,6 +175,84 @@
                 </div>
             </div>
         </div>
+
+        @* ===== TAB VACACIONES ===== *@
+        <div class="tab-pane fade @(esVacaciones ? "show active" : "")" id="panel-vacaciones" role="tabpanel">
+            <div class="card shadow-sm">
+                <div class="card-body pb-0">
+                    <div class="row mb-3 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label mb-1 small text-muted" for="buscadorVacaciones">Empleado</label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                                <input type="text" id="buscadorVacaciones" class="form-control" placeholder="Buscar por nombre de empleado..." />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label mb-1 small text-muted" for="filtroManagerVacaciones">Manager</label>
+                            <select id="filtroManagerVacaciones" class="form-select form-select-sm">
+                                <option value="">Todos los managers</option>
+                                @foreach (var manager in managersVacaciones)
+                                {
+                                    <option value="@manager">@manager</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-auto">
+                            <button type="button" id="limpiarFiltrosVacaciones" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-x-circle me-1"></i>Limpiar filtros
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-container" style="max-height: 600px; overflow-y: auto;">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Nombre del Empleado</th>
+                                    <th>Email</th>
+                                    <th>Manager</th>
+                                    <th class="text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaVacaciones">
+                                @if (empleadosVacaciones.Any())
+                                {
+                                    foreach (var empVacaciones in empleadosVacaciones)
+                                    {
+                                        var emp = empVacaciones.Empleado;
+                                        var managerTexto = empVacaciones.Managers.Any() ? string.Join(", ", empVacaciones.Managers) : "-";
+                                        <tr data-vacaciones-row data-empleado="@emp.NombreEmpleado" data-manager="@string.Join("|", empVacaciones.Managers)">
+                                            <td>@emp.IdEmpleado</td>
+                                            <td class="fw-bold nombre-vacaciones">@emp.NombreEmpleado</td>
+                                            <td>@emp.EmployeeEmail</td>
+                                            <td>@managerTexto</td>
+                                            <td class="text-center">
+                                                <a asp-action="VacacionesEmpleado" asp-route-id="@emp.IdEmpleado"
+                                                   class="btn btn-outline-info btn-sm">
+                                                    <i class="bi bi-eye me-1"></i>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    }
+                                    <tr class="d-none" data-empty-vacaciones-filter-row>
+                                        <td colspan="5" class="text-center py-4 text-muted">No hay resultados para los filtros seleccionados.</td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="5" class="text-center py-4 text-muted">No se encontraron empleados con solicitudes históricas de vacaciones.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -228,26 +321,74 @@
 
 @section Scripts {
     <script>
-        document.getElementById('buscadorEmpleado').addEventListener('input', function () {
-            var filtro = this.value.toLowerCase();
-            var filas = document.querySelectorAll('#tablaEmpleados tr');
-            filas.forEach(function (fila) {
-                var nombre = fila.querySelector('.nombre-empleado');
-                if (nombre) {
-                    fila.style.display = nombre.textContent.toLowerCase().includes(filtro) ? '' : 'none';
-                }
+        function initTableSearch(inputId, tableSelector, nameSelector) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+
+            input.addEventListener('input', function () {
+                var filtro = this.value.toLowerCase();
+                var filas = document.querySelectorAll(tableSelector + ' tr');
+                filas.forEach(function (fila) {
+                    var nombre = fila.querySelector(nameSelector);
+                    if (nombre) {
+                        fila.style.display = nombre.textContent.toLowerCase().includes(filtro) ? '' : 'none';
+                    }
+                });
             });
-        });
-        document.getElementById('buscadorEmpresa').addEventListener('input', function () {
-            var filtro = this.value.toLowerCase();
-            var filas = document.querySelectorAll('#tablaEmpresas tr');
-            filas.forEach(function (fila) {
-                var nombre = fila.querySelector('.nombre-empresa');
-                if (nombre) {
-                    fila.style.display = nombre.textContent.toLowerCase().includes(filtro) ? '' : 'none';
+        }
+
+        initTableSearch('buscadorEmpleado', '#tablaEmpleados', '.nombre-empleado');
+        initTableSearch('buscadorEmpresa', '#tablaEmpresas', '.nombre-empresa');
+
+        function normalizeFilterValue(value) {
+            return (value || '')
+                .trim()
+                .toLocaleLowerCase('es')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
+        }
+
+        function initVacacionesFilters() {
+            const empleadoInput = document.getElementById('buscadorVacaciones');
+            const managerSelect = document.getElementById('filtroManagerVacaciones');
+            const clearButton = document.getElementById('limpiarFiltrosVacaciones');
+            const rows = Array.from(document.querySelectorAll('#tablaVacaciones tr[data-vacaciones-row]'));
+            const emptyRow = document.querySelector('#tablaVacaciones tr[data-empty-vacaciones-filter-row]');
+
+            if (!empleadoInput || !managerSelect) return;
+
+            function applyFilters() {
+                const empleado = normalizeFilterValue(empleadoInput.value);
+                const manager = normalizeFilterValue(managerSelect.value);
+                let visibleCount = 0;
+
+                rows.forEach(row => {
+                    const rowEmpleado = normalizeFilterValue(row.dataset.empleado);
+                    const rowManagers = normalizeFilterValue(row.dataset.manager);
+                    const visible = (!empleado || rowEmpleado.includes(empleado))
+                        && (!manager || rowManagers.split('|').includes(manager));
+
+                    row.classList.toggle('d-none', !visible);
+                    if (visible) visibleCount++;
+                });
+
+                if (emptyRow) {
+                    emptyRow.classList.toggle('d-none', visibleCount > 0 || rows.length === 0);
                 }
+            }
+
+            empleadoInput.addEventListener('input', applyFilters);
+            managerSelect.addEventListener('change', applyFilters);
+            clearButton?.addEventListener('click', () => {
+                empleadoInput.value = '';
+                managerSelect.value = '';
+                applyFilters();
             });
-        });
+
+            applyFilters();
+        }
+
+        initVacacionesFilters();
 
         function confirmarEliminarCliente(nombre) {
             document.getElementById('nombreClienteEliminar').value = nombre;

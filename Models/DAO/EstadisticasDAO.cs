@@ -1,6 +1,7 @@
 ﻿using Microsoft.Data.SqlClient;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
@@ -410,6 +411,244 @@ namespace ProyectoExcel.Models.DAO
                 resultados[reader.GetString(0)] = reader.GetInt32(1);
 
             return resultados;
+        }
+
+        public async Task<List<EmpleadoVacacionesViewModel>> ObtenerEmpleadosConVacacionesAsync(string subtipoVacaciones)
+        {
+            var solicitudes = new List<Solicitud>();
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = @"
+                SELECT
+                    s.IdSolicitud,
+                    s.IdEmpleado,
+                    s.ManagerID,
+                    s.RequestType,
+                    s.IdSubtipo,
+                    sv.Codigo AS CodigoSubtipo,
+                    s.DateCreated,
+                    s.DateFirstSubmitted,
+                    s.DaysSinceFirstSubmission,
+                    s.IdCurrentRequestStatus,
+                    cre.Nombre AS CurrentRequestStatus,
+                    s.CurrentRequestStatusDate,
+                    s.CurrentRequestStatusDesc,
+                    s.Validada,
+                    e.NombreEmpleado,
+                    e.EmployeeEmail,
+                    e.CurrentEmployeePayrule,
+                    e.CurrentEmployeeAccrualProfile,
+                    m.ManagerName,
+                    m.ManagerEmail,
+                    d.IdDetalle,
+                    d.FechaInicio,
+                    d.FechaFin,
+                    d.HoraInicio,
+                    d.IdCodigoDePago,
+                    cp.Codigo AS CodigoDePago,
+                    d.AmountInHours,
+                    d.CommentsNotes
+                FROM Solicitudes s
+                INNER JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
+                LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
+                LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                LEFT JOIN CurrentRequestStatus cre ON s.IdCurrentRequestStatus = cre.IdCurrentRequestStatus
+                LEFT JOIN CodigosDePago cp ON d.IdCodigoDePago = cp.IdCodigoDePago
+                INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
+                WHERE s.Validada = 1
+                  AND sv.Codigo = @subtipoVacaciones
+                ORDER BY e.NombreEmpleado, d.FechaInicio DESC, s.IdSolicitud DESC";
+
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@subtipoVacaciones", subtipoVacaciones);
+
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                solicitudes.Add(MapearSolicitudVacaciones(reader));
+            }
+
+            return solicitudes
+                .GroupBy(s => s.IdEmpleado)
+                .Select(g => new EmpleadoVacacionesViewModel
+                {
+                    Empleado = g.First().Empleado,
+                    Managers = g
+                        .Select(s => s.Manager?.ManagerName ?? "")
+                        .Where(m => !string.IsNullOrWhiteSpace(m))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(m => m)
+                        .ToList(),
+                    Solicitudes = g.ToList()
+                })
+                .OrderBy(e => e.Empleado.NombreEmpleado)
+                .ToList();
+        }
+
+        public async Task<List<Solicitud>> ObtenerVacacionesEmpleadoAsync(
+            int idEmpleado, DateTime? fechaDesde, DateTime? fechaHasta, string subtipoVacaciones)
+        {
+            var solicitudes = new List<Solicitud>();
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = @"
+                SELECT
+                    s.IdSolicitud,
+                    s.IdEmpleado,
+                    s.ManagerID,
+                    s.RequestType,
+                    s.IdSubtipo,
+                    sv.Codigo AS CodigoSubtipo,
+                    s.DateCreated,
+                    s.DateFirstSubmitted,
+                    s.DaysSinceFirstSubmission,
+                    s.IdCurrentRequestStatus,
+                    cre.Nombre AS CurrentRequestStatus,
+                    s.CurrentRequestStatusDate,
+                    s.CurrentRequestStatusDesc,
+                    s.Validada,
+                    e.NombreEmpleado,
+                    e.EmployeeEmail,
+                    e.CurrentEmployeePayrule,
+                    e.CurrentEmployeeAccrualProfile,
+                    m.ManagerName,
+                    m.ManagerEmail,
+                    d.IdDetalle,
+                    d.FechaInicio,
+                    d.FechaFin,
+                    d.HoraInicio,
+                    d.IdCodigoDePago,
+                    cp.Codigo AS CodigoDePago,
+                    d.AmountInHours,
+                    d.CommentsNotes
+                FROM Solicitudes s
+                INNER JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
+                LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
+                LEFT JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                LEFT JOIN CurrentRequestStatus cre ON s.IdCurrentRequestStatus = cre.IdCurrentRequestStatus
+                LEFT JOIN CodigosDePago cp ON d.IdCodigoDePago = cp.IdCodigoDePago
+                INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
+                WHERE s.Validada = 1
+                  AND s.IdEmpleado = @idEmpleado
+                  AND sv.Codigo = @subtipoVacaciones";
+
+            using var cmd = new SqlCommand();
+            cmd.Connection = conexion;
+            cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
+            cmd.Parameters.AddWithValue("@subtipoVacaciones", subtipoVacaciones);
+
+            if (fechaDesde.HasValue)
+            {
+                sql += " AND d.FechaInicio >= @fechaDesde";
+                cmd.Parameters.AddWithValue("@fechaDesde", fechaDesde.Value);
+            }
+
+            if (fechaHasta.HasValue)
+            {
+                sql += " AND d.FechaInicio <= @fechaHasta";
+                cmd.Parameters.AddWithValue("@fechaHasta", fechaHasta.Value);
+            }
+
+            sql += " ORDER BY d.FechaInicio DESC, s.IdSolicitud DESC";
+            cmd.CommandText = sql;
+
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                solicitudes.Add(MapearSolicitudVacaciones(reader));
+            }
+
+            return solicitudes;
+        }
+
+        private static Solicitud MapearSolicitudVacaciones(SqlDataReader reader)
+        {
+            var ordIdSolicitud = reader.GetOrdinal("IdSolicitud");
+            var ordIdEmpleado = reader.GetOrdinal("IdEmpleado");
+            var ordManagerID = reader.GetOrdinal("ManagerID");
+            var ordRequestType = reader.GetOrdinal("RequestType");
+            var ordIdSubtipo = reader.GetOrdinal("IdSubtipo");
+            var ordCodigoSubtipo = reader.GetOrdinal("CodigoSubtipo");
+            var ordDateCreated = reader.GetOrdinal("DateCreated");
+            var ordDateFirstSubmitted = reader.GetOrdinal("DateFirstSubmitted");
+            var ordDaysSinceFirstSubmission = reader.GetOrdinal("DaysSinceFirstSubmission");
+            var ordIdCurrentRequestStatus = reader.GetOrdinal("IdCurrentRequestStatus");
+            var ordCurrentRequestStatus = reader.GetOrdinal("CurrentRequestStatus");
+            var ordCurrentRequestStatusDate = reader.GetOrdinal("CurrentRequestStatusDate");
+            var ordCurrentRequestStatusDesc = reader.GetOrdinal("CurrentRequestStatusDesc");
+            var ordValidada = reader.GetOrdinal("Validada");
+            var ordNombreEmpleado = reader.GetOrdinal("NombreEmpleado");
+            var ordEmployeeEmail = reader.GetOrdinal("EmployeeEmail");
+            var ordCurrentEmployeePayrule = reader.GetOrdinal("CurrentEmployeePayrule");
+            var ordCurrentEmployeeAccrualProfile = reader.GetOrdinal("CurrentEmployeeAccrualProfile");
+            var ordManagerName = reader.GetOrdinal("ManagerName");
+            var ordManagerEmail = reader.GetOrdinal("ManagerEmail");
+            var ordIdDetalle = reader.GetOrdinal("IdDetalle");
+            var ordFechaInicio = reader.GetOrdinal("FechaInicio");
+            var ordFechaFin = reader.GetOrdinal("FechaFin");
+            var ordHoraInicio = reader.GetOrdinal("HoraInicio");
+            var ordIdCodigoDePago = reader.GetOrdinal("IdCodigoDePago");
+            var ordCodigoDePago = reader.GetOrdinal("CodigoDePago");
+            var ordAmountInHours = reader.GetOrdinal("AmountInHours");
+            var ordCommentsNotes = reader.GetOrdinal("CommentsNotes");
+
+            return new Solicitud
+            {
+                IdSolicitud = reader.GetInt32(ordIdSolicitud),
+                IdEmpleado = reader.GetInt32(ordIdEmpleado),
+                ManagerID = reader.IsDBNull(ordManagerID) ? 0 : reader.GetInt32(ordManagerID),
+                RequestType = reader.IsDBNull(ordRequestType) ? null : reader.GetString(ordRequestType),
+                IdSubtipo = reader.IsDBNull(ordIdSubtipo) ? 0 : reader.GetInt32(ordIdSubtipo),
+                DateCreated = reader.IsDBNull(ordDateCreated) ? null : reader.GetDateTime(ordDateCreated),
+                DateFirstSubmitted = reader.IsDBNull(ordDateFirstSubmitted) ? null : reader.GetDateTime(ordDateFirstSubmitted),
+                DaysSinceFirstSubmission = reader.IsDBNull(ordDaysSinceFirstSubmission) ? 0 : reader.GetInt32(ordDaysSinceFirstSubmission),
+                IdCurrentRequestStatus = reader.IsDBNull(ordIdCurrentRequestStatus) ? null : reader.GetInt32(ordIdCurrentRequestStatus),
+                CurrentRequestStatusDate = reader.IsDBNull(ordCurrentRequestStatusDate) ? null : reader.GetDateTime(ordCurrentRequestStatusDate),
+                CurrentRequestStatusDesc = reader.IsDBNull(ordCurrentRequestStatusDesc) ? null : reader.GetString(ordCurrentRequestStatusDesc),
+                Validada = !reader.IsDBNull(ordValidada) && reader.GetBoolean(ordValidada),
+                Empleado = new Empleado
+                {
+                    IdEmpleado = reader.GetInt32(ordIdEmpleado),
+                    NombreEmpleado = reader.IsDBNull(ordNombreEmpleado) ? "" : reader.GetString(ordNombreEmpleado),
+                    EmployeeEmail = reader.IsDBNull(ordEmployeeEmail) ? "" : reader.GetString(ordEmployeeEmail),
+                    CurrentEmployeePayrule = reader.IsDBNull(ordCurrentEmployeePayrule) ? "" : reader.GetString(ordCurrentEmployeePayrule),
+                    CurrentEmployeeAccrualProfile = reader.IsDBNull(ordCurrentEmployeeAccrualProfile) ? "" : reader.GetString(ordCurrentEmployeeAccrualProfile)
+                },
+                Manager = new Manager
+                {
+                    ManagerID = reader.IsDBNull(ordManagerID) ? 0 : reader.GetInt32(ordManagerID),
+                    ManagerName = reader.IsDBNull(ordManagerName) ? "" : reader.GetString(ordManagerName),
+                    ManagerEmail = reader.IsDBNull(ordManagerEmail) ? "" : reader.GetString(ordManagerEmail)
+                },
+                detalles = new DetalleSolicitud
+                {
+                    IdDetalle = reader.IsDBNull(ordIdDetalle) ? 0 : reader.GetInt32(ordIdDetalle),
+                    IdSolicitud = reader.GetInt32(ordIdSolicitud),
+                    FechaInicio = reader.IsDBNull(ordFechaInicio) ? null : reader.GetDateTime(ordFechaInicio),
+                    FechaFin = reader.IsDBNull(ordFechaFin) ? null : reader.GetDateTime(ordFechaFin),
+                    HoraInicio = reader.IsDBNull(ordHoraInicio) ? null : reader.GetTimeSpan(ordHoraInicio),
+                    IdCodigoDePago = reader.IsDBNull(ordIdCodigoDePago) ? null : reader.GetInt32(ordIdCodigoDePago),
+                    CodigoDePagoObj = reader.IsDBNull(ordIdCodigoDePago) ? null : new CodigoDePago
+                    {
+                        IdCodigoDePago = reader.GetInt32(ordIdCodigoDePago),
+                        Codigo = reader.IsDBNull(ordCodigoDePago) ? "" : reader.GetString(ordCodigoDePago)
+                    },
+                    AmountInHours = reader.IsDBNull(ordAmountInHours) ? null : reader.GetDecimal(ordAmountInHours),
+                    CommentsNotes = reader.IsDBNull(ordCommentsNotes) ? "" : reader.GetString(ordCommentsNotes)
+                },
+                CurrentRequestStatusObj = reader.IsDBNull(ordIdCurrentRequestStatus) ? null : new CurrentRequestStatus
+                {
+                    IdCurrentRequestStatus = reader.GetInt32(ordIdCurrentRequestStatus),
+                    Nombre = reader.IsDBNull(ordCurrentRequestStatus) ? "" : reader.GetString(ordCurrentRequestStatus)
+                },
+                SubtipoObj = new SubtipoValido
+                {
+                    IdSubtipo = reader.IsDBNull(ordIdSubtipo) ? 0 : reader.GetInt32(ordIdSubtipo),
+                    Codigo = reader.IsDBNull(ordCodigoSubtipo) ? "" : reader.GetString(ordCodigoSubtipo)
+                }
+            };
         }
 
         // =========================================================================

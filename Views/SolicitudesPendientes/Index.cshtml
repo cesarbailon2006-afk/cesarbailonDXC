@@ -135,7 +135,7 @@
                                         <button type="button"
                                                 class="btn btn-outline-info btn-sm"
                                                 data-bs-toggle="modal"
-                                                data-bs-target="#modalValidar-@item.IdSolicitud">
+                                                data-bs-target="#modalValidarValida-@item.IdSolicitud">
                                             <i class="bi bi-eye me-1"></i>
                                         </button>
 
@@ -147,11 +147,11 @@
                                    
                                 @if (!item.Validada)
                                 {
-                                    <div class="modal fade" id="modalValidar-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarLabel-@item.IdSolicitud" aria-hidden="true">
+                                    <div class="modal fade" id="modalValidarValida-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarValidaLabel-@item.IdSolicitud" aria-hidden="true">
                                         <div class="modal-dialog modal-xl text-wrap" style="white-space: normal;">
                                             <div class="modal-content">
                                                 <div class="modal-header bg-dark text-white">
-                                                    <h5 class="modal-title" id="modalValidarLabel-@item.IdSolicitud">
+                                                    <h5 class="modal-title" id="modalValidarValidaLabel-@item.IdSolicitud">
                                                         <i class="bi bi-shield-check me-2"></i>Confirmar Validacion de Solicitud #@item.IdSolicitud
                                                     </h5>
                                                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -399,7 +399,7 @@
                                         <button type="button"
                                                 class="btn btn-outline-info btn-sm"
                                                 data-bs-toggle="modal"
-                                                data-bs-target="#modalValidar-@item.IdSolicitud">
+                                                data-bs-target="#modalValidarError-@item.IdSolicitud">
                                             <i class="bi bi-eye me-1"></i>
                                         </button>
 
@@ -434,11 +434,11 @@
                                 }
                                 @if (!item.Validada)
                                 {
-                                    <div class="modal fade" id="modalValidar-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarLabel-@item.IdSolicitud" aria-hidden="true">
+                                    <div class="modal fade" id="modalValidarError-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalValidarErrorLabel-@item.IdSolicitud" aria-hidden="true">
                                         <div class="modal-dialog modal-xl text-wrap" style="white-space: normal;">
                                             <div class="modal-content">
                                                 <div class="modal-header bg-dark text-white">
-                                                    <h5 class="modal-title" id="modalValidarLabel-@item.IdSolicitud">
+                                                    <h5 class="modal-title" id="modalValidarErrorLabel-@item.IdSolicitud">
                                                         <i class="bi bi-shield-check me-2"></i>Confirmar Validacion de Solicitud #@item.IdSolicitud
                                                     </h5>
                                                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -651,7 +651,8 @@
             th.querySelector('.sort-icon').className = dir === 'asc'
                 ? 'sort-icon bi bi-sort-alpha-down ms-1 text-warning'
                 : 'sort-icon bi bi-sort-alpha-up-alt ms-1 text-warning';
-            const rows = Array.from(tbody.querySelectorAll('tr'));
+            const filterRows = Array.from(tbody.querySelectorAll('tr[data-filter-row]'));
+            const rows = filterRows.length > 0 ? filterRows : Array.from(tbody.querySelectorAll('tr'));
             rows.sort((a, b) => {
                 const aVal = (a.cells[colIdx]?.innerText || '').trim().toLowerCase();
                 const bVal = (b.cells[colIdx]?.innerText || '').trim().toLowerCase();
@@ -684,7 +685,11 @@
         }
 
         function normalizeFilterValue(value) {
-            return (value || '').trim().toLocaleLowerCase('es');
+            return (value || '')
+                .trim()
+                .toLocaleLowerCase('es')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '');
         }
 
         function initPendingRequestsFilters(tableId) {

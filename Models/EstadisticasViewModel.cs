@@ -3,6 +3,39 @@ using System.Collections.Generic;
 
 namespace ProyectoExcel.Models
 {
+    public class EstadisticasIndexViewModel
+    {
+        public List<Empleado> Empleados { get; set; } = new();
+        public List<EmpleadoVacacionesViewModel> EmpleadosVacaciones { get; set; } = new();
+    }
+
+    public class EmpleadoVacacionesViewModel
+    {
+        public Empleado Empleado { get; set; } = new();
+        public List<string> Managers { get; set; } = new();
+        public List<Solicitud> Solicitudes { get; set; } = new();
+    }
+
+    public class VacacionesEmpleadoViewModel
+    {
+        public Empleado Empleado { get; set; } = new();
+        public DateTime? FechaDesde { get; set; }
+        public DateTime? FechaHasta { get; set; }
+        public List<string> Managers { get; set; } = new();
+        public List<Solicitud> Solicitudes { get; set; } = new();
+
+        public int TotalSolicitudes => Solicitudes.Count;
+        public DateTime? PrimeraFechaInicio => Solicitudes
+            .Where(s => s.detalles?.FechaInicio != null)
+            .Select(s => s.detalles!.FechaInicio)
+            .Min();
+        public DateTime? UltimaFechaInicio => Solicitudes
+            .Where(s => s.detalles?.FechaInicio != null)
+            .Select(s => s.detalles!.FechaInicio)
+            .Max();
+        public string ManagerResumen => Managers.Any() ? string.Join(", ", Managers) : "-";
+    }
+
     public class EstadisticasViewModel
     {
         public Empleado Empleado { get; set; }

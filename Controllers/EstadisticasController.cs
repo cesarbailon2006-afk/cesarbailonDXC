@@ -13,6 +13,8 @@ namespace ProyectoExcel.Controllers
     [Autenticado]
     public class EstadisticasController : Controller
     {
+        private const string SubtipoVacaciones = "ES ABSENCE REQUEST - SOLICITUD DE AUSENCIA";
+
         private readonly EmpleadoDAO _empleadoDAO;
         private readonly EstadisticasDAO _estadisticasDAO;
         private readonly EmpresaValidaDAO _empresaDAO;
@@ -27,9 +29,14 @@ namespace ProyectoExcel.Controllers
         public async Task<IActionResult> Index()
         {
             var empleados = await _empleadoDAO.ObtenerAprobados();
+            var empleadosVacaciones = await _estadisticasDAO.ObtenerEmpleadosConVacacionesAsync(SubtipoVacaciones);
             var empresas = await _empresaDAO.ObtenerTodasAsync();
             ViewBag.Empresas = empresas;
-            return View(empleados);
+            return View(new EstadisticasIndexViewModel
+            {
+                Empleados = empleados,
+                EmpleadosVacaciones = empleadosVacaciones
+            });
         }
 
         public async Task<IActionResult> Detalle(int id, DateTime? fechaDesde, DateTime? fechaHasta)
@@ -163,6 +170,39 @@ namespace ProyectoExcel.Controllers
             model.TotalTrabajadores = model.Trabajadores.Count;
 
             return View(model);
+        }
+
+        public async Task<IActionResult> VacacionesEmpleado(int id, DateTime? fechaDesde, DateTime? fechaHasta)
+        {
+            var empleado = await _empleadoDAO.ObtenerPorIdAsync(id);
+            if (empleado == null) return NotFound();
+
+            DateTime? desde = fechaDesde.HasValue
+                ? new DateTime(fechaDesde.Value.Year, fechaDesde.Value.Month, 1)
+                : null;
+            DateTime? hasta = null;
+            if (fechaHasta.HasValue)
+            {
+                var hastaMes = new DateTime(fechaHasta.Value.Year, fechaHasta.Value.Month, 1);
+                hasta = hastaMes.AddMonths(1).AddTicks(-1);
+            }
+
+            var solicitudes = await _estadisticasDAO.ObtenerVacacionesEmpleadoAsync(id, desde, hasta, SubtipoVacaciones);
+            var managers = solicitudes
+                .Select(s => s.Manager?.ManagerName ?? "")
+                .Where(m => !string.IsNullOrWhiteSpace(m))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(m => m)
+                .ToList();
+
+            return View(new VacacionesEmpleadoViewModel
+            {
+                Empleado = empleado,
+                FechaDesde = desde,
+                FechaHasta = hasta,
+                Managers = managers,
+                Solicitudes = solicitudes
+            });
         }
 
         [HttpPost]

@@ -1,0 +1,231 @@
+@model ProyectoExcel.Models.VacacionesEmpleadoViewModel
+
+@{
+    ViewData["Title"] = "Vacaciones de " + Model.Empleado.NombreEmpleado;
+}
+
+<div class="container-fluid mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="d-flex align-items-center gap-3">
+            <div style="width:45px; height:45px; background:linear-gradient(135deg,#0ea5e9,#2563eb); border-radius:12px; display:flex; align-items:center; justify-content:center;">
+                <i class="bi bi-calendar-check text-white fs-4"></i>
+            </div>
+            <div>
+                <h4 class="mb-0 fw-bold">@Model.Empleado.NombreEmpleado</h4>
+                <small class="text-muted">Estadisticas de vacaciones</small>
+            </div>
+        </div>
+        <a asp-action="Index" asp-route-tab="vacaciones" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Volver a la lista
+        </a>
+    </div>
+
+    <div class="card shadow-sm mb-4 border-0" style="background-color: #faf8fd;">
+        <div class="card-body">
+            <form method="get" asp-action="VacacionesEmpleado" class="row g-3 align-items-end">
+                <input type="hidden" name="id" value="@Model.Empleado.IdEmpleado" />
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold text-primary mb-1">Mes Desde</label>
+                    <input type="month" id="fechaDesdeVacaciones" name="fechaDesde" value="@(Model.FechaDesde?.ToString("yyyy-MM") ?? "")" class="form-control" style="cursor:pointer;" />
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-bold text-primary mb-1">Mes Hasta</label>
+                    <input type="month" id="fechaHastaVacaciones" name="fechaHasta" value="@(Model.FechaHasta?.ToString("yyyy-MM") ?? "")" min="@(Model.FechaDesde?.ToString("yyyy-MM") ?? "")" class="form-control" style="cursor:pointer;" />
+                </div>
+
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary w-100 fw-bold">
+                        <i class="bi bi-funnel-fill me-1"></i> Filtrar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#5200b3,#7b2ff2); color:#fff;">
+                <div class="card-body py-3">
+                    <h2 class="fw-bold mb-0">@Model.TotalSolicitudes</h2>
+                    <small>Solicitudes de vacaciones</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#059669,#22c55e); color:#fff;">
+                <div class="card-body py-3">
+                    <h2 class="fw-bold mb-0">@(Model.PrimeraFechaInicio?.ToShortDateString() ?? "-")</h2>
+                    <small>Primera fecha inicio</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#0369a1,#0ea5e9); color:#fff;">
+                <div class="card-body py-3">
+                    <h2 class="fw-bold mb-0">@(Model.UltimaFechaInicio?.ToShortDateString() ?? "-")</h2>
+                    <small>Ultima fecha inicio</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#b45309,#f59e0b); color:#fff;">
+                <div class="card-body py-3">
+                    <h6 class="fw-bold mb-1">@Model.ManagerResumen</h6>
+                    <small>Manager</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
+            <h5 class="fw-bold" style="color: #2d0066;"><i class="bi bi-calendar-check text-info me-2"></i>Solicitudes de vacaciones</h5>
+        </div>
+        <div class="card-body p-0">
+            @if (Model.Solicitudes.Any())
+            {
+                <div class="table-container" style="max-height: 500px; overflow-y: auto;">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+                            <tr>
+                                <th>ID</th>
+                                <th>Nombre Empleado</th>
+                                <th>Vacaciones</th>
+                                <th>Fecha Inicio</th>
+                                <th class="text-center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.Solicitudes)
+                            {
+                                var vacacionesTexto = item.detalles?.CodigoDePagoObj?.Codigo;
+                                if (string.IsNullOrWhiteSpace(vacacionesTexto))
+                                {
+                                    vacacionesTexto = "VACACIONES ANUALES";
+                                }
+                                <tr>
+                                    <td>@item.IdSolicitud</td>
+                                    <td class="fw-bold">@(item.Empleado?.NombreEmpleado ?? "-")</td>
+                                    <td>@vacacionesTexto</td>
+                                    <td>@(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</td>
+                                    <td class="text-center">
+                                        <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#modalVacacion-@item.IdSolicitud">
+                                            <i class="bi bi-eye me-1"></i> Ver
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-light text-center border m-3">No se encontraron solicitudes de vacaciones para el periodo seleccionado.</div>
+            }
+        </div>
+    </div>
+</div>
+
+@foreach (var item in Model.Solicitudes)
+{
+    <div class="modal fade" id="modalVacacion-@item.IdSolicitud" tabindex="-1" aria-labelledby="modalVacacionLabel-@item.IdSolicitud" aria-hidden="true">
+        <div class="modal-dialog modal-xl text-wrap" style="white-space: normal;">
+            <div class="modal-content">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title" id="modalVacacionLabel-@item.IdSolicitud">
+                        <i class="bi bi-shield-check me-2"></i>Detalle de Solicitud #@item.IdSolicitud
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-start">
+                    <div class="row g-4">
+                        <div class="col-md-4">
+                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                <i class="bi bi-person me-1"></i>1. Datos del Empleado
+                            </h6>
+                            <p class="mb-1"><strong>Id Empleado:</strong> @item.IdEmpleado</p>
+                            <p class="mb-1"><strong>Nombre:</strong> @(item.Empleado?.NombreEmpleado ?? "-")</p>
+                            <p class="mb-1"><strong>Email:</strong> @(item.Empleado?.EmployeeEmail ?? "-")</p>
+                            <p class="mb-1"><strong>Payrule:</strong> @(item.Empleado?.CurrentEmployeePayrule ?? "-")</p>
+                        </div>
+                        <div class="col-md-4 border-start">
+                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                <i class="bi bi-person-badge me-1"></i>2. Datos del Manager
+                            </h6>
+                            <p class="mb-1"><strong>Manager ID:</strong> @item.ManagerID</p>
+                            <p class="mb-1"><strong>Nombre:</strong> @(item.Manager?.ManagerName ?? "-")</p>
+                            <p class="mb-1"><strong>Email:</strong> @(item.Manager?.ManagerEmail ?? "-")</p>
+                        </div>
+                        <div class="col-md-4 border-start">
+                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                <i class="bi bi-credit-card me-1"></i>3. Detalles de Pago
+                            </h6>
+                            <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
+                            <p class="mb-1"><strong>Fecha Fin:</strong> @(item.detalles?.FechaFin?.ToShortDateString() ?? "-")</p>
+                            <p class="mb-1"><strong>Codigo de Pago:</strong> @(item.detalles?.CodigoDePagoObj?.Codigo ?? "-")</p>
+                            <p class="mb-1"><strong>Horas:</strong> @(item.detalles?.AmountInHours?.ToString("0.##") ?? "-")</p>
+                            <p class="mb-1"><strong>Hora Inicio:</strong> @(item.detalles?.HoraInicio?.ToString(@"hh\:mm") ?? "-")</p>
+                        </div>
+                        <div class="col-12 mt-3 p-3 rounded" style="background: #faf8fd;">
+                            <h6 class="border-bottom pb-2 fw-bold" style="color: #5200b3;">
+                                <i class="bi bi-info-circle me-1"></i>4. Informacion de la Solicitud
+                            </h6>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <p class="mb-1"><strong>Id Solicitud:</strong> @item.IdSolicitud</p>
+                                    <p class="mb-1"><strong>Fecha Creacion:</strong> @(item.DateCreated?.ToShortDateString() ?? "-")</p>
+                                </div>
+                                <div class="col-md-4">
+                                    <p class="mb-1"><strong>Fecha 1er Envio:</strong> @(item.DateFirstSubmitted?.ToShortDateString() ?? "-")</p>
+                                    <p class="mb-1"><strong>Estado Actual:</strong> @(item.CurrentRequestStatusObj?.Nombre ?? "-")</p>
+                                </div>
+                                <div class="col-md-4">
+                                    <p class="mb-1"><strong>Fecha Estado:</strong> @(item.CurrentRequestStatusDate?.ToShortDateString() ?? "-")</p>
+                                    <p class="mb-1"><strong>Subtipo:</strong> @(item.SubtipoObj?.Codigo ?? "-")</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 mt-3">
+                            <h6 class="fw-bold" style="color: #5200b3;">
+                                <i class="bi bi-chat-left-text me-1"></i>5. Comentarios / Notas
+                            </h6>
+                            <div class="p-2 bg-white border rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">
+                                @(string.IsNullOrEmpty(item.detalles?.CommentsNotes) ? "Sin comentarios registrados en la base de datos." : item.detalles.CommentsNotes)
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const fechaDesdeInput = document.getElementById('fechaDesdeVacaciones');
+            const fechaHastaInput = document.getElementById('fechaHastaVacaciones');
+
+            if (fechaDesdeInput && fechaHastaInput) {
+                fechaDesdeInput.addEventListener('click', function () {
+                    try { this.showPicker(); } catch (e) {}
+                });
+                fechaHastaInput.addEventListener('click', function () {
+                    try { this.showPicker(); } catch (e) {}
+                });
+                fechaDesdeInput.addEventListener('change', function () {
+                    fechaHastaInput.min = this.value;
+                    if (fechaHastaInput.value !== "" && fechaHastaInput.value < this.value) {
+                        fechaHastaInput.value = this.value;
+                    }
+                });
+            }
+        });
+    </script>
+}
