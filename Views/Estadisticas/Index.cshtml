@@ -4,8 +4,9 @@
     ViewData["Title"] = "Estadísticas";
     var empresas = ViewBag.Empresas as List<string> ?? new List<string>();
     var empleados = Model.Empleados ?? new List<ProyectoExcel.Models.Empleado>();
+    var managersPorEmpleado = Model.ManagersPorEmpleado ?? new Dictionary<int, List<string>>();
     var empleadosVacaciones = Model.EmpleadosVacaciones ?? new List<ProyectoExcel.Models.EmpleadoVacacionesViewModel>();
-    var managersVacaciones = Model.Managers
+    var managersEstadisticas = Model.Managers
         .Select(m => m.ManagerName)
         .Where(m => !string.IsNullOrWhiteSpace(m))
         .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -53,12 +54,25 @@
         <div class="tab-pane fade @(esEmpleado ? "show active" : "")" id="panel-trabajadores" role="tabpanel">
             <div class="card shadow-sm">
                 <div class="card-body pb-0">
-                    <div class="row mb-3">
-                        <div class="col-md-4">
-                            <div class="input-group input-group-sm">
-                                <span class="input-group-text"><i class="bi bi-search"></i></span>
-                                <input type="text" id="buscadorEmpleado" class="form-control" placeholder="Buscar por nombre de empleado..." />
-                            </div>
+                    <div class="row mb-3 align-items-end">
+                        <div class="col-md-3">
+                            <label class="form-label mb-1 small text-muted" for="buscadorEmpleado">Empleado</label>
+                            <input type="text" id="buscadorEmpleado" class="form-control form-control-sm" placeholder="Buscar empleado" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label mb-1 small text-muted" for="filtroManagerEmpleado">Manager</label>
+                            <select id="filtroManagerEmpleado" class="form-select form-select-sm">
+                                <option value="">Todos los managers</option>
+                                @foreach (var manager in managersEstadisticas)
+                                {
+                                    <option value="@manager">@manager</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-auto">
+                            <button type="button" id="limpiarFiltrosEmpleado" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-x-circle me-1"></i>Limpiar filtros
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -78,7 +92,8 @@
                                 {
                                     foreach (var emp in empleados)
                                     {
-                                        <tr style="cursor: pointer;" onclick="window.location.href='@Url.Action("Detalle", new { id = emp.IdEmpleado })'">
+                                        var managersEmpleado = managersPorEmpleado.TryGetValue(emp.IdEmpleado, out var listaManagersEmpleado) ? listaManagersEmpleado : new List<string>();
+                                        <tr data-empleado-row data-empleado="@emp.NombreEmpleado" data-manager="@string.Join("|", managersEmpleado)" style="cursor: pointer;" onclick="window.location.href='@Url.Action("Detalle", new { id = emp.IdEmpleado })'">
                                             <td>@emp.IdEmpleado</td>
                                             <td class="fw-bold nombre-empleado">@emp.NombreEmpleado</td>
                                             <td>@emp.EmployeeEmail</td>
@@ -89,6 +104,9 @@
                                             </td>
                                         </tr>
                                     }
+                                    <tr class="d-none" data-empty-empleado-filter-row>
+                                        <td colspan="4" class="text-center py-4 text-muted">No hay resultados para los filtros seleccionados.</td>
+                                    </tr>
                                 }
                                 else
                                 {
@@ -189,7 +207,7 @@
                             <label class="form-label mb-1 small text-muted" for="filtroManagerVacaciones">Manager</label>
                             <select id="filtroManagerVacaciones" class="form-select form-select-sm">
                                 <option value="">Todos los managers</option>
-                                @foreach (var manager in managersVacaciones)
+                                @foreach (var manager in managersEstadisticas)
                                 {
                                     <option value="@manager">@manager</option>
                                 }
@@ -334,7 +352,6 @@
             });
         }
 
-        initTableSearch('buscadorEmpleado', '#tablaEmpleados', '.nombre-empleado');
         initTableSearch('buscadorEmpresa', '#tablaEmpresas', '.nombre-empresa');
 
         function normalizeFilterValue(value) {
@@ -345,12 +362,12 @@
                 .replace(/[\u0300-\u036f]/g, '');
         }
 
-        function initVacacionesFilters() {
-            const empleadoInput = document.getElementById('buscadorVacaciones');
-            const managerSelect = document.getElementById('filtroManagerVacaciones');
-            const clearButton = document.getElementById('limpiarFiltrosVacaciones');
-            const rows = Array.from(document.querySelectorAll('#tablaVacaciones tr[data-vacaciones-row]'));
-            const emptyRow = document.querySelector('#tablaVacaciones tr[data-empty-vacaciones-filter-row]');
+        function initEmpleadoManagerFilters(config) {
+            const empleadoInput = document.getElementById(config.empleadoInputId);
+            const managerSelect = document.getElementById(config.managerSelectId);
+            const clearButton = document.getElementById(config.clearButtonId);
+            const rows = Array.from(document.querySelectorAll(config.rowSelector));
+            const emptyRow = document.querySelector(config.emptyRowSelector);
 
             if (!empleadoInput || !managerSelect) return;
 
@@ -385,7 +402,21 @@
             applyFilters();
         }
 
-        initVacacionesFilters();
+        initEmpleadoManagerFilters({
+            empleadoInputId: 'buscadorEmpleado',
+            managerSelectId: 'filtroManagerEmpleado',
+            clearButtonId: 'limpiarFiltrosEmpleado',
+            rowSelector: '#tablaEmpleados tr[data-empleado-row]',
+            emptyRowSelector: '#tablaEmpleados tr[data-empty-empleado-filter-row]'
+        });
+
+        initEmpleadoManagerFilters({
+            empleadoInputId: 'buscadorVacaciones',
+            managerSelectId: 'filtroManagerVacaciones',
+            clearButtonId: 'limpiarFiltrosVacaciones',
+            rowSelector: '#tablaVacaciones tr[data-vacaciones-row]',
+            emptyRowSelector: '#tablaVacaciones tr[data-empty-vacaciones-filter-row]'
+        });
 
         function confirmarEliminarCliente(nombre) {
             document.getElementById('nombreClienteEliminar').value = nombre;
