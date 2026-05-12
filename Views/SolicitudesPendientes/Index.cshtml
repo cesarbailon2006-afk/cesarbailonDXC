@@ -5,20 +5,14 @@
     var solicitudesValidas = Model.SolicitudesValidas ?? new List<ProyectoExcel.Models.SolicitudConErrores>();
     var solicitudesConErrores = Model.SolicitudesConErrores ?? new List<ProyectoExcel.Models.SolicitudConErrores>();
 
-    var managersValidas = solicitudesValidas
-        .Select(e => e.Solicitud?.Manager?.ManagerName)
+    var managers = Model.Managers
+        .Select(m => m.ManagerName)
         .Where(v => !string.IsNullOrWhiteSpace(v))
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .OrderBy(v => v)
         .ToList();
     var subtiposValidas = solicitudesValidas
         .Select(e => e.Solicitud?.SubtipoObj?.Codigo)
-        .Where(v => !string.IsNullOrWhiteSpace(v))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .OrderBy(v => v)
-        .ToList();
-    var managersErrores = solicitudesConErrores
-        .Select(e => e.Solicitud?.Manager?.ManagerName)
         .Where(v => !string.IsNullOrWhiteSpace(v))
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .OrderBy(v => v)
@@ -66,18 +60,18 @@
 
     <div class="row g-2 align-items-end mb-2" data-filter-panel="tablaValidas">
         <div class="col-md-3">
+            <label class="form-label mb-1 small text-muted" for="tablaValidasEmpleado">Empleado</label>
+            <input id="tablaValidasEmpleado" type="search" class="form-control form-control-sm" placeholder="Buscar empleado" data-filter-field="empleado" />
+        </div>
+        <div class="col-md-3">
             <label class="form-label mb-1 small text-muted" for="tablaValidasManager">Manager</label>
             <select id="tablaValidasManager" class="form-select form-select-sm" data-filter-field="manager">
                 <option value="">Todos los managers</option>
-                @foreach (var manager in managersValidas)
+                @foreach (var manager in managers)
                 {
                     <option value="@manager">@manager</option>
                 }
             </select>
-        </div>
-        <div class="col-md-3">
-            <label class="form-label mb-1 small text-muted" for="tablaValidasEmpleado">Empleado</label>
-            <input id="tablaValidasEmpleado" type="search" class="form-control form-control-sm" placeholder="Buscar empleado" data-filter-field="empleado" />
         </div>
         <div class="col-md-3">
             <label class="form-label mb-1 small text-muted" for="tablaValidasSubtipo">Subtipo</label>
@@ -287,18 +281,18 @@
 
         <div class="row g-2 align-items-end mb-2" data-filter-panel="tablaErrores">
             <div class="col-md-3">
+                <label class="form-label mb-1 small text-muted" for="tablaErroresEmpleado">Empleado</label>
+                <input id="tablaErroresEmpleado" type="search" class="form-control form-control-sm" placeholder="Buscar empleado" data-filter-field="empleado" />
+            </div>
+            <div class="col-md-3">
                 <label class="form-label mb-1 small text-muted" for="tablaErroresManager">Manager</label>
                 <select id="tablaErroresManager" class="form-select form-select-sm" data-filter-field="manager">
                     <option value="">Todos los managers</option>
-                    @foreach (var manager in managersErrores)
+                    @foreach (var manager in managers)
                     {
                         <option value="@manager">@manager</option>
                     }
                 </select>
-            </div>
-            <div class="col-md-3">
-                <label class="form-label mb-1 small text-muted" for="tablaErroresEmpleado">Empleado</label>
-                <input id="tablaErroresEmpleado" type="search" class="form-control form-control-sm" placeholder="Buscar empleado" data-filter-field="empleado" />
             </div>
             <div class="col-md-3">
                 <label class="form-label mb-1 small text-muted" for="tablaErroresSubtipo">Subtipo</label>

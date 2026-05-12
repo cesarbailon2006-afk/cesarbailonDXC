@@ -18,12 +18,14 @@ namespace ProyectoExcel.Controllers
         private readonly EmpleadoDAO _empleadoDAO;
         private readonly EstadisticasDAO _estadisticasDAO;
         private readonly EmpresaValidaDAO _empresaDAO;
+        private readonly ManagerDAO _managerDAO;
 
-        public EstadisticasController(EmpleadoDAO empleadoDAO, EstadisticasDAO estadisticasDAO, EmpresaValidaDAO empresaDAO)
+        public EstadisticasController(EmpleadoDAO empleadoDAO, EstadisticasDAO estadisticasDAO, EmpresaValidaDAO empresaDAO, ManagerDAO managerDAO)
         {
             _empleadoDAO = empleadoDAO;
             _estadisticasDAO = estadisticasDAO;
             _empresaDAO = empresaDAO;
+            _managerDAO = managerDAO;
         }
 
         public async Task<IActionResult> Index()
@@ -31,11 +33,13 @@ namespace ProyectoExcel.Controllers
             var empleados = await _empleadoDAO.ObtenerAprobados();
             var empleadosVacaciones = await _estadisticasDAO.ObtenerEmpleadosConVacacionesAsync(SubtipoVacaciones);
             var empresas = await _empresaDAO.ObtenerTodasAsync();
+            var managers = await _managerDAO.ObtenerTodosAsync();
             ViewBag.Empresas = empresas;
             return View(new EstadisticasIndexViewModel
             {
                 Empleados = empleados,
-                EmpleadosVacaciones = empleadosVacaciones
+                EmpleadosVacaciones = empleadosVacaciones,
+                Managers = managers
             });
         }
 

@@ -5,8 +5,8 @@
     var empresas = ViewBag.Empresas as List<string> ?? new List<string>();
     var empleados = Model.Empleados ?? new List<ProyectoExcel.Models.Empleado>();
     var empleadosVacaciones = Model.EmpleadosVacaciones ?? new List<ProyectoExcel.Models.EmpleadoVacacionesViewModel>();
-    var managersVacaciones = empleadosVacaciones
-        .SelectMany(e => e.Managers)
+    var managersVacaciones = Model.Managers
+        .Select(m => m.ManagerName)
         .Where(m => !string.IsNullOrWhiteSpace(m))
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .OrderBy(m => m)
