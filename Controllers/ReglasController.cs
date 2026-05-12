@@ -531,7 +531,7 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2, string? descripcion)
+        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2, string? descripcion, string? categoria)
         {
             var errorDesc = ValidarDescripcion(descripcion);
             if (errorDesc != null) return Resultado(false, "", errorDesc);
@@ -553,17 +553,22 @@ namespace ProyectoExcel.Controllers
             var nuevaDesc = descripcion!.Trim();
             var descCambio = !string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal);
 
-            if (!paramsCambiaron && !descCambio)
-                return Resultado(true, $"Regla de comentario #{id} sin cambios.", "");
+            // Detectar si la categoría cambió
+            var catCambio = !string.Equals(regla.categoria ?? string.Empty, categoria ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+
+            if (!paramsCambiaron && !descCambio && !catCambio)
+                return Resultado(true, $"Regla #{id} sin cambios.", "");
 
             var paramsOk = true;
-            if (paramsCambiaron)
+            if (paramsCambiaron || catCambio)
             {
-                paramsOk = await _reglaComentarioDAO.ActualizarParametrosAsync(id, p1, p2);
+                // Llamada al DAO con el nuevo parámetro de categoría
+                paramsOk = await _reglaComentarioDAO.ActualizarParametrosAsync(id, p1, p2, categoria);
                 if (paramsOk)
                 {
                     regla.Parametro1 = p1;
                     regla.Parametro2 = p2;
+                    regla.categoria = categoria;
                 }
             }
 
@@ -579,19 +584,12 @@ namespace ProyectoExcel.Controllers
 
             if (ok)
             {
-                var accion = (paramsCambiaron, descCambio) switch
-                {
-                    (true, true) => "PARAMETROS+DESCRIPCION",
-                    (true, false) => "PARAMETROS",
-                    (false, true) => "DESCRIPCION",
-                    _ => "EDIT"
-                };
-                await Auditar(TablaComentario, id, regla.Codigo, accion, antes, Serializar(regla));
+                await Auditar(TablaComentario, id, regla.Codigo, "EDIT_PARAMS_CAT", antes, Serializar(regla));
             }
 
             return ResultadoConDisplay(ok,
-                $"Regla de comentario #{id} actualizada.",
-                $"No se pudo actualizar la regla de comentario #{id}.",
+                $"Regla #{id} actualizada.",
+                $"No se pudo actualizar la regla #{id}.",
                 display);
         }
 
@@ -599,8 +597,10 @@ namespace ProyectoExcel.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CrearComentario(ReglaComentario regla)
         {
-            var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
-            if (errorValidacion != null) return Resultado(false, "", errorValidacion);
+            // Nota: Aquí se usa el Model Binding de ASP.NET, si la clase ReglaComentario 
+            // tiene la propiedad Categoria, se llenará sola desde el Wizard.
+            if (string.IsNullOrWhiteSpace(regla.TipoValidacion)) return Resultado(false, "", "Tipo obligatorio.");
+            if (!SeveridadesValidas.Contains(regla.Severidad ?? "")) return Resultado(false, "", "Severidad no válida.");
 
             var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
@@ -613,9 +613,9 @@ namespace ProyectoExcel.Controllers
             {
                 regla.IdReglaComentario = idNuevo;
                 await Auditar(TablaComentario, idNuevo, regla.Codigo, "CREAR", null, Serializar(regla));
-                return Resultado(true, $"Regla de comentario creada con id #{idNuevo}.", "");
+                return Resultado(true, $"Regla creada con id #{idNuevo}.", "");
             }
-            return Resultado(false, "", "No se pudo crear la regla.");
+            return Resultado(false, "", "No se pudo crear.");
         }
 
         [HttpPost]
@@ -635,6 +635,7 @@ namespace ProyectoExcel.Controllers
             return Resultado(false, "", $"No se pudo eliminar la regla de comentario #{id}.");
         }
 
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DuplicarComentario(int id)
@@ -653,7 +654,8 @@ namespace ProyectoExcel.Controllers
                 Parametro1 = original.Parametro1,
                 Parametro2 = original.Parametro2,
                 Activa = false,
-                Orden = 0
+                Orden = 0,
+                categoria = original.categoria // Añadido: Copiar Categoria
             };
 
             var idNuevo = await _reglaComentarioDAO.CrearAsync(copia);
@@ -718,18 +720,12 @@ namespace ProyectoExcel.Controllers
         // formato anterior tras varias duplicaciones.
         private static string GenerarCodigoDuplicado(string original)
         {
-            if (string.IsNullOrWhiteSpace(original))
-                return $"COPY-{Guid.NewGuid():N}".Substring(0, 10);
-
+            if (string.IsNullOrWhiteSpace(original)) return $"COPY-{Guid.NewGuid():N}".Substring(0, 10);
             var match = SufijoCopiaRegex.Match(original);
-            if (!match.Success)
-                return $"{original}-COPY";
-
+            if (!match.Success) return $"{original}-COPY";
             var prefijo = original.Substring(0, match.Index);
             var grupoNumero = match.Groups[1];
-            var siguiente = grupoNumero.Success && int.TryParse(grupoNumero.Value, out var n)
-                ? n + 1
-                : 2;
+            var siguiente = grupoNumero.Success && int.TryParse(grupoNumero.Value, out var n) ? n + 1 : 2;
             return $"{prefijo}-COPY-{siguiente}";
         }
 
@@ -737,23 +733,14 @@ namespace ProyectoExcel.Controllers
         // NO debe revertir la accion ya aplicada en BD (el cambio ya esta
         // commiteado por el DAO correspondiente). Solo dejamos rastro en log
         // para que un admin lo investigue.
-        private async Task Auditar(string tablaRegla, int? idRegla, string? codigo, string accion,
-            string? antes, string? despues, string? razonCambio = null)
+        private async Task Auditar(string tablaRegla, int? idRegla, string? codigo, string accion, string? antes, string? despues, string? razon = null)
         {
-            var managerId = HttpContext.Session.GetInt32("ManagerID");
-            var managerName = HttpContext.Session.GetString("ManagerName");
-            try
-            {
-                await _auditoriaDAO.RegistrarAsync(tablaRegla, idRegla, codigo, accion,
-                    managerId, managerName, antes, despues, razonCambio);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex,
-                    "Fallo registrando auditoria para {TablaRegla} #{IdRegla} accion {Accion} (ManagerID={ManagerID})",
-                    tablaRegla, idRegla, accion, managerId);
-            }
+            var mId = HttpContext.Session.GetInt32("ManagerID");
+            var mName = HttpContext.Session.GetString("ManagerName");
+            try { await _auditoriaDAO.RegistrarAsync(tablaRegla, idRegla, codigo, accion, mId, mName, antes, despues, razon); }
+            catch (Exception ex) { _logger.LogError(ex, "Error auditoria"); }
         }
+
 
         // Limites de la descripcion: refleja la columna NVARCHAR(500) en BD.
         // Se valida server-side aunque la UI ya limite con maxlength, para
@@ -773,25 +760,15 @@ namespace ProyectoExcel.Controllers
             return null;
         }
 
-        private static readonly JsonSerializerOptions JsonOpts = new()
+       
+        private static string? Serializar<T>(T? obj) where T : class => obj == null ? null : JsonSerializer.Serialize(obj);
+        private IActionResult Resultado(bool ok, string mOk, string mErr)
         {
-            WriteIndented = false,
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
-        };
-
-        private static string? Serializar<T>(T? obj) where T : class =>
-            obj == null ? null : JsonSerializer.Serialize(obj, JsonOpts);
-
-        private IActionResult Resultado(bool ok, string mensajeExito, string mensajeError)
-        {
-            var mensaje = ok ? mensajeExito : mensajeError;
+            var msg = ok ? mOk : mErr;
             var tipo = ok ? "success" : "danger";
-
-            if (EsAjax())
-                return Json(new { ok, mensaje, tipo });
-
-            TempData["Mensaje"] = mensaje;
-            TempData["TipoMensaje"] = tipo;
+            if (string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase))
+                return Json(new { ok, mensaje = msg, tipo });
+            TempData["Mensaje"] = msg; TempData["TipoMensaje"] = tipo;
             return RedirectToAction(nameof(Index));
         }
 
