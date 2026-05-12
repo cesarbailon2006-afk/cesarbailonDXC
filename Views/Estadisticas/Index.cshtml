@@ -172,6 +172,12 @@
                             @foreach (var emp in arbol.Empresas)
                             {
                                 var empSlug = $"emp-{emp.Slug}";
+                                // Mostrar el arbol expandible solo si hay varios proyectos o prefijos.
+                                // Para empresas con 0/1 proyectos hacemos render plano (sin chevron, sin doble
+                                // click de drill-down) para que la UI sea inmediata en el caso mas comun.
+                                var esArbol = emp.Prefijos.Count > 1 || emp.TotalProyectos > 1;
+                                if (esArbol)
+                                {
                                 <div class="empresa-nodo border-bottom py-1" data-empresa-nombre="@emp.Nombre.ToLowerInvariant()">
                                     <div class="d-flex align-items-center justify-content-between gap-2">
                                         <button class="btn btn-link btn-sm text-decoration-none text-start fw-bold p-1 flex-grow-1 collapsed"
@@ -276,6 +282,85 @@
                                         }
                                     </div>
                                 </div>
+                                }
+                                else
+                                {
+                                    var prefUnico = emp.Prefijos.FirstOrDefault();
+                                    var proyUnico = prefUnico?.Proyectos.FirstOrDefault();
+                                    var datasetCodigo = proyUnico != null ? proyUnico.CodigoCompleto.ToLowerInvariant() : "";
+                                    <div class="empresa-nodo border-bottom py-2 @(proyUnico != null && !proyUnico.Activo ? "opacity-50" : "")"
+                                         data-empresa-nombre="@emp.Nombre.ToLowerInvariant()"
+                                         data-codigo="@datasetCodigo">
+                                        <div class="d-flex align-items-center justify-content-between gap-2 px-2">
+                                            <div class="flex-grow-1 d-flex align-items-center flex-wrap gap-2">
+                                                <i class="bi bi-building"></i>
+                                                <span class="fw-bold nombre-empresa">@emp.Nombre</span>
+                                                @if (prefUnico != null)
+                                                {
+                                                    <code class="text-dark">@prefUnico.Prefijo</code>
+                                                    <span class="badge bg-info text-dark">@prefUnico.Pais</span>
+                                                }
+                                                @if (proyUnico != null)
+                                                {
+                                                    <code class="text-dark ms-1">@proyUnico.CodigoCompleto</code>
+                                                    <span class="text-muted small nombre-proyecto-texto">
+                                                        @(string.IsNullOrWhiteSpace(proyUnico.NombreProyecto) ? "—" : proyUnico.NombreProyecto)
+                                                    </span>
+                                                }
+                                                else if (prefUnico != null)
+                                                {
+                                                    <small class="text-muted fst-italic">sin proyectos registrados</small>
+                                                }
+                                                else
+                                                {
+                                                    <small class="text-muted fst-italic">sin prefijos asociados</small>
+                                                }
+                                            </div>
+                                            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                                @if (proyUnico != null)
+                                                {
+                                                    <div class="form-check form-switch m-0" title="Activo/Inactivo">
+                                                        <input class="form-check-input proyecto-activo-toggle" type="checkbox"
+                                                               data-idproyecto="@proyUnico.IdProyecto"
+                                                               @(proyUnico.Activo ? "checked" : "") />
+                                                    </div>
+                                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2"
+                                                            data-bs-toggle="modal" data-bs-target="#modalEditarNombreProyecto"
+                                                            data-idproyecto="@proyUnico.IdProyecto"
+                                                            data-codigo="@proyUnico.CodigoCompleto"
+                                                            data-nombre="@(proyUnico.NombreProyecto ?? "")" title="Editar nombre">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </button>
+                                                    <form asp-action="EliminarProyecto" method="post" class="d-inline m-0"
+                                                          onsubmit="return confirm('Eliminar el codigo @proyUnico.CodigoCompleto?');">
+                                                        @Html.AntiForgeryToken()
+                                                        <input type="hidden" name="idProyecto" value="@proyUnico.IdProyecto" />
+                                                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2" title="Eliminar proyecto">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </form>
+                                                }
+                                                else if (prefUnico != null)
+                                                {
+                                                    <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-2"
+                                                            data-bs-toggle="modal" data-bs-target="#modalAgregarProyecto"
+                                                            data-idprefijo="@prefUnico.IdPrefijo"
+                                                            data-prefijo="@prefUnico.Prefijo"
+                                                            data-empresa="@emp.Nombre" title="Anadir primer codigo a este prefijo">
+                                                        <i class="bi bi-plus-circle"></i>
+                                                    </button>
+                                                }
+                                                <a asp-action="DetalleEmpresa" asp-route-nombre="@emp.Nombre" class="btn btn-primary btn-sm rounded-pill px-3 ms-1" title="Ver estadisticas">
+                                                    <i class="bi bi-graph-up"></i>
+                                                </a>
+                                                <button type="button" class="btn btn-danger btn-sm rounded-pill px-2"
+                                                        onclick="confirmarEliminarCliente('@Html.Raw(emp.Nombre.Replace("'", "\\'"))')" title="Eliminar cliente">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
                             }
                         </div>
                     }
