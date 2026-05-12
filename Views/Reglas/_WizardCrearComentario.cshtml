@@ -3,9 +3,7 @@
 
 @{
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
-    
     // Mapeamos los métodos de EvaluarReglaComentario a descripciones claras
-   // Mapeamos los métodos de EvaluarReglaComentario a descripciones claras
     var tiposComentario = new[] {
         new { Id = "COMMENT_OBLIGATORIO", Nombre = "Comentario Obligatorio", Desc = "Exige que el usuario rellene el campo de comentario de forma obligatoria." },
         new { Id = "COMMENT_PREFIJO_CODIGO", Nombre = "Prefijo o Patrón (Regex)", Desc = "Exige que el comentario cumpla un patrón específico (ej. empezar por ES1-)." },
@@ -13,6 +11,17 @@
         new { Id = "COMMENT_DESCRIPCION_REQUERIDA", Nombre = "Longitud de Descripción", Desc = "La IA aísla la explicación del comentario y exige que tenga un mínimo de letras." },
         new { Id = "COMMENT_CONTIENE", Nombre = "Debe Contener", Desc = "El comentario tiene que incluir obligatoriamente una palabra o frase exacta." },
         new { Id = "COMMENT_NO_CONTIENE", Nombre = "No Debe Contener", Desc = "Falla si el empleado escribe una palabra o frase específica que no está permitida." }
+    };
+
+    var categorias = new[] {
+        new { Id = "", Nombre = "Global (Todas)", Desc = "La regla se aplicará a cualquier comentario sin importar el tipo de solicitud." },
+        new { Id = "ON_CALL", Nombre = "On Call", Desc = "Específica para guardias y disponibilidad." },
+        new { Id = "INTERVENCION", Nombre = "Intervención", Desc = "Validaciones para partes de trabajo técnico." },
+        new { Id = "SERV_TIME", Nombre = "Serv Time", Desc = "Relacionado con tiempos de servicio." },
+        new { Id = "HORAS_EXTRA", Nombre = "Horas Extra", Desc = "Control de justificación de sobretiempos." },
+        new { Id = "EXTENSION_SERVICIO", Nombre = "Extensión Servicio", Desc = "Prolongaciones de jornada." },
+        new { Id = "NOCTURNIDAD", Nombre = "Nocturnidad", Desc = "Comentarios sobre turnos de noche." },
+        new { Id = "AUSENCIA", Nombre = "Ausencia", Desc = "Motivos de falta al puesto de trabajo." }
     };
 }
 
@@ -22,13 +31,12 @@
     #modalWizardComentario #wizardCmtForm { display: flex; flex-direction: column; flex: 1 1 auto; overflow: hidden; }
     #modalWizardComentario .modal-body { overflow-y: auto; flex: 1 1 auto; }
     
-    /* ESTILOS CORREGIDOS AQUÍ */
     .wiz-cmt-radio-label { 
-        transition: all 0.2s ease; 
+        transition: all 0.2s ease;
         border-width: 2px !important; 
         text-align: left; 
         white-space: normal !important; 
-        min-height: 125px; 
+        min-height: 110px; 
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -45,18 +53,17 @@
         @Html.AntiForgeryToken()
         <input type="hidden" name="Activa" value="true" />
         
-        <!-- CAMPOS OCULTOS AUTOMÁTICOS: Nos saltamos la pestaña 2 -->
         <input type="hidden" name="Tabla" value="DetalleSolicitud" />
         <input type="hidden" name="Campo" value="CommentsNotes" />
 
         <div class="modal-header bg-primary text-white flex-shrink-0">
-          <h5 class="modal-title"><i class="bi bi-chat-left-text me-2"></i>Crear regla de Comentario — paso <span id="wizCmtStepLabel">1</span>/2</h5>
+          <h5 class="modal-title"><i class="bi bi-chat-left-text me-2"></i>Crear regla de Comentario — paso <span id="wizCmtStepLabel">1</span>/3</h5>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
         </div>
 
         <div class="px-4 pt-3 flex-shrink-0">
           <div class="progress" style="height: 6px;">
-            <div id="wizCmtProgress" class="progress-bar bg-primary" style="width: 50%;"></div>
+            <div id="wizCmtProgress" class="progress-bar bg-primary" style="width: 33%;"></div>
           </div>
         </div>
 
@@ -64,16 +71,14 @@
 
           <!-- PASO 1: Tipo de Validación -->
           <div class="wiz-cmt-step" data-step="1">
-            <h6 class="mb-3"><i class="bi bi-list-check me-1"></i>1. ¿Qué quieres revisar del comentario?</h6>
+            <h6 class="mb-3 text-primary fw-bold"><i class="bi bi-list-check me-1"></i>1. ¿Qué quieres revisar del comentario?</h6>
             <div class="row g-2">
               @foreach (var tipo in tiposComentario)
               {
                   <div class="col-md-6">
                       <input type="radio" class="btn-check wiz-cmt-tipo" name="TipoValidacion" id="tcmt-@tipo.Id" value="@tipo.Id" autocomplete="off">
                       <label class="btn btn-outline-light text-dark border wiz-cmt-radio-label w-100 h-100 p-3" for="tcmt-@tipo.Id">
-                          <div class="fw-bold text-primary mb-1">
-                              @tipo.Nombre
-                          </div>
+                          <div class="fw-bold text-primary mb-1">@tipo.Nombre</div>
                           <div class="small text-muted" style="line-height: 1.3;">@tipo.Desc</div>
                       </label>
                   </div>
@@ -81,9 +86,26 @@
             </div>
           </div>
 
-          <!-- PASO 2: Parámetros, Descripción y Severidad -->
+          <!-- PASO 2: Selección de Categoría -->
           <div class="wiz-cmt-step d-none" data-step="2">
-            <h6 class="mb-3"><i class="bi bi-sliders me-1"></i>2. Configuración Final</h6>
+            <h6 class="mb-3 text-primary fw-bold"><i class="bi bi-tag me-1"></i>2. ¿A qué categoría de solicitud aplica?</h6>
+            <div class="row g-2">
+              @foreach (var cat in categorias)
+              {
+                  <div class="col-md-6">
+                      <input type="radio" class="btn-check wiz-cmt-cat" name="Categoria" id="cat-@cat.Id" value="@cat.Id" autocomplete="off" @(cat.Id == "" ? "checked" : "")>
+                      <label class="btn btn-outline-light text-dark border wiz-cmt-radio-label w-100 h-100 p-3" for="cat-@cat.Id">
+                          <div class="fw-bold text-primary mb-1">@cat.Nombre</div>
+                          <div class="small text-muted" style="line-height: 1.3;">@cat.Desc</div>
+                      </label>
+                  </div>
+              }
+            </div>
+          </div>
+
+          <!-- PASO 3: Parámetros, Descripción y Severidad -->
+          <div class="wiz-cmt-step d-none" data-step="3">
+            <h6 class="mb-3 text-primary fw-bold"><i class="bi bi-sliders me-1"></i>3. Configuración Final</h6>
             
             <div class="row g-3">
                 <div class="col-12" id="wizCmtParam1Container">
@@ -91,12 +113,10 @@
                     <input type="text" name="Parametro1" id="wizCmtParam1" class="form-control" placeholder="..." />
                 </div>
 
-                <div class="col-12 mt-4"><hr /></div>
+                <div class="col-12 mt-3"><hr /></div>
 
                 <div class="col-md-6">
                     <label class="form-label">Código Autogenerado</label>
-                    @* Lista de codigos CMT existentes para que el JS calcule el
-                       siguiente secuencial: max(NNN) + 1 con padding a 3 digitos. *@
                     <input type="text" name="Codigo" id="wizCmtCodigo"
                            class="form-control bg-light text-muted" readonly tabindex="-1"
                            data-codigos-existentes="@string.Join(",", Model.Comentarios.Select(r => r.Codigo ?? string.Empty).Where(c => !string.IsNullOrWhiteSpace(c)))" />
@@ -135,15 +155,13 @@ document.addEventListener('DOMContentLoaded', function() {
     if(!wizCmt) return;
 
     let step = 1;
-    const maxSteps = 2;
+    const maxSteps = 3;
     const stepLabel = document.getElementById('wizCmtStepLabel');
     const progress = document.getElementById('wizCmtProgress');
     const btnNext = document.getElementById('wizCmtNextBtn');
     const btnBack = document.getElementById('wizCmtBackBtn');
     const btnSub = document.getElementById('wizCmtSubmitBtn');
 
-    // Calcula el siguiente codigo CMT-NNN secuencial: max(NNN existente) + 1.
-    // Mismo algoritmo que TipoReglaMetadata.SugerirSiguienteCodigo en el server.
     function siguienteCodigoCmt(codigosCsv) {
         const lista = (codigosCsv || '').split(',').filter(Boolean);
         const re = /^CMT-(\d+)$/i;
@@ -160,11 +178,12 @@ document.addEventListener('DOMContentLoaded', function() {
         return 'CMT-' + padded;
     }
 
-    // Evaluador estricto de botones
     const reevaluarBotonSiguiente = () => {
         if (step === 1) {
             btnNext.disabled = !wizCmt.querySelector('.wiz-cmt-tipo:checked');
         } else if (step === 2) {
+            btnNext.disabled = !wizCmt.querySelector('.wiz-cmt-cat:checked');
+        } else if (step === 3) {
             btnNext.disabled = false;
         }
     };
@@ -203,6 +222,12 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    wizCmt.querySelectorAll('.wiz-cmt-cat').forEach(radio => {
+        radio.addEventListener('change', () => {
+            reevaluarBotonSiguiente();
+        });
+    });
+
     const renderStep = () => {
         wizCmt.querySelectorAll('.wiz-cmt-step').forEach(s => s.classList.toggle('d-none', parseInt(s.dataset.step) !== step));
         stepLabel.textContent = step;
@@ -217,10 +242,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     btnNext.addEventListener('click', () => { if (step < maxSteps) { step++; renderStep(); } });
     btnBack.addEventListener('click', () => { if (step > 1) { step--; renderStep(); } });
-
+    
     wizCmt.addEventListener('hidden.bs.modal', () => {
         document.getElementById('wizardCmtForm').reset();
-        wizCmt.querySelectorAll('.btn-check').forEach(r => r.checked = false);
+        wizCmt.querySelectorAll('.wiz-cmt-tipo').forEach(r => r.checked = false);
+        wizCmt.querySelectorAll('.wiz-cmt-cat').forEach(r => r.checked = (r.value === ""));
         document.getElementById('wizCmtCodigo').value = ''; 
         document.getElementById('wizCmtParam1Container').classList.remove('d-none');
         step = 1; 

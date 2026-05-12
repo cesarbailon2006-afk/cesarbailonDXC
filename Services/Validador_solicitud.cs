@@ -11,7 +11,7 @@ namespace ProyectoExcel.Services;
 
 public class Validador_solicitud
 {
-    private const string SubtipoSolicitudAusencia = "ES ABSENCE REQUEST - SOLICITUD DE AUSENCIA";
+    
 
     private readonly ReglaValidacionDAO _reglaDAO;
     private readonly SubtipoValidoDAO _subtipoDAO;
@@ -715,19 +715,18 @@ public class Validador_solicitud
     // =========================================================================
     // MÉTODOS PÚBLICOS CONSUMIDOS POR EL CONTROLADOR
     // =========================================================================
-
     public async Task<Dictionary<int, List<ValidationError>>> ValidarComentariosLoteAsync(List<Solicitud> solicitudes)
     {
         var resultados = new Dictionary<int, List<ValidationError>>();
         var listaComentarios = new List<string>();
         var solicitudesConComentarioValidable = new List<Solicitud>();
 
+        // 1. Pre-procesamiento: Limpiar resultados y preparar datos para la IA
         foreach (var s in solicitudes)
         {
             resultados[s.IdSolicitud] = new List<ValidationError>();
 
-            if (EsSolicitudAusencia(s))
-                continue;
+         
 
             solicitudesConComentarioValidable.Add(s);
             listaComentarios.Add(s.detalles?.CommentsNotes ?? string.Empty);
@@ -735,45 +734,61 @@ public class Validador_solicitud
 
         if (!listaComentarios.Any()) return resultados;
 
-        // 1. LLAMADA MASIVA A LA IA EN PYTHON
+        // 2. Llamada a la IA (en lote)
         var requestPayload = new { comentarios = listaComentarios };
         List<ExtraccionResultado>? extraccionesIA = null;
 
-        const int maxIntentos = 2;
-        for (int intento = 1; intento <= maxIntentos; intento++)
+        try
         {
-            try
+            var response = await _httpClient.PostAsJsonAsync("/extraer-entidades-lote", requestPayload);
+            if (response.IsSuccessStatusCode)
             {
-                var response = await _httpClient.PostAsJsonAsync("/extraer-entidades-lote", requestPayload);
-                if (response.IsSuccessStatusCode)
-                {
-                    extraccionesIA = await response.Content.ReadFromJsonAsync<List<ExtraccionResultado>>();
-                    break;
-                }
-                if (intento == maxIntentos) _logger.LogWarning("API IA falló tras {Max} intentos.", maxIntentos);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error conectando con API de IA");
-                if (intento >= maxIntentos) break;
+                extraccionesIA = await response.Content.ReadFromJsonAsync<List<ExtraccionResultado>>();
             }
         }
+        catch (Exception ex)
+        {
+            _logger.LogError($"Error en IA: {ex.Message}");
+        }
 
-        // 2. OBTENER REGLAS Y LISTAS MAESTRAS DESDE BD
-        var reglas = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
+        // 3. Obtener todas las reglas de comentarios activas y empresas
+        var reglasTotales = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
         var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
-
-        // Normalizamos empresas una vez para todo el lote
         var empresasValidasNormalizadas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
 
-        // 3. CRUZAR DATOS IA CON REGLAS DE NEGOCIO
+        // 4. Evaluación de cada solicitud
         for (int i = 0; i < solicitudesConComentarioValidable.Count; i++)
         {
             var s = solicitudesConComentarioValidable[i];
             var iaInfo = (extraccionesIA != null && i < extraccionesIA.Count) ? extraccionesIA[i] : null;
 
-            // Pasamos el objeto 's' en lugar de su texto
-            var erroresCmt = EvaluarListaReglasComentario(s, iaInfo, reglas, empresasValidasNormalizadas);
+            // --- Identificar Categoría de la Solicitud ---
+            string? categoriaS = null;
+            var codigoSubtipo = s.SubtipoObj?.Codigo;
+
+            if (!string.IsNullOrWhiteSpace(codigoSubtipo))
+            {
+                // Reutilizamos la lógica de caché de categorías
+                var subtipo = await _cache.GetOrCreateAsync($"Subtipo_{codigoSubtipo}", async entry =>
+                {
+                    entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+                    return await _subtipoDAO.ObtenerSubtipoAsync(codigoSubtipo);
+                });
+
+                categoriaS = subtipo?.Categoria ?? ParsearCategoriaFallback(codigoSubtipo);
+            }
+
+            // --- Filtrar Reglas Aplicables ---
+            // Aplicamos la regla si: 
+            // a) La regla es Global (Categoria es null o vacío)
+            // b) La regla coincide con la categoría de la solicitud actual
+            var reglasFiltradas = reglasTotales.Where(r =>
+                string.IsNullOrWhiteSpace(r.categoria) ||
+                (categoriaS != null && string.Equals(r.categoria, categoriaS, StringComparison.OrdinalIgnoreCase))
+            ).ToList();
+
+            // Evaluar
+            var erroresCmt = EvaluarListaReglasComentario(s, iaInfo, reglasFiltradas, empresasValidasNormalizadas);
             resultados[s.IdSolicitud].AddRange(erroresCmt);
         }
 
@@ -782,13 +797,12 @@ public class Validador_solicitud
 
     public async Task<List<ValidationError>> ValidarComentarioIndividualAsync(Solicitud s)
     {
-        if (EsSolicitudAusencia(s))
-            return new List<ValidationError>();
+       
 
         var textoComentario = s.detalles?.CommentsNotes ?? string.Empty;
         var cacheKey = "CmtIA_" + textoComentario.GetHashCode().ToString("X");
 
-        // 1. Obtener resultado de la IA (Cacheadito para que Editar sea rápido)
+        // 1. Obtener resultado de la IA
         var extraccionIA = await _cache.GetOrCreateAsync(cacheKey, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
@@ -810,20 +824,34 @@ public class Validador_solicitud
             return null;
         });
 
-        // 2. Ejecutar validación C#
-        var reglas = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
+        // 2. Obtener la Categoría de la solicitud actual
+        string? categoriaS = null;
+        var codigoSubtipo = s.SubtipoObj?.Codigo;
+
+        if (!string.IsNullOrWhiteSpace(codigoSubtipo))
+        {
+            var subtipo = await _cache.GetOrCreateAsync($"Subtipo_{codigoSubtipo}", async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+                return await _subtipoDAO.ObtenerSubtipoAsync(codigoSubtipo);
+            });
+
+            categoriaS = subtipo?.Categoria ?? ParsearCategoriaFallback(codigoSubtipo);
+        }
+
+        // 3. Ejecutar validación C# con las reglas filtradas
+        var reglasTotales = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
         var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
         var empresasValidasNormalizadas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
 
-        // Pasamos el objeto 's' directamente
-        return EvaluarListaReglasComentario(s, extraccionIA, reglas, empresasValidasNormalizadas);
+        // Filtramos igual que en lote
+        var reglasAplicables = reglasTotales.Where(r =>
+            string.IsNullOrWhiteSpace(r.categoria) ||
+            r.categoria.Equals(categoriaS, StringComparison.OrdinalIgnoreCase)
+        ).ToList();
+
+        return EvaluarListaReglasComentario(s, extraccionIA, reglasAplicables, empresasValidasNormalizadas);
     }
 
-    private static bool EsSolicitudAusencia(Solicitud s)
-    {
-        return string.Equals(
-            s.SubtipoObj?.Codigo?.Trim(),
-            SubtipoSolicitudAusencia,
-            StringComparison.OrdinalIgnoreCase);
-    }
+  
 }

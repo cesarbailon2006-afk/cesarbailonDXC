@@ -17,4 +17,5 @@ public class ReglaComentario
     public string? Parametro2 { get; set; }
     public bool Activa { get; set; } = true;
     public int Orden { get; set; }
+    public string categoria { get; set; }
 }

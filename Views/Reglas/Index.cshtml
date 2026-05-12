@@ -347,6 +347,7 @@
                             <th style="width: 70px;">Estado</th>
                             <th>Codigo</th>
                             <th>Campo</th>
+                            <th>Categoria</th>
                             <th>Tipo</th>
                             <th>Descripcion</th>
                             <th style="width: 120px;">Severidad</th>
@@ -377,6 +378,13 @@
                                 </td>
                                 <td><strong>@regla.Codigo</strong></td>
                                 <td><code>@regla.Campo</code></td>
+                                <td>
+                                 @if(string.IsNullOrEmpty(regla.categoria)) {
+                                    <span class="badge bg-secondary">Global</span>
+                                    } else {
+                                    <span class="badge bg-info text-dark">@regla.categoria</span>
+                                    }
+                                </td>
                                 <td><code>@regla.TipoValidacion</code></td>
                                 <td class="text-wrap" style="white-space: normal;">@regla.Descripcion</td>
                                 <td>
