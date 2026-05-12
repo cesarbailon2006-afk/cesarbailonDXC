@@ -22,6 +22,7 @@ namespace ProyectoExcel.Controllers
         private readonly CodigoDePagoDAO _codigoDePagoDAO;
         private readonly SubtipoValidoDAO _subtipoDAO;
         private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
+        private readonly ManagerDAO _managerDAO;
 
         public SolicitudesPendientesController(
             SolicitudDAO solicitudDAO,
@@ -30,7 +31,8 @@ namespace ProyectoExcel.Controllers
             CurrentRequestStatusDAO estatusDAO,
             CodigoDePagoDAO codigoDePagoDAO,
             SubtipoValidoDAO subtipoDAO,
-            ReglaCategoriaDAO reglaCategoriaDAO)
+            ReglaCategoriaDAO reglaCategoriaDAO,
+            ManagerDAO managerDAO)
         {
             _solicitudDAO = solicitudDAO;
             _validator = validator;
@@ -39,6 +41,7 @@ namespace ProyectoExcel.Controllers
             _codigoDePagoDAO = codigoDePagoDAO;
             _subtipoDAO = subtipoDAO;
             _reglaCategoriaDAO = reglaCategoriaDAO;
+            _managerDAO = managerDAO;
         }
 
         /// <summary>
@@ -101,7 +104,10 @@ namespace ProyectoExcel.Controllers
         public async Task<IActionResult> Index()
         {
             var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
-            var viewModel = new SolicitudesPendientesViewModel();
+            var viewModel = new SolicitudesPendientesViewModel
+            {
+                Managers = await _managerDAO.ObtenerTodosAsync()
+            };
 
             //  Validar TODOS los comentarios de golpe
             var erroresIALote = await _validator.ValidarComentariosLoteAsync(solicitudes);
