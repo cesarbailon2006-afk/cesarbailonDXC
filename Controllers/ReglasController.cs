@@ -257,19 +257,22 @@ namespace ProyectoExcel.Controllers
             var original = await _reglaDAO.ObtenerPorIdAsync(id);
             if (original == null) return Resultado(false, "", $"No existe la regla #{id}.");
 
+            var todas = await _reglaDAO.ObtenerTodasAsync();
+            var existentes = todas.Select(r => r.Codigo).Where(c => !string.IsNullOrEmpty(c)).Cast<string>();
+
             var copia = new ReglaValidacion
             {
-                Codigo = GenerarCodigoDuplicado(original.Codigo),
+                Codigo = GenerarCodigoDuplicado(original.Codigo, existentes),
                 Campo = original.Campo,
                 Tabla = original.Tabla,
                 Severidad = original.Severidad,
-                Descripcion = $"[Copia] {original.Descripcion}",
+                Descripcion = original.Descripcion, // Ya no pone [Copia]
                 TipoValidacion = original.TipoValidacion,
                 CampoRuta = original.CampoRuta,
                 Parametro1 = original.Parametro1,
                 Parametro2 = original.Parametro2,
-                Activa = false, // la copia se crea desactivada para forzar revision
-                Orden = 0       // se recalcula al final
+                Activa = false, // Se crea desactivada por precaución
+                Orden = 0
             };
 
             var idNuevo = await _reglaDAO.CrearAsync(copia);
@@ -282,7 +285,7 @@ namespace ProyectoExcel.Controllers
             return Resultado(false, "", "No se pudo duplicar la regla.");
         }
 
-     
+
 
         // =========================================================
         // REGLAS DE CATEGORIA
@@ -457,13 +460,16 @@ namespace ProyectoExcel.Controllers
             var original = await _reglaCategoriaDAO.ObtenerPorIdAsync(id);
             if (original == null) return Resultado(false, "", $"No existe la regla de categoria #{id}.");
 
+            var todas = await _reglaCategoriaDAO.ObtenerTodasAsync();
+            var existentes = todas.Select(r => r.Codigo).Where(c => !string.IsNullOrEmpty(c)).Cast<string>();
+
             var copia = new ReglaCategoria
             {
-                Codigo = GenerarCodigoDuplicado(original.Codigo),
+                Codigo = GenerarCodigoDuplicado(original.Codigo, existentes),
                 Categoria = original.Categoria,
                 TipoValidacion = original.TipoValidacion,
                 Severidad = original.Severidad,
-                Descripcion = $"[Copia] {original.Descripcion}",
+                Descripcion = original.Descripcion, // Ya no pone [Copia]
                 Parametro1 = original.Parametro1,
                 Parametro2 = original.Parametro2,
                 AplicaATurno = original.AplicaATurno,
@@ -481,7 +487,7 @@ namespace ProyectoExcel.Controllers
             return Resultado(false, "", "No se pudo duplicar la regla.");
         }
 
-     
+
 
         // =========================================================
         // REGLAS DE COMENTARIOS
@@ -643,19 +649,22 @@ namespace ProyectoExcel.Controllers
             var original = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
             if (original == null) return Resultado(false, "", $"No existe la regla de comentario #{id}.");
 
+            var todas = await _reglaComentarioDAO.ObtenerTodasAsync();
+            var existentes = todas.Select(r => r.Codigo).Where(c => !string.IsNullOrEmpty(c)).Cast<string>();
+
             var copia = new ReglaComentario
             {
-                Codigo = GenerarCodigoDuplicado(original.Codigo),
+                Codigo = GenerarCodigoDuplicado(original.Codigo, existentes),
                 Campo = original.Campo,
                 Tabla = original.Tabla,
                 Severidad = original.Severidad,
-                Descripcion = $"[Copia] {original.Descripcion}",
+                Descripcion = original.Descripcion, // Ya no pone [Copia]
                 TipoValidacion = original.TipoValidacion,
                 Parametro1 = original.Parametro1,
                 Parametro2 = original.Parametro2,
                 Activa = false,
                 Orden = 0,
-                categoria = original.categoria // Añadido: Copiar Categoria
+                categoria = original.categoria
             };
 
             var idNuevo = await _reglaComentarioDAO.CrearAsync(copia);
@@ -695,15 +704,7 @@ namespace ProyectoExcel.Controllers
             return (regla, null);
         }
 
-        // Validaciones comunes a las 3 familias de reglas (codigo, severidad,
-        // tipo no vacio).
-        private string? ValidarReglaComun(string? codigo, string? severidad, string? tipo)
-        {
-            if (string.IsNullOrWhiteSpace(codigo)) return "El codigo es obligatorio.";
-            if (string.IsNullOrWhiteSpace(tipo)) return "El tipo de validacion es obligatorio.";
-            if (!SeveridadesValidas.Contains(severidad ?? string.Empty)) return "Severidad no valida.";
-            return null;
-        }
+
 
         // Anti-zombie eliminado temporalmente. Antes habia un enum AmbitoRegla
         // y un metodo ValidarTipoConocido que rechazaba en los Crear* las
@@ -718,15 +719,46 @@ namespace ProyectoExcel.Controllers
         //   "REG-001-COPY-2" -> "REG-001-COPY-3"
         // Asi se evita la concatenacion en cadena ("-COPY22") que producia el
         // formato anterior tras varias duplicaciones.
-        private static string GenerarCodigoDuplicado(string original)
+        private static string GenerarCodigoDuplicado(string original, IEnumerable<string> codigosExistentes)
         {
-            if (string.IsNullOrWhiteSpace(original)) return $"COPY-{Guid.NewGuid():N}".Substring(0, 10);
-            var match = SufijoCopiaRegex.Match(original);
-            if (!match.Success) return $"{original}-COPY";
-            var prefijo = original.Substring(0, match.Index);
-            var grupoNumero = match.Groups[1];
-            var siguiente = grupoNumero.Success && int.TryParse(grupoNumero.Value, out var n) ? n + 1 : 2;
-            return $"{prefijo}-COPY-{siguiente}";
+            // Si la original no tiene código (caso muy raro), generamos uno genérico
+            if (string.IsNullOrWhiteSpace(original))
+                return $"REG-{Guid.NewGuid():N}".Substring(0, 10).ToUpper();
+
+            // 1. Extraer el prefijo de la regla original (ej: sacamos "CMT" de "CMT-050")
+            var partes = original.Split('-');
+            var prefijo = partes[0].ToUpperInvariant();
+
+            // 2. Buscar el número más alto que exista con ese prefijo en toda la base de datos
+            int maxNumero = 0;
+            foreach (var codigo in codigosExistentes)
+            {
+                if (!string.IsNullOrWhiteSpace(codigo) && codigo.StartsWith(prefijo + "-", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Extraemos solo la parte numérica (lo que va después del guion)
+                    var resto = codigo.Substring(prefijo.Length + 1);
+                    if (int.TryParse(resto, out int num))
+                    {
+                        if (num > maxNumero) maxNumero = num;
+                    }
+                }
+            }
+
+            // 3. Generar el siguiente código libre sumando 1 al máximo encontrado
+            var hashExistentes = new HashSet<string>(codigosExistentes, StringComparer.OrdinalIgnoreCase);
+            int siguiente = maxNumero + 1;
+
+            // Formateamos para que siempre tenga al menos 3 dígitos (ej: 51 -> 051)
+            var sugerencia = $"{prefijo}-{siguiente:D3}";
+
+            // 4. Bucle de seguridad por si acaso ese código exacto ya estuviera cogido
+            while (hashExistentes.Contains(sugerencia))
+            {
+                siguiente++;
+                sugerencia = $"{prefijo}-{siguiente:D3}";
+            }
+
+            return sugerencia;
         }
 
         // Auditoria envuelta en try/catch: un fallo al registrar la auditoria
