@@ -21,7 +21,7 @@
         </a>
     </div>
 
-    <div class="card shadow-sm mb-4 border-0" style="background-color: #faf8fd;">
+    <div class="card shadow-sm mb-4 border-0" style="background-color: #ffffff;">
         <div class="card-body">
             <form method="get" asp-action="DetalleEmpresa" class="row g-3 align-items-end">
                 <input type="hidden" name="nombre" value="@Model.NombreEmpresa" />
@@ -48,7 +48,7 @@
     @* ===== KPIs ===== *@
     <div class="row g-3 mb-4">
         <div class="col">
-            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#5200b3,#7b2ff2); color:#fff;">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#4995ff,#6faeff); color:#fff;">
                 <div class="card-body py-3">
                     <h2 class="fw-bold mb-0">@Model.TotalGuardias</h2>
                     <small>Guardias</small>
@@ -80,7 +80,7 @@
             </div>
         </div>
         <div class="col">
-            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#7c3aed,#a78bfa); color:#fff;">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#7c3aed,#a1e6ff); color:#fff;">
                 <div class="card-body py-3">
                     <h2 class="fw-bold mb-0">@Model.MediaIntervencionesPorGuardia.ToString("N2")</h2>
                     <small>Media interv./guardia</small>
@@ -94,7 +94,7 @@
         <div class="col-lg-6">
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
-                    <h5 class="fw-bold" style="color: #2d0066;"><i class="bi bi-shield-fill-check text-primary me-2"></i>Guardias (Mensual)</h5>
+                    <h5 class="fw-bold" style="color: #004aac;"><i class="bi bi-shield-fill-check text-primary me-2"></i>Guardias (Mensual)</h5>
                 </div>
                 <div class="card-body">
                     @if (Model.GuardiasPorMes.Count > 0)
@@ -111,7 +111,7 @@
         <div class="col-lg-6">
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
-                    <h5 class="fw-bold" style="color: #2d0066;"><i class="bi bi-tools text-success me-2"></i>Intervenciones (Mensual)</h5>
+                    <h5 class="fw-bold" style="color: #004aac;"><i class="bi bi-tools text-success me-2"></i>Intervenciones (Mensual)</h5>
                 </div>
                 <div class="card-body">
                     @if (Model.IntervencionesPorMes.Count > 0)
@@ -130,7 +130,7 @@
     @* ===== Tabla de trabajadores ===== *@
     <div class="card shadow-sm border-0">
         <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
-            <h5 class="fw-bold" style="color: #2d0066;"><i class="bi bi-people-fill text-info me-2"></i>Empleados asignados</h5>
+            <h5 class="fw-bold" style="color: #004aac;"><i class="bi bi-people-fill text-info me-2"></i>Empleados asignados</h5>
         </div>
         <div class="card-body p-0">
             @if (Model.Trabajadores.Any())
@@ -191,7 +191,7 @@
                 });
             }
 
-            crearBarra('graficaGuardias', 'Nº Guardias', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GuardiasPorMes)), '#5200b3');
+            crearBarra('graficaGuardias', 'Nº Guardias', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GuardiasPorMes)), '#4995ff');
             crearBarra('graficaIntervenciones', 'Nº Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorMes)), '#22c55e');
         });
         document.addEventListener('DOMContentLoaded', function () {
