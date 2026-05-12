@@ -392,6 +392,71 @@ namespace ProyectoExcel.Controllers
             return RedirectToAction("Index", new { tab = "empresas" });
         }
 
+        // =========================================================================
+        // REGION: Prefijos por Cliente (gestion desde la pestana "Prefijos")
+        // =========================================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AgregarPrefijo(string empresa, string prefijo, string pais)
+        {
+            empresa = empresa?.Trim() ?? string.Empty;
+            prefijo = prefijo?.Trim().ToUpperInvariant() ?? string.Empty;
+            pais = string.IsNullOrWhiteSpace(pais) ? "ES" : pais.Trim().ToUpperInvariant();
+
+            if (empresa.Length == 0 || prefijo.Length == 0)
+            {
+                TempData["ErrorPrefijo"] = "Faltan datos: necesito empresa y prefijo.";
+                return RedirectToAction("Index", new { tab = "prefijos" });
+            }
+
+            if (await _prefijoDAO.ExistePrefijoPaisAsync(prefijo, pais))
+            {
+                TempData["ErrorPrefijo"] = $"El prefijo \"{prefijo}\" ya existe para pais {pais}.";
+                return RedirectToAction("Index", new { tab = "prefijos" });
+            }
+
+            try
+            {
+                // Si el cliente no esta en EmpresasValidas lo damos de alta tambien,
+                // para que aparezca en la tab "Por Cliente" como cabecera.
+                if (!await _empresaDAO.ExisteAsync(empresa))
+                {
+                    await _empresaDAO.InsertarAsync(empresa);
+                }
+                await _prefijoDAO.InsertarAsync(prefijo, pais, empresa);
+                TempData["OkPrefijo"] = $"Prefijo \"{prefijo}\" ({pais}) anadido a \"{empresa}\".";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorPrefijo"] = $"No se pudo anadir el prefijo: {ex.Message}";
+            }
+            return RedirectToAction("Index", new { tab = "prefijos" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EliminarPrefijo(int idPrefijo)
+        {
+            if (idPrefijo <= 0)
+            {
+                TempData["ErrorPrefijo"] = "No se pudo identificar el prefijo.";
+                return RedirectToAction("Index", new { tab = "prefijos" });
+            }
+            try
+            {
+                await _prefijoDAO.EliminarAsync(idPrefijo);
+                TempData["OkPrefijo"] = "Prefijo eliminado.";
+            }
+            catch (Exception ex)
+            {
+                // FK violation tipica: hay ProyectosCliente apuntando al prefijo.
+                TempData["ErrorPrefijo"] = "No se pudo eliminar: probablemente hay proyectos asociados a este prefijo. Eliminalos antes en la pestana 'Por Cliente'.";
+                Console.WriteLine($"[EliminarPrefijo] {ex.Message}");
+            }
+            return RedirectToAction("Index", new { tab = "prefijos" });
+        }
+
         /// <summary>
         /// Auto-pueblar ProyectosCliente escaneando los CommentsNotes de
         /// solicitudes validadas y matcheando contra PrefijosEmpresa. No toca

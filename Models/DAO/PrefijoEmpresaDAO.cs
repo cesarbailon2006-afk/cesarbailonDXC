@@ -91,5 +91,47 @@ namespace ProyectoExcel.Models.DAO
                     g => g.OrderBy(p => p.Pais).ThenBy(p => p.Prefijo).ToList(),
                     StringComparer.OrdinalIgnoreCase);
         }
+
+        public async Task<bool> ExistePrefijoPaisAsync(string prefijo, string pais)
+        {
+            if (string.IsNullOrWhiteSpace(prefijo) || string.IsNullOrWhiteSpace(pais)) return false;
+            using var con = _db.GetConnection();
+            await con.OpenAsync();
+            using var cmd = new SqlCommand(
+                "SELECT 1 FROM PrefijosEmpresa WHERE Prefijo = @P AND Pais = @C", con);
+            cmd.Parameters.AddWithValue("@P", prefijo.Trim().ToUpperInvariant());
+            cmd.Parameters.AddWithValue("@C", pais.Trim().ToUpperInvariant());
+            return (await cmd.ExecuteScalarAsync()) != null;
+        }
+
+        public async Task<int> InsertarAsync(string prefijo, string pais, string empresa)
+        {
+            using var con = _db.GetConnection();
+            await con.OpenAsync();
+            const string sql = @"
+                INSERT INTO PrefijosEmpresa (Prefijo, Pais, Empresa)
+                OUTPUT INSERTED.IdPrefijo
+                VALUES (@P, @C, @E);";
+            using var cmd = new SqlCommand(sql, con);
+            cmd.Parameters.AddWithValue("@P", prefijo.Trim().ToUpperInvariant());
+            cmd.Parameters.AddWithValue("@C", pais.Trim().ToUpperInvariant());
+            cmd.Parameters.AddWithValue("@E", empresa.Trim());
+            var id = (int)(await cmd.ExecuteScalarAsync())!;
+            _cache.Remove(CacheKeyAll);
+            return id;
+        }
+
+        public async Task EliminarAsync(int idPrefijo)
+        {
+            using var con = _db.GetConnection();
+            await con.OpenAsync();
+            // Si hay ProyectosCliente apuntando a este prefijo, la FK lo bloquea.
+            // El controller debe avisar al usuario con un mensaje claro.
+            using var cmd = new SqlCommand(
+                "DELETE FROM PrefijosEmpresa WHERE IdPrefijo = @Id", con);
+            cmd.Parameters.AddWithValue("@Id", idPrefijo);
+            await cmd.ExecuteNonQueryAsync();
+            _cache.Remove(CacheKeyAll);
+        }
     }
 }
