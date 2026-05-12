@@ -183,6 +183,11 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpresaValidaDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaComentarioDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaAuditoriaDAO>();
 
+// Lectura de PrefijosEmpresa y CRUD de ProyectosCliente para el arbol de
+// "Estadisticas > Por Cliente" (plantilla, sin evaluador CMT-009 activo).
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.PrefijoEmpresaDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.ProyectoClienteDAO>();
+
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CurrentRequestStatusDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.CodigoDePagoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.ReglaComentarioDAO>();

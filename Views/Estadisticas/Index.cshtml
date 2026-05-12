@@ -105,6 +105,10 @@
 
         @* ===== TAB EMPRESAS ===== *@
         <div class="tab-pane fade @(esEmpresa ? "show active" : "")" id="panel-empresas" role="tabpanel">
+            @{
+                var arbol = ViewBag.ArbolClientes as ProyectoExcel.Models.ArbolClienteViewModel
+                            ?? new ProyectoExcel.Models.ArbolClienteViewModel();
+            }
             @if (TempData["OkCliente"] != null)
             {
                 <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -119,13 +123,27 @@
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             }
+            @if (TempData["OkProyecto"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    <i class="bi bi-check-circle-fill me-1"></i> @TempData["OkProyecto"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
+            @if (TempData["ErrorProyecto"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i> @TempData["ErrorProyecto"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            }
             <div class="card shadow-sm">
                 <div class="card-body pb-0">
                     <div class="row mb-3 align-items-center">
                         <div class="col-md-4">
                             <div class="input-group input-group-sm">
                                 <span class="input-group-text"><i class="bi bi-search"></i></span>
-                                <input type="text" id="buscadorEmpresa" class="form-control" placeholder="Buscar por nombre de Cliente..." />
+                                <input type="text" id="buscadorEmpresa" class="form-control" placeholder="Buscar por nombre de Cliente o codigo..." />
                             </div>
                         </div>
                         <div class="col-md-auto">
@@ -133,45 +151,134 @@
                                 <i class="bi bi-plus-circle me-1"></i> Añadir cliente
                             </button>
                         </div>
+                        <div class="col-md-auto ms-auto">
+                            <small class="text-muted">
+                                <strong>@arbol.TotalProyectosActivos</strong>/@arbol.TotalProyectos proyectos activos
+                                · <strong>@arbol.Empresas.Count</strong> clientes
+                            </small>
+                        </div>
                     </div>
                 </div>
-                <div class="card-body p-0">
-                    <div class="table-container" style="max-height: 600px; overflow-y: auto;">
-                        <table class="table table-hover mb-0">
-                            <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
-                                <tr>
-                                    <th>Nombre del cliente</th>
-                                    <th class="text-center">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tablaEmpresas">
-                                @if (empresas.Any())
-                                {
-                                    foreach (var empresa in empresas.OrderBy(e => e))
-                                    {
-                                        <tr style="cursor: pointer;" onclick="window.location.href='@Url.Action("DetalleEmpresa", new { nombre = empresa })'">
-                                            <td class="fw-bold nombre-empresa">@empresa</td>
-                                            <td class="text-center">
-                                                <a asp-action="DetalleEmpresa" asp-route-nombre="@empresa" class="btn btn-primary btn-sm rounded-pill px-3" onclick="event.stopPropagation();">
-                                                    <i class="bi bi-graph-up me-1"></i> Ver Estadísticas
-                                                </a>
-                                                <button type="button" class="btn btn-danger btn-sm rounded-pill px-3 ms-1"
-                                                        onclick="event.stopPropagation(); confirmarEliminarCliente('@Html.Raw(empresa.Replace("'", "\\'"))')">
-                                                    <i class="bi bi-trash me-1"></i> Eliminar
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    }
-                                }
-                                else
-                                {
-                                    <tr>
-                                        <td colspan="2" class="text-center py-4 text-muted">No se encontraron clientes en la base de datos.</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
+                <div class="card-body p-2" id="tablaEmpresas" style="max-height: 720px; overflow-y: auto;">
+                    @if (!arbol.Empresas.Any())
+                    {
+                        <div class="text-center py-4 text-muted">
+                            No se encontraron clientes en la base de datos.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="arbol-clientes">
+                            @foreach (var emp in arbol.Empresas)
+                            {
+                                var empSlug = $"emp-{emp.Slug}";
+                                <div class="empresa-nodo border-bottom py-1" data-empresa-nombre="@emp.Nombre.ToLowerInvariant()">
+                                    <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <button class="btn btn-link btn-sm text-decoration-none text-start fw-bold p-1 flex-grow-1 collapsed"
+                                                type="button" data-bs-toggle="collapse" data-bs-target="#@empSlug" aria-expanded="false">
+                                            <i class="bi bi-chevron-right chevron-icon"></i>
+                                            <i class="bi bi-building ms-1 me-1"></i>
+                                            <span class="nombre-empresa">@emp.Nombre</span>
+                                            <span class="badge bg-secondary ms-2">@emp.TotalProyectos</span>
+                                            @if (emp.TotalProyectosActivos != emp.TotalProyectos)
+                                            {
+                                                <span class="badge bg-warning text-dark ms-1" title="@(emp.TotalProyectos - emp.TotalProyectosActivos) inactivos">
+                                                    @emp.TotalProyectosActivos act.
+                                                </span>
+                                            }
+                                        </button>
+                                        <div class="d-flex gap-1 flex-shrink-0">
+                                            <a asp-action="DetalleEmpresa" asp-route-nombre="@emp.Nombre" class="btn btn-primary btn-sm rounded-pill px-3" title="Ver estadisticas">
+                                                <i class="bi bi-graph-up"></i>
+                                            </a>
+                                            <button type="button" class="btn btn-danger btn-sm rounded-pill px-2"
+                                                    onclick="confirmarEliminarCliente('@Html.Raw(emp.Nombre.Replace("'", "\\'"))')" title="Eliminar cliente">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div id="@empSlug" class="collapse ms-3 ps-3 border-start mt-1">
+                                        @if (!emp.Prefijos.Any())
+                                        {
+                                            <div class="text-muted small py-2 fst-italic">
+                                                Sin prefijos registrados. Anade filas a <code>PrefijosEmpresa</code> en la BD.
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            foreach (var pref in emp.Prefijos)
+                                            {
+                                                var prefSlug = $"pref-{pref.IdPrefijo}";
+                                                <div class="prefijo-nodo py-1">
+                                                    <div class="d-flex align-items-center gap-1">
+                                                        <button class="btn btn-link btn-sm text-decoration-none text-start p-1 flex-grow-1 collapsed"
+                                                                type="button" data-bs-toggle="collapse" data-bs-target="#@prefSlug" aria-expanded="false">
+                                                            <i class="bi bi-chevron-right chevron-icon"></i>
+                                                            <i class="bi bi-tag ms-1 me-1"></i>
+                                                            <code class="text-dark">@pref.Prefijo</code>
+                                                            <span class="badge bg-info text-dark ms-1">@pref.Pais</span>
+                                                            <small class="text-muted ms-2">@pref.Proyectos.Count proyecto(s)</small>
+                                                        </button>
+                                                        <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-2 flex-shrink-0"
+                                                                data-bs-toggle="modal" data-bs-target="#modalAgregarProyecto"
+                                                                data-idprefijo="@pref.IdPrefijo"
+                                                                data-prefijo="@pref.Prefijo"
+                                                                data-empresa="@emp.Nombre"
+                                                                title="Anadir codigo a este prefijo">
+                                                            <i class="bi bi-plus-circle"></i>
+                                                        </button>
+                                                    </div>
+                                                    <div id="@prefSlug" class="collapse ms-3 ps-3 border-start mt-1">
+                                                        @if (!pref.Proyectos.Any())
+                                                        {
+                                                            <div class="text-muted small py-1 fst-italic">
+                                                                Sin proyectos. Usa el boton <i class="bi bi-plus-circle"></i> para anadir.
+                                                            </div>
+                                                        }
+                                                        else
+                                                        {
+                                                            foreach (var p in pref.Proyectos)
+                                                            {
+                                                                <div class="proyecto-fila d-flex align-items-center gap-2 py-1 px-1 @(p.Activo ? "" : "opacity-50")"
+                                                                     data-codigo="@p.CodigoCompleto.ToLowerInvariant()">
+                                                                    <i class="bi bi-file-earmark-code"></i>
+                                                                    <code class="text-dark">@p.CodigoCompleto</code>
+                                                                    <span class="text-muted small flex-grow-1 nombre-proyecto-texto">
+                                                                        @(string.IsNullOrWhiteSpace(p.NombreProyecto) ? "—" : p.NombreProyecto)
+                                                                    </span>
+                                                                    <div class="form-check form-switch m-0" title="Marcar activo/inactivo">
+                                                                        <input class="form-check-input proyecto-activo-toggle" type="checkbox"
+                                                                               data-idproyecto="@p.IdProyecto"
+                                                                               @(p.Activo ? "checked" : "") />
+                                                                    </div>
+                                                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2"
+                                                                            data-bs-toggle="modal" data-bs-target="#modalEditarNombreProyecto"
+                                                                            data-idproyecto="@p.IdProyecto"
+                                                                            data-codigo="@p.CodigoCompleto"
+                                                                            data-nombre="@(p.NombreProyecto ?? "")"
+                                                                            title="Editar nombre">
+                                                                        <i class="bi bi-pencil"></i>
+                                                                    </button>
+                                                                    <form asp-action="EliminarProyecto" method="post" class="d-inline m-0"
+                                                                          onsubmit="return confirm('Eliminar el codigo @p.CodigoCompleto?');">
+                                                                        @Html.AntiForgeryToken()
+                                                                        <input type="hidden" name="idProyecto" value="@p.IdProyecto" />
+                                                                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2" title="Eliminar proyecto">
+                                                                            <i class="bi bi-trash"></i>
+                                                                        </button>
+                                                                    </form>
+                                                                </div>
+                                                            }
+                                                        }
+                                                    </div>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
                 </div>
             </div>
         </div>
@@ -319,6 +426,83 @@
     </div>
 </div>
 
+<!-- Modal Anadir Proyecto a un prefijo -->
+<div class="modal fade" id="modalAgregarProyecto" tabindex="-1" aria-labelledby="modalAgregarProyectoLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="AgregarProyecto" asp-controller="Estadisticas" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="agregarProyectoIdPrefijo" name="idPrefijo" />
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalAgregarProyectoLabel">
+                        <i class="bi bi-plus-circle me-1"></i> Anadir proyecto
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info mb-3 small">
+                        Cliente: <strong id="agregarProyectoEmpresaTexto"></strong>
+                        &middot; Prefijo: <code id="agregarProyectoPrefijoTexto"></code>
+                    </div>
+                    <div class="mb-3">
+                        <label for="codigoCompleto" class="form-label fw-bold">Codigo WBS completo</label>
+                        <input type="text" class="form-control" id="codigoCompleto" name="codigoCompleto"
+                               placeholder="ES1-8MAP6.01.04" required maxlength="50" />
+                        <small class="text-muted">Incluye pais, dijito-rol, prefijo y subniveles. Debe ser unico.</small>
+                    </div>
+                    <div class="mb-3">
+                        <label for="nombreProyecto" class="form-label">Nombre / descripcion (opcional)</label>
+                        <input type="text" class="form-control" id="nombreProyecto" name="nombreProyecto"
+                               placeholder="Guardia Reef Mapfre" maxlength="200" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">
+                        <i class="bi bi-x-circle me-1"></i> Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-success rounded-pill px-3">
+                        <i class="bi bi-check-circle me-1"></i> Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Editar Nombre Proyecto -->
+<div class="modal fade" id="modalEditarNombreProyecto" tabindex="-1" aria-labelledby="modalEditarNombreProyectoLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="EditarNombreProyecto" asp-controller="Estadisticas" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="editarProyectoId" name="idProyecto" />
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalEditarNombreProyectoLabel">
+                        <i class="bi bi-pencil me-1"></i> Editar nombre del proyecto
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2 small text-muted">Codigo: <code id="editarProyectoCodigoTexto"></code></div>
+                    <div class="mb-3">
+                        <label for="editarProyectoNombre" class="form-label fw-bold">Nombre / descripcion</label>
+                        <input type="text" class="form-control" id="editarProyectoNombre" name="nombreProyecto" maxlength="200" />
+                        <small class="text-muted">Deja vacio para borrar el nombre.</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">
+                        <i class="bi bi-x-circle me-1"></i> Cancelar
+                    </button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-3">
+                        <i class="bi bi-check-circle me-1"></i> Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script>
         function initTableSearch(inputId, tableSelector, nameSelector) {
@@ -338,7 +522,34 @@
         }
 
         initTableSearch('buscadorEmpleado', '#tablaEmpleados', '.nombre-empleado');
-        initTableSearch('buscadorEmpresa', '#tablaEmpresas', '.nombre-empresa');
+
+        // Buscador del arbol Por Cliente: filtra por nombre de empresa o por
+        // codigo WBS. Si una empresa no tiene matches, se oculta entera. Si
+        // un proyecto matchea, se auto-abre su rama (empresa + prefijo) para
+        // que el resultado sea visible sin clic adicional.
+        (function initArbolClientesSearch() {
+            var input = document.getElementById('buscadorEmpresa');
+            if (!input) return;
+            input.addEventListener('input', function () {
+                var filtro = (this.value || '').toLowerCase().trim();
+                var nodos = document.querySelectorAll('.arbol-clientes .empresa-nodo');
+                nodos.forEach(function (nodo) {
+                    var empresa = (nodo.dataset.empresaNombre || '');
+                    var codigos = Array.from(nodo.querySelectorAll('.proyecto-fila'))
+                        .map(function (f) { return f.dataset.codigo || ''; });
+                    var matchEmpresa = !filtro || empresa.indexOf(filtro) !== -1;
+                    var matchCodigo  = !filtro || codigos.some(function (c) { return c.indexOf(filtro) !== -1; });
+                    var visible = matchEmpresa || matchCodigo;
+                    nodo.style.display = visible ? '' : 'none';
+                    // Si el match es por codigo, abrimos la rama de empresa
+                    // automaticamente para que el resultado sea visible.
+                    if (filtro && matchCodigo && !matchEmpresa) {
+                        var collapses = nodo.querySelectorAll('.collapse');
+                        collapses.forEach(function (c) { c.classList.add('show'); });
+                    }
+                });
+            });
+        })();
 
         function normalizeFilterValue(value) {
             return (value || '')
@@ -396,5 +607,78 @@
             var modal = new bootstrap.Modal(document.getElementById('modalEliminarCliente'));
             modal.show();
         }
+
+        // Modal Agregar Proyecto: el boton "+" que lo abre lleva data-* con el
+        // prefijo y la empresa contextual. Bootstrap 5 dispara 'show.bs.modal'
+        // con relatedTarget = boton que lo abrio.
+        (function bindModalAgregarProyecto() {
+            var modal = document.getElementById('modalAgregarProyecto');
+            if (!modal) return;
+            modal.addEventListener('show.bs.modal', function (event) {
+                var trigger = event.relatedTarget;
+                if (!trigger) return;
+                document.getElementById('agregarProyectoIdPrefijo').value = trigger.dataset.idprefijo || '';
+                document.getElementById('agregarProyectoPrefijoTexto').textContent = trigger.dataset.prefijo || '';
+                document.getElementById('agregarProyectoEmpresaTexto').textContent = trigger.dataset.empresa || '';
+                document.getElementById('codigoCompleto').value = '';
+                document.getElementById('nombreProyecto').value = '';
+            });
+        })();
+
+        (function bindModalEditarNombreProyecto() {
+            var modal = document.getElementById('modalEditarNombreProyecto');
+            if (!modal) return;
+            modal.addEventListener('show.bs.modal', function (event) {
+                var trigger = event.relatedTarget;
+                if (!trigger) return;
+                document.getElementById('editarProyectoId').value = trigger.dataset.idproyecto || '';
+                document.getElementById('editarProyectoCodigoTexto').textContent = trigger.dataset.codigo || '';
+                document.getElementById('editarProyectoNombre').value = trigger.dataset.nombre || '';
+            });
+        })();
+
+        // Toggle Activo via AJAX (no recarga la pagina). Si falla, revierte
+        // el estado del switch y muestra un mensaje en alerta nativa.
+        (function bindProyectoActivoToggle() {
+            var antiforgery = document.querySelector('input[name="__RequestVerificationToken"]');
+            var token = antiforgery ? antiforgery.value : '';
+            document.querySelectorAll('.proyecto-activo-toggle').forEach(function (input) {
+                input.addEventListener('change', function () {
+                    var id = this.dataset.idproyecto;
+                    var fila = this.closest('.proyecto-fila');
+                    var deseado = this.checked;
+                    var prev = !deseado;
+                    var form = new FormData();
+                    form.append('idProyecto', id);
+                    form.append('__RequestVerificationToken', token);
+                    fetch('@Url.Action("ToggleProyectoActivo", "Estadisticas")', {
+                        method: 'POST',
+                        body: form
+                    }).then(function (res) {
+                        return res.ok ? res.json() : Promise.reject(res.statusText);
+                    }).then(function (data) {
+                        if (data && data.ok) {
+                            input.checked = data.activo;
+                            if (fila) fila.classList.toggle('opacity-50', !data.activo);
+                        } else { throw new Error(data && data.error ? data.error : 'unknown'); }
+                    }).catch(function (err) {
+                        input.checked = prev;
+                        alert('No se pudo cambiar el estado del proyecto: ' + err);
+                    });
+                });
+            });
+        })();
     </script>
+    <style>
+        /* Rotacion del chevron al abrir un collapse en el arbol Por Cliente. */
+        .arbol-clientes .btn-link[aria-expanded="true"] .chevron-icon {
+            transform: rotate(90deg);
+        }
+        .arbol-clientes .chevron-icon {
+            transition: transform 0.15s ease;
+            display: inline-block;
+        }
+        .arbol-clientes .empresa-nodo { transition: opacity 0.15s ease; }
+        .arbol-clientes .proyecto-fila { transition: opacity 0.15s ease; }
+    </style>
 }

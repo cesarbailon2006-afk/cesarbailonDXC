@@ -18,12 +18,21 @@ namespace ProyectoExcel.Controllers
         private readonly EmpleadoDAO _empleadoDAO;
         private readonly EstadisticasDAO _estadisticasDAO;
         private readonly EmpresaValidaDAO _empresaDAO;
+        private readonly PrefijoEmpresaDAO _prefijoDAO;
+        private readonly ProyectoClienteDAO _proyectoDAO;
 
-        public EstadisticasController(EmpleadoDAO empleadoDAO, EstadisticasDAO estadisticasDAO, EmpresaValidaDAO empresaDAO)
+        public EstadisticasController(
+            EmpleadoDAO empleadoDAO,
+            EstadisticasDAO estadisticasDAO,
+            EmpresaValidaDAO empresaDAO,
+            PrefijoEmpresaDAO prefijoDAO,
+            ProyectoClienteDAO proyectoDAO)
         {
             _empleadoDAO = empleadoDAO;
             _estadisticasDAO = estadisticasDAO;
             _empresaDAO = empresaDAO;
+            _prefijoDAO = prefijoDAO;
+            _proyectoDAO = proyectoDAO;
         }
 
         public async Task<IActionResult> Index()
@@ -32,11 +41,59 @@ namespace ProyectoExcel.Controllers
             var empleadosVacaciones = await _estadisticasDAO.ObtenerEmpleadosConVacacionesAsync(SubtipoVacaciones);
             var empresas = await _empresaDAO.ObtenerTodasAsync();
             ViewBag.Empresas = empresas;
+            ViewBag.ArbolClientes = await ConstruirArbolAsync(empresas);
             return View(new EstadisticasIndexViewModel
             {
                 Empleados = empleados,
                 EmpleadosVacaciones = empleadosVacaciones
             });
+        }
+
+        /// <summary>
+        /// Construye el arbol Empresa -> Prefijo -> Proyecto a partir de las
+        /// tres fuentes (EmpresasValidas, PrefijosEmpresa, ProyectosCliente).
+        ///
+        /// Una empresa aparece en el arbol si esta en EmpresasValidas O si
+        /// tiene al menos un prefijo en PrefijosEmpresa. Los prefijos sin
+        /// proyectos se siguen mostrando (rama vacia) para que el admin
+        /// pueda anadir el primer codigo desde la UI.
+        /// </summary>
+        private async Task<ArbolClienteViewModel> ConstruirArbolAsync(List<string> empresasValidas)
+        {
+            var prefijosPorEmpresa = await _prefijoDAO.ObtenerAgrupadosPorEmpresaAsync();
+            var proyectos = await _proyectoDAO.ObtenerTodosAsync();
+            var proyectosPorPrefijo = proyectos
+                .GroupBy(p => p.IdPrefijo)
+                .ToDictionary(g => g.Key, g => g.OrderBy(p => p.CodigoCompleto).ToList());
+
+            // Union de nombres de empresa que deberian aparecer en el arbol.
+            var nombresEmpresa = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var e in empresasValidas) nombresEmpresa.Add(e);
+            foreach (var e in prefijosPorEmpresa.Keys) nombresEmpresa.Add(e);
+
+            var arbol = new ArbolClienteViewModel();
+            foreach (var nombre in nombresEmpresa.OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
+            {
+                var nodo = new EmpresaNodo { Nombre = nombre };
+
+                if (prefijosPorEmpresa.TryGetValue(nombre, out var prefs))
+                {
+                    foreach (var pe in prefs)
+                    {
+                        var prefijoNodo = new PrefijoNodo
+                        {
+                            IdPrefijo = pe.IdPrefijo,
+                            Prefijo = pe.Prefijo,
+                            Pais = pe.Pais
+                        };
+                        if (proyectosPorPrefijo.TryGetValue(pe.IdPrefijo, out var ps))
+                            prefijoNodo.Proyectos = ps;
+                        nodo.Prefijos.Add(prefijoNodo);
+                    }
+                }
+                arbol.Empresas.Add(nodo);
+            }
+            return arbol;
         }
 
         public async Task<IActionResult> Detalle(int id, DateTime? fechaDesde, DateTime? fechaHasta)
@@ -248,6 +305,87 @@ namespace ProyectoExcel.Controllers
 
             await _empresaDAO.EliminarAsync(nombreCliente);
             TempData["OkCliente"] = $"Cliente \"{nombreCliente}\" eliminado correctamente.";
+            return RedirectToAction("Index", new { tab = "empresas" });
+        }
+
+        // =========================================================================
+        // REGION: Proyectos por Cliente (Phase 5 — plantilla CRUD sin cross-check)
+        // =========================================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AgregarProyecto(int idPrefijo, string codigoCompleto, string? nombreProyecto)
+        {
+            codigoCompleto = codigoCompleto?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(codigoCompleto) || idPrefijo <= 0)
+            {
+                TempData["ErrorProyecto"] = "Faltan datos del proyecto (codigo o prefijo).";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            if (await _proyectoDAO.ExisteCodigoAsync(codigoCompleto))
+            {
+                TempData["ErrorProyecto"] = $"El codigo \"{codigoCompleto}\" ya existe.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            try
+            {
+                await _proyectoDAO.InsertarAsync(codigoCompleto, idPrefijo, nombreProyecto);
+                TempData["OkProyecto"] = $"Proyecto \"{codigoCompleto}\" anadido correctamente.";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorProyecto"] = $"No se pudo anadir el proyecto: {ex.Message}";
+            }
+            return RedirectToAction("Index", new { tab = "empresas" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EditarNombreProyecto(int idProyecto, string? nombreProyecto)
+        {
+            if (idProyecto <= 0)
+            {
+                TempData["ErrorProyecto"] = "No se pudo identificar el proyecto.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+            await _proyectoDAO.ActualizarNombreAsync(idProyecto, nombreProyecto);
+            TempData["OkProyecto"] = "Nombre actualizado.";
+            return RedirectToAction("Index", new { tab = "empresas" });
+        }
+
+        /// <summary>
+        /// Toggle de Activo via AJAX. Devuelve JSON con el nuevo estado para que
+        /// la UI actualice el switch sin recargar la pagina entera.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ToggleProyectoActivo([FromForm] int idProyecto)
+        {
+            if (idProyecto <= 0) return BadRequest(new { ok = false, error = "id invalido" });
+            try
+            {
+                var nuevo = await _proyectoDAO.ToggleActivoAsync(idProyecto);
+                return Json(new { ok = true, activo = nuevo });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { ok = false, error = ex.Message });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> EliminarProyecto(int idProyecto)
+        {
+            if (idProyecto <= 0)
+            {
+                TempData["ErrorProyecto"] = "No se pudo identificar el proyecto.";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+            await _proyectoDAO.EliminarAsync(idProyecto);
+            TempData["OkProyecto"] = "Proyecto eliminado.";
             return RedirectToAction("Index", new { tab = "empresas" });
         }
     }
