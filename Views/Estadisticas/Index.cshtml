@@ -151,6 +151,15 @@
                                 <i class="bi bi-plus-circle me-1"></i> Añadir cliente
                             </button>
                         </div>
+                        <div class="col-md-auto">
+                            <form asp-action="ImportarProyectosDesdeHistorico" method="post" class="d-inline m-0"
+                                  onsubmit="return confirm('Escanear todos los CommentsNotes de solicitudes validadas y crear automaticamente los codigos WBS que falten en ProyectosCliente. Puede tardar unos segundos. Continuar?');">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-outline-primary btn-sm rounded-pill px-3" title="Auto-popular ProyectosCliente leyendo los codigos WBS del Historico validado">
+                                    <i class="bi bi-cloud-download me-1"></i> Importar desde Histórico
+                                </button>
+                            </form>
+                        </div>
                         <div class="col-md-auto ms-auto">
                             <small class="text-muted">
                                 <strong>@arbol.TotalProyectosActivos</strong>/@arbol.TotalProyectos proyectos activos

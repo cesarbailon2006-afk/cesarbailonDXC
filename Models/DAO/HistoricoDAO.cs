@@ -15,6 +15,36 @@ namespace ProyectoExcel.Models.DAO
             _db = db;
         }
 
+        /// <summary>
+        /// Devuelve todos los CommentsNotes DISTINTOS de solicitudes validadas
+        /// (Validada = 1). Usado por el import de ProyectosCliente para escanear
+        /// el corpus historico en busca de codigos WBS.
+        /// </summary>
+        public async Task<List<string>> ObtenerComentariosValidadosDistintosAsync()
+        {
+            var lista = new List<string>();
+            using var con = _db.GetConnection();
+            await con.OpenAsync();
+            const string sql = @"
+                SELECT DISTINCT d.CommentsNotes
+                FROM Solicitudes s
+                INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
+                WHERE s.Validada = 1
+                  AND d.CommentsNotes IS NOT NULL
+                  AND LEN(d.CommentsNotes) > 0;";
+            using var cmd = new SqlCommand(sql, con);
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                if (!reader.IsDBNull(0))
+                {
+                    var c = reader.GetString(0);
+                    if (!string.IsNullOrWhiteSpace(c)) lista.Add(c);
+                }
+            }
+            return lista;
+        }
+
         public async Task<List<HistoricoViewModel>> ObtenerHistoricoFiltradoAsync(
             string fecha_desde, string fecha_hasta, string trabajador,
             string empresa, string manager, string request_subtype, // Parámetro actualizado

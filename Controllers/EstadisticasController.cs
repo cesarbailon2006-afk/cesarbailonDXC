@@ -20,19 +20,22 @@ namespace ProyectoExcel.Controllers
         private readonly EmpresaValidaDAO _empresaDAO;
         private readonly PrefijoEmpresaDAO _prefijoDAO;
         private readonly ProyectoClienteDAO _proyectoDAO;
+        private readonly HistoricoDAO _historicoDAO;
 
         public EstadisticasController(
             EmpleadoDAO empleadoDAO,
             EstadisticasDAO estadisticasDAO,
             EmpresaValidaDAO empresaDAO,
             PrefijoEmpresaDAO prefijoDAO,
-            ProyectoClienteDAO proyectoDAO)
+            ProyectoClienteDAO proyectoDAO,
+            HistoricoDAO historicoDAO)
         {
             _empleadoDAO = empleadoDAO;
             _estadisticasDAO = estadisticasDAO;
             _empresaDAO = empresaDAO;
             _prefijoDAO = prefijoDAO;
             _proyectoDAO = proyectoDAO;
+            _historicoDAO = historicoDAO;
         }
 
         public async Task<IActionResult> Index()
@@ -386,6 +389,58 @@ namespace ProyectoExcel.Controllers
             }
             await _proyectoDAO.EliminarAsync(idProyecto);
             TempData["OkProyecto"] = "Proyecto eliminado.";
+            return RedirectToAction("Index", new { tab = "empresas" });
+        }
+
+        /// <summary>
+        /// Auto-pueblar ProyectosCliente escaneando los CommentsNotes de
+        /// solicitudes validadas y matcheando contra PrefijosEmpresa. No toca
+        /// nada de validacion en tiempo de carga (cross-check sigue apagado);
+        /// solo pre-llena el arbol de "Por Cliente" para no tener que dar de
+        /// alta los codigos a mano.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ImportarProyectosDesdeHistorico()
+        {
+            try
+            {
+                var comentarios = await _historicoDAO.ObtenerComentariosValidadosDistintosAsync();
+                if (comentarios.Count == 0)
+                {
+                    TempData["ErrorProyecto"] = "No hay comentarios en solicitudes validadas para escanear.";
+                    return RedirectToAction("Index", new { tab = "empresas" });
+                }
+
+                var prefijos = await _prefijoDAO.ObtenerTodosAsync();
+                if (prefijos.Count == 0)
+                {
+                    TempData["ErrorProyecto"] = "La tabla PrefijosEmpresa esta vacia. Ejecuta SQL\\CreatePrefijosEmpresa.sql primero.";
+                    return RedirectToAction("Index", new { tab = "empresas" });
+                }
+
+                var resultado = await _proyectoDAO.ImportarDesdeHistoricoAsync(comentarios, prefijos);
+
+                var msg = $"Escaneados {comentarios.Count} comentarios. " +
+                          $"{resultado.Importados} proyecto(s) importados, " +
+                          $"{resultado.YaExisten} ya existian.";
+                if (resultado.CodigosSinPrefijo.Count > 0)
+                {
+                    var muestra = string.Join(", ", resultado.CodigosSinPrefijo.Take(8));
+                    var resto = resultado.CodigosSinPrefijo.Count > 8
+                        ? $" (+{resultado.CodigosSinPrefijo.Count - 8} mas)" : "";
+                    msg += $" {resultado.CodigosSinPrefijo.Count} codigos omitidos por prefijo no registrado: {muestra}{resto}.";
+                }
+
+                if (resultado.Importados > 0)
+                    TempData["OkProyecto"] = msg;
+                else
+                    TempData["ErrorProyecto"] = msg;
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorProyecto"] = $"Fallo el import: {ex.Message}";
+            }
             return RedirectToAction("Index", new { tab = "empresas" });
         }
     }

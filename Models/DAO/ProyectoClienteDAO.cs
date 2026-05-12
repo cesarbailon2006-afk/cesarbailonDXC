@@ -2,10 +2,21 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// Resultado de <see cref="ProyectoClienteDAO.ImportarDesdeHistoricoAsync"/>.
+    /// </summary>
+    public record ImportProyectosResultado(
+        int Importados,
+        int YaExisten,
+        List<string> CodigosSinPrefijo);
+
+
     /// <summary>
     /// DAO de ProyectosCliente. Soporta lectura, alta/baja, edicion de nombre
     /// y toggle de Activo. Pensado para la UI del arbol en Estadisticas >
@@ -166,6 +177,118 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@Id", idProyecto);
             await cmd.ExecuteNonQueryAsync();
             _cache.Remove(CacheKeyAll);
+        }
+
+        // Regex de codigo WBS. Captura:
+        //   1) pais letras  (ES / PT)        2) pais digit          (1)
+        //   3) rol digit    (1/7/8...)       4) prefijo alfa        (MAP/AC/BB...)
+        //   5) digito de proyecto opcional   (6/18/31...)
+        //   6) sufijo dotted                 (.01.04 / .01.07.01)
+        //
+        // El "-?" tras el rol digit absorbe la errata vista en el corpus:
+        // "ES1-1-MAP6.01.04" -> se normaliza a "ES1-1MAP6.01.04".
+        private static readonly Regex RxCodigoWbs = new(
+            @"\b([A-Z]{2})(\d)-(\d)-?([A-Z]+)(\d*)((?:\.\d+){1,4})\b",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Escanea una lista de comentarios (los CommentsNotes de DetalleSolicitud
+        /// para solicitudes validadas) y crea filas en ProyectosCliente para todos
+        /// los codigos WBS detectados cuyo prefijo alfa exista en PrefijosEmpresa.
+        ///
+        /// Comportamiento:
+        ///  - Codigos ya presentes se cuentan como YaExisten (no se sobreescribe).
+        ///  - Codigos cuyo prefijo alfa no esta en PrefijosEmpresa se devuelven en
+        ///    CodigosSinPrefijo (lista deduplicada) para que el admin decida si
+        ///    anadirlos manualmente o seedear el prefijo.
+        ///  - Normaliza la errata "ES1-1-MAP6..." -> "ES1-1MAP6...".
+        ///  - NombreProyecto siempre se inserta como NULL: el texto que rodea al
+        ///    codigo es muy variable y parsearlo daria mas falsos positivos que
+        ///    valor. El admin lo rellena despues por la UI.
+        ///
+        /// NO usa transaccion: cada INSERT es independiente para que un fallo
+        /// puntual (constraint, conexion) no haga rollback de los aciertos.
+        /// </summary>
+        public async Task<ImportProyectosResultado> ImportarDesdeHistoricoAsync(
+            IEnumerable<string> comentarios,
+            IEnumerable<PrefijoEmpresa> prefijos)
+        {
+            // Lookup (alpha+pais) -> IdPrefijo. Case-insensitive en ambas dimensiones.
+            var lookup = new Dictionary<(string Alpha, string Pais), int>();
+            foreach (var p in prefijos)
+            {
+                var key = (
+                    Alpha: (p.Prefijo ?? "").Trim().ToUpperInvariant(),
+                    Pais:  (p.Pais    ?? "").Trim().ToUpperInvariant());
+                if (!string.IsNullOrEmpty(key.Alpha) && !lookup.ContainsKey(key))
+                    lookup[key] = p.IdPrefijo;
+            }
+
+            // Pasada 1: extraer codigos unicos y separar match-prefijo vs sin-prefijo.
+            var candidatos = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); // codigoNorm -> idPrefijo
+            var sinPrefijo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var raw in comentarios)
+            {
+                if (string.IsNullOrWhiteSpace(raw)) continue;
+                foreach (Match m in RxCodigoWbs.Matches(raw))
+                {
+                    var pais       = m.Groups[1].Value.ToUpperInvariant(); // "ES"
+                    var paisDigit  = m.Groups[2].Value;                     // "1"
+                    var rolDigit   = m.Groups[3].Value;                     // "8"
+                    var alpha      = m.Groups[4].Value.ToUpperInvariant(); // "MAP"
+                    var projDigit  = m.Groups[5].Value;                     // "6" o ""
+                    var suffix     = m.Groups[6].Value;                     // ".01.04"
+
+                    // Reconstrucion normalizada (sin dash extra entre rolDigit y alpha).
+                    var codigoNorm = $"{pais}{paisDigit}-{rolDigit}{alpha}{projDigit}{suffix}";
+
+                    if (lookup.TryGetValue((alpha, pais), out int idPrefijo))
+                    {
+                        // Si aparece dos veces con prefijos distintos (improbable),
+                        // se queda con el primero. Caso real no observado en el corpus.
+                        if (!candidatos.ContainsKey(codigoNorm))
+                            candidatos[codigoNorm] = idPrefijo;
+                    }
+                    else
+                    {
+                        sinPrefijo.Add(codigoNorm);
+                    }
+                }
+            }
+
+            // Pasada 2: insertar los nuevos.
+            int importados = 0, yaExisten = 0;
+            if (candidatos.Count > 0)
+            {
+                using var con = _db.GetConnection();
+                await con.OpenAsync();
+
+                foreach (var (codigo, idPref) in candidatos)
+                {
+                    using (var check = new SqlCommand(
+                        "SELECT 1 FROM ProyectosCliente WHERE CodigoCompleto = @C", con))
+                    {
+                        check.Parameters.AddWithValue("@C", codigo);
+                        if (await check.ExecuteScalarAsync() != null) { yaExisten++; continue; }
+                    }
+
+                    using var ins = new SqlCommand(
+                        "INSERT INTO ProyectosCliente (CodigoCompleto, IdPrefijo) VALUES (@C, @P);",
+                        con);
+                    ins.Parameters.AddWithValue("@C", codigo);
+                    ins.Parameters.AddWithValue("@P", idPref);
+                    await ins.ExecuteNonQueryAsync();
+                    importados++;
+                }
+            }
+
+            if (importados > 0) _cache.Remove(CacheKeyAll);
+
+            return new ImportProyectosResultado(
+                importados,
+                yaExisten,
+                sinPrefijo.OrderBy(s => s).ToList());
         }
     }
 }
