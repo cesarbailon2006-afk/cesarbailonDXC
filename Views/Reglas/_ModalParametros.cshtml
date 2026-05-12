@@ -26,6 +26,33 @@
                         Tipo: <code>@Model.TipoValidacion</code>
                     </p>
 
+                    @if (Model.ReglaTipoData == "comentario")
+                    {
+                        var categorias = new[] {
+                            new { Id = "", Nombre = "Global (Todas)" },
+                            new { Id = "ON_CALL", Nombre = "On Call" },
+                            new { Id = "INTERVENCION", Nombre = "Intervención" },
+                            new { Id = "SERV_TIME", Nombre = "Serv Time" },
+                            new { Id = "HORAS_EXTRA", Nombre = "Horas Extra" },
+                            new { Id = "EXTENSION_SERVICIO", Nombre = "Extensión Servicio" },
+                            new { Id = "NOCTURNIDAD", Nombre = "Nocturnidad" },
+                            new { Id = "AUSENCIA", Nombre = "Ausencia" }
+                        };
+
+                        <div class="mb-3">
+                            <label class="form-label">Categoría</label>
+                            <select name="Categoria" class="form-select">
+                                @foreach (var cat in categorias)
+                                {
+                                    // Compara usando el ExtraHiddenValue, asumiendo que lo pasas desde la vista Index
+                                    <option value="@cat.Id" selected="@(string.Equals(Model.ExtraHiddenValue, cat.Id, StringComparison.OrdinalIgnoreCase))">
+                                        @cat.Nombre
+                                    </option>
+                                }
+                            </select>
+                        </div>
+                    }
+
                     <div class="mb-3">
                         <label class="form-label">
                             @Model.Info.EtiquetaP1
@@ -45,7 +72,7 @@
                                     </option>
                                 }
                                 @if (!string.IsNullOrWhiteSpace(Model.Parametro1)
-                                                                     && !Model.Info.OpcionesP1!.Any(o => string.Equals(o.Valor, Model.Parametro1, StringComparison.OrdinalIgnoreCase)))
+                                                                                                && !Model.Info.OpcionesP1!.Any(o => string.Equals(o.Valor, Model.Parametro1, StringComparison.OrdinalIgnoreCase)))
                                 {
                                     <option value="@Model.Parametro1" selected disabled>@Model.Parametro1 (valor heredado)</option>
                                 }
@@ -78,7 +105,7 @@
                                     </option>
                                 }
                                 @if (!string.IsNullOrWhiteSpace(Model.Parametro2)
-                                                                     && !Model.Info.OpcionesP2!.Any(o => string.Equals(o.Valor, Model.Parametro2, StringComparison.OrdinalIgnoreCase)))
+                                                                                                  && !Model.Info.OpcionesP2!.Any(o => string.Equals(o.Valor, Model.Parametro2, StringComparison.OrdinalIgnoreCase)))
                                 {
                                     <option value="@Model.Parametro2" selected disabled>@Model.Parametro2 (valor heredado)</option>
                                 }
@@ -92,10 +119,6 @@
                         }
                     </div>
 
-                    @* Edicion de descripcion: siempre visible, incluso para reglas
-                       que no usan parametros. Al guardar, el endpoint detecta si
-                       cambio respecto al original y la actualiza junto con los
-                       parametros en una sola operacion auditada. *@
                     <div class="mb-2 border-top pt-3">
                         <label class="form-label fw-semibold">
                             <i class="bi bi-card-text me-1"></i>Descripcion
