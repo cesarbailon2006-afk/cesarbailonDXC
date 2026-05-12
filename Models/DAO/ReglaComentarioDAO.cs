@@ -130,7 +130,7 @@ namespace ProyectoExcel.Models.DAO
             return idGenerado;
         }
 
-        // ... (Resto de métodos ActualizarActiva, Severidad, etc. se mantienen igual ya que filtran por ID)
+       
 
         public async Task<ReglaComentario?> EliminarAsync(int idRegla)
         {
@@ -189,15 +189,24 @@ namespace ProyectoExcel.Models.DAO
             return filas > 0;
         }
 
-        public async Task<bool> ActualizarParametrosAsync(int idRegla, string? parametro1, string? parametro2)
+        public async Task<bool> ActualizarParametrosAsync(int idRegla, string? parametro1, string? parametro2, string? categoria)
         {
-            const string sql = AuditContextMarker.SetSql + "UPDATE ReglasComentario SET Parametro1 = @P1, Parametro2 = @P2 WHERE IdReglaComentario = @IdRegla";
+            const string sql = AuditContextMarker.SetSql + @"
+    UPDATE ReglasComentario
+    SET Parametro1 = @P1, 
+        Parametro2 = @P2,
+        Categoria = @Cat
+    WHERE IdReglaComentario = @IdRegla";
+
             using var connection = _db.GetConnection();
             await connection.OpenAsync();
+
             using var cmd = new SqlCommand(sql, connection);
-            cmd.Parameters.AddWithValue("@P1", string.IsNullOrWhiteSpace(parametro1) ? DBNull.Value : parametro1);
-            cmd.Parameters.AddWithValue("@P2", string.IsNullOrWhiteSpace(parametro2) ? DBNull.Value : parametro2);
+            cmd.Parameters.AddWithValue("@P1", string.IsNullOrWhiteSpace(parametro1) ? DBNull.Value : (object)parametro1);
+            cmd.Parameters.AddWithValue("@P2", string.IsNullOrWhiteSpace(parametro2) ? DBNull.Value : (object)parametro2);
+            cmd.Parameters.AddWithValue("@Cat", string.IsNullOrWhiteSpace(categoria) ? DBNull.Value : (object)categoria);
             cmd.Parameters.AddWithValue("@IdRegla", idRegla);
+
             var filas = await cmd.ExecuteNonQueryAsync();
             if (filas > 0) _invalidator.InvalidateAll();
             return filas > 0;

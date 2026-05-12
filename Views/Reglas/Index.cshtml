@@ -420,20 +420,20 @@
                             </tr>
                             
                             @await Html.PartialAsync("_ModalParametros", new ProyectoExcel.Models.ReglaParametrosModalData
-                            {
-                                ModalId = $"modalParamsCmt-{regla.IdReglaComentario}",
-                                IdRegla = regla.IdReglaComentario,
-                                ReglaTipoData = "comentario",
-                                Codigo = regla.Codigo,
-                                TipoValidacion = regla.TipoValidacion,
-                                Descripcion = regla.Descripcion,
-                                Parametro1 = regla.Parametro1,
-                                Parametro2 = regla.Parametro2,
-                                Info = info,
-                                ActionUrl = Url.Action("ParametrosComentario")!,
-                                ExtraHiddenName = null,
-                                ExtraHiddenValue = null
-                            })
+{
+    ModalId = $"modalParamsCmt-{regla.IdReglaComentario}",
+    IdRegla = regla.IdReglaComentario,
+    ReglaTipoData = "comentario",
+    Codigo = regla.Codigo,
+    TipoValidacion = regla.TipoValidacion,
+    Descripcion = regla.Descripcion,
+    Parametro1 = regla.Parametro1,
+    Parametro2 = regla.Parametro2,
+    Info = info,
+    ActionUrl = Url.Action("ParametrosComentario")!,
+    ExtraHiddenName = null, // <--- LA SOLUCIÓN
+    ExtraHiddenValue = regla.categoria 
+})
                         }
                         @if (!Model.Comentarios.Any())
                         {

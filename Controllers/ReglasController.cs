@@ -531,7 +531,7 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2, string? descripcion)
+        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2, string? descripcion, string? categoria)
         {
             var errorDesc = ValidarDescripcion(descripcion);
             if (errorDesc != null) return Resultado(false, "", errorDesc);
@@ -553,17 +553,22 @@ namespace ProyectoExcel.Controllers
             var nuevaDesc = descripcion!.Trim();
             var descCambio = !string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal);
 
-            if (!paramsCambiaron && !descCambio)
-                return Resultado(true, $"Regla de comentario #{id} sin cambios.", "");
+            // Detectar si la categoría cambió
+            var catCambio = !string.Equals(regla.categoria ?? string.Empty, categoria ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+
+            if (!paramsCambiaron && !descCambio && !catCambio)
+                return Resultado(true, $"Regla #{id} sin cambios.", "");
 
             var paramsOk = true;
-            if (paramsCambiaron)
+            if (paramsCambiaron || catCambio)
             {
-                paramsOk = await _reglaComentarioDAO.ActualizarParametrosAsync(id, p1, p2);
+                // Llamada al DAO con el nuevo parámetro de categoría
+                paramsOk = await _reglaComentarioDAO.ActualizarParametrosAsync(id, p1, p2, categoria);
                 if (paramsOk)
                 {
                     regla.Parametro1 = p1;
                     regla.Parametro2 = p2;
+                    regla.categoria = categoria;
                 }
             }
 
@@ -579,19 +584,12 @@ namespace ProyectoExcel.Controllers
 
             if (ok)
             {
-                var accion = (paramsCambiaron, descCambio) switch
-                {
-                    (true, true) => "PARAMETROS+DESCRIPCION",
-                    (true, false) => "PARAMETROS",
-                    (false, true) => "DESCRIPCION",
-                    _ => "EDIT"
-                };
-                await Auditar(TablaComentario, id, regla.Codigo, accion, antes, Serializar(regla));
+                await Auditar(TablaComentario, id, regla.Codigo, "EDIT_PARAMS_CAT", antes, Serializar(regla));
             }
 
             return ResultadoConDisplay(ok,
-                $"Regla de comentario #{id} actualizada.",
-                $"No se pudo actualizar la regla de comentario #{id}.",
+                $"Regla #{id} actualizada.",
+                $"No se pudo actualizar la regla #{id}.",
                 display);
         }
 
