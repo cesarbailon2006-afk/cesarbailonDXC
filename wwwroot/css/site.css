@@ -178,7 +178,7 @@ body {
 }
 
 .dxc-logo {
-    height: 18px;
+    height: 32px;
     width: auto;
     display: block;
     flex: 0 0 auto;
@@ -770,7 +770,7 @@ body {
     }
 
     .navbar-custom .dxc-logo {
-        height: 16px;
+        height: 24px;
     }
 
     .navbar-custom .nav-link {
