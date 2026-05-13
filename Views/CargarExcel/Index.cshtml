@@ -7,14 +7,14 @@
         .upload-card {
             background: #fff;
             border-radius: 18px;
-            box-shadow: 0 8px 32px rgba(73, 149, 255, 0.08);
+            box-shadow: 0 8px 32px rgba(14, 16, 32, 0.08);
             overflow: hidden;
             max-width: 520px;
             margin: 0 auto;
         }
 
         .upload-header {
-            background: linear-gradient(135deg, #004aac, #4995ff);
+            background: var(--dxc-midnight);
             padding: 2rem 2.2rem;
             color: #fff;
         }
@@ -44,7 +44,7 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            border: 2px dashed #d4c8e6;
+            border: 2px dashed var(--dxc-peach);
             background: #ffffff;
             border-radius: 14px;
             padding: 3rem 2rem;
@@ -53,13 +53,13 @@
         }
 
         .drop-zone:hover {
-            border-color: #6faeff;
-            background: #f3edfc;
+            border-color: var(--dxc-gold);
+            background: rgba(255, 201, 130, 0.12);
         }
 
         .drop-zone-active {
-            border-color: #6faeff !important;
-            background: #ede5fa !important;
+            border-color: var(--dxc-gold) !important;
+            background: rgba(255, 201, 130, 0.16) !important;
         }
 
         .drop-zone-loaded {
@@ -71,13 +71,13 @@
         .drop-icon {
             width: 56px;
             height: 56px;
-            background: linear-gradient(135deg, #4995ff, #6faeff);
+            background: linear-gradient(135deg, var(--dxc-gold), var(--dxc-melon));
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
             margin-bottom: 1rem;
-            box-shadow: 0 6px 18px rgba(73, 149, 255, 0.2);
+            box-shadow: 0 6px 18px rgba(250, 174, 65, 0.22);
         }
 
         .drop-icon-success {
@@ -108,7 +108,7 @@
 
         .change-link {
             font-size: 0.82rem;
-            color: #6faeff;
+            color: var(--dxc-red);
             cursor: pointer;
             background: none;
             border: none;
@@ -118,7 +118,7 @@
         }
 
         .change-link:hover {
-            color: #4995ff;
+            color: var(--dxc-melon);
         }
 
         .btn-upload {
@@ -128,22 +128,22 @@
             gap: 8px;
             width: 100%;
             padding: 14px;
-            background: linear-gradient(135deg, #4995ff, #6faeff);
-            color: #fff;
+            background: var(--dxc-gold);
+            color: var(--dxc-midnight);
             border: none;
             border-radius: 12px;
             font-size: 1rem;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.25s ease;
-            box-shadow: 0 4px 16px rgba(73, 149, 255, 0.25);
+            box-shadow: 0 4px 16px rgba(250, 174, 65, 0.25);
             margin-top: 1.8rem;
         }
 
         .btn-upload:hover {
             transform: translateY(-2px);
-            box-shadow: 0 8px 24px rgba(73, 149, 255, 0.35);
-            background: linear-gradient(135deg, #003a8c, #5fa0ff);
+            box-shadow: 0 8px 24px rgba(255, 126, 81, 0.28);
+            background: var(--dxc-melon);
         }
 
         .error-box {

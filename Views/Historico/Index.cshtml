@@ -45,15 +45,15 @@
             <form id="filtroHistoricoForm" method="get" asp-action="Index">
                 <div class="row g-3 mb-3">
                     <div class="col-md-6 col-lg-3">
-                        <label class="form-label fw-bold"><i class="bi bi-calendar3 me-1" style="color: #6faeff;"></i>Fecha desde</label>
+                        <label class="form-label fw-bold"><i class="bi bi-calendar3 me-1" style="color: var(--dxc-gold);"></i>Fecha desde</label>
                         <input type="date" name="fecha_desde" class="form-control form-control-sm" value="@fechaDesde" min="2000-01-01" max="@DateTime.Now.ToString("yyyy-MM-dd")">
                     </div>
                     <div class="col-md-6 col-lg-3">
-                        <label class="form-label fw-bold"><i class="bi bi-calendar3 me-1" style="color: #6faeff;"></i>Fecha hasta</label>
+                        <label class="form-label fw-bold"><i class="bi bi-calendar3 me-1" style="color: var(--dxc-gold);"></i>Fecha hasta</label>
                         <input type="date" name="fecha_hasta" class="form-control form-control-sm" value="@fechaHasta" min="2000-01-01" max="@DateTime.Now.ToString("yyyy-MM-dd")">
                     </div>
                     <div class="col-md-6 col-lg-2">
-                        <label class="form-label fw-bold"><i class="bi bi-person me-1" style="color: #6faeff;"></i>Empleado</label>
+                        <label class="form-label fw-bold"><i class="bi bi-person me-1" style="color: var(--dxc-gold);"></i>Empleado</label>
                         <select name="trabajador" class="form-select form-select-sm">
                             <option value="">Todos</option>
                             @foreach (var t in trabajadores)
@@ -63,7 +63,7 @@
                         </select>
                     </div>
                     <div class="col-md-6 col-lg-2">
-                        <label class="form-label fw-bold"><i class="bi bi-person-badge me-1" style="color: #6faeff;"></i>Manager</label>
+                        <label class="form-label fw-bold"><i class="bi bi-person-badge me-1" style="color: var(--dxc-gold);"></i>Manager</label>
                         <select name="manager" class="form-select form-select-sm">
                             <option value="">Todos</option>
                             @foreach (var m in managers)
@@ -73,7 +73,7 @@
                         </select>
                     </div>
                     <div class="col-md-6 col-lg-2">
-                        <label class="form-label fw-bold"><i class="bi bi-tag me-1" style="color: #6faeff;"></i>Subtipo</label>
+                        <label class="form-label fw-bold"><i class="bi bi-tag me-1" style="color: var(--dxc-gold);"></i>Subtipo</label>
                         <select name="request_subtype" class="form-select form-select-sm">
                             <option value="">Todos</option>
                             @foreach (var rs in requestSubtypes)
