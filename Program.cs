@@ -56,10 +56,58 @@ if (string.IsNullOrWhiteSpace(keyVaultUri))
         "Define KeyVault:Uri en appsettings.json o KeyVault__Uri como variable de entorno.");
 }
 
+// =========================================================
+// Eleccion de credencial para autenticarse contra el Vault
+// =========================================================
+// Dos modos posibles:
+//
+//   A) ClientSecretCredential (Service Principal "el programa como si mismo")
+//      Si estan los 3 valores KeyVault:TenantId + KeyVault:ClientId +
+//      KeyVault:ClientSecret en config, autenticamos con un App Registration
+//      previamente creado en el tenant del Vault. Esto NO depende de quien
+//      este logueado en Visual Studio ni de `az login`, asi que funciona
+//      cuando el dev tiene una cuenta en un tenant distinto al del Vault
+//      (caso tipico: Vault en cuenta personal, portatil de empresa con
+//      cuenta corporativa).
+//
+//   B) DefaultAzureCredential (fallback)
+//      Si falta cualquiera de los 3 valores, caemos al chain estandar:
+//        - App Service / Container Apps -> Managed Identity
+//        - Visual Studio / VS Code      -> cuenta logueada
+//        - CLI                          -> `az login`
+//      En produccion la opcion preferida es Managed Identity (cero secretos);
+//      en local el SP es lo mas robusto.
+//
+// SEGURIDAD: ClientId y TenantId son identificadores publicos (equivalente
+// a un email + dominio) y viven en appsettings.json committed. ClientSecret
+// es secreto y debe venir de variable de entorno (`KeyVault__ClientSecret`)
+// o, en App Service productivo, de Configuration > Application Settings.
+var kvTenantId     = builder.Configuration["KeyVault:TenantId"];
+var kvClientId     = builder.Configuration["KeyVault:ClientId"];
+var kvClientSecret = builder.Configuration["KeyVault:ClientSecret"];
+
+Azure.Core.TokenCredential vaultCredential;
+if (!string.IsNullOrWhiteSpace(kvTenantId)
+    && !string.IsNullOrWhiteSpace(kvClientId)
+    && !string.IsNullOrWhiteSpace(kvClientSecret))
+{
+    vaultCredential = new ClientSecretCredential(kvTenantId, kvClientId, kvClientSecret);
+    Console.WriteLine(
+        $"[Test_vault] Auth Vault: ClientSecretCredential " +
+        $"(App Registration {kvClientId} en tenant {kvTenantId}).");
+}
+else
+{
+    vaultCredential = new DefaultAzureCredential();
+    Console.WriteLine(
+        "[Test_vault] Auth Vault: DefaultAzureCredential " +
+        "(Managed Identity / cuenta logueada / az login).");
+}
+
 Console.WriteLine($"[Test_vault] Cargando secretos desde Key Vault '{keyVaultUri}' (sin fallback local).");
 builder.Configuration.AddAzureKeyVault(
     new Uri(keyVaultUri),
-    new DefaultAzureCredential(),
+    vaultCredential,
     new AzureKeyVaultConfigurationOptions
     {
         ReloadInterval = TimeSpan.FromMinutes(30)
