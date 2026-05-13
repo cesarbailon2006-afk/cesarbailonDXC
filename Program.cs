@@ -3,6 +3,7 @@
 using Azure.Extensions.AspNetCore.Configuration.Secrets;
 using Azure.Identity;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.UI;
 using ProyectoExcel.Models.DAO;
@@ -11,47 +12,58 @@ using ProyectoExcel.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // =========================================================
-// Azure Key Vault
+// Rama Test_vault — sin fallback a appsettings.Development.json
 // =========================================================
-// Si KeyVault:Uri esta configurado (App Service o dev con variable de entorno),
-// cargamos los secretos del Vault como provider de configuracion. Los nombres
-// de secreto usan "--" en lugar de ":" (ej. ConnectionStrings--DefaultConnection).
-// DefaultAzureCredential resuelve la credencial automaticamente:
-//   - App Service -> Managed Identity
-//   - Visual Studio / VS Code -> cuenta logueada
-//   - Local CLI -> `az login`
-// Si no hay Uri, seguimos con appsettings/user-secrets/env vars habituales.
-//
-// El try/catch hace que el Vault sea OPCIONAL: si el dev local no tiene rol
-// RBAC en el Vault (o no esta logueado), la app no crashea. Loguea un warning
-// y continua con appsettings.Development.json + variables de entorno. En
-// produccion con Managed Identity correctamente configurada, el catch nunca
-// dispara, asi que no enmascara errores reales.
-var keyVaultUri = builder.Configuration["KeyVault:Uri"];
-if (!string.IsNullOrWhiteSpace(keyVaultUri))
+// Quitamos el provider de appsettings.Development.json para garantizar
+// que los secretos (connection string SQL) provienen UNICAMENTE de
+// Azure Key Vault. Si el Vault no responde, la app debe fallar de forma
+// explicita en lugar de caer al archivo local con credenciales antiguas.
+// appsettings.json sigue cargandose porque solo contiene identificadores
+// publicos (TenantId, ClientId, KeyVault Uri, ApiComentario URL).
+var devJsonSource = builder.Configuration.Sources
+    .OfType<JsonConfigurationSource>()
+    .FirstOrDefault(s => string.Equals(s.Path, "appsettings.Development.json",
+                                        StringComparison.OrdinalIgnoreCase));
+if (devJsonSource != null)
 {
-    try
-    {
-        builder.Configuration.AddAzureKeyVault(
-            new Uri(keyVaultUri),
-            new DefaultAzureCredential(),
-            new AzureKeyVaultConfigurationOptions
-            {
-                ReloadInterval = TimeSpan.FromMinutes(30)
-            });
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine(
-            $"[KeyVault] No se pudo conectar al Vault '{keyVaultUri}'. " +
-            $"La app continuara con la config local (appsettings.json + appsettings.Development.json). " +
-            $"Causa: {ex.GetType().Name}: {ex.Message}");
-        Console.WriteLine(
-            "[KeyVault] Si esto pasa en produccion, revisa la Managed Identity y el rol 'Key Vault Secrets User'. " +
-            "Si esto pasa en local, haz `az login` con cuenta autorizada o pon `KeyVault:Uri = \"\"` en " +
-            "appsettings.Development.json para forzar el uso de secretos locales.");
-    }
+    builder.Configuration.Sources.Remove(devJsonSource);
+    Console.WriteLine("[Test_vault] Provider 'appsettings.Development.json' eliminado del chain de configuracion.");
 }
+
+// =========================================================
+// Azure Key Vault — OBLIGATORIO en la rama Test_vault
+// =========================================================
+// Esta rama existe para validar que la app puede leer los secretos
+// (connection string SQL, etc.) EXCLUSIVAMENTE desde Azure Key Vault.
+// A diferencia de Lira_p3, aqui:
+//   1. KeyVault:Uri es obligatorio (throw si esta vacio).
+//   2. El registro del provider NO se envuelve en try/catch: si la
+//      autenticacion falla (sin `az login`, sin RBAC, etc.) la app
+//      NO arranca y muestra el error de DefaultAzureCredential.
+//   3. El provider de appsettings.Development.json ya fue eliminado
+//      arriba, asi que no hay forma de que un secreto se cuele desde
+//      un archivo local.
+//
+// DefaultAzureCredential resuelve la credencial automaticamente:
+//   - App Service / Container Apps -> Managed Identity
+//   - Visual Studio / VS Code      -> cuenta logueada
+//   - Local CLI                    -> `az login`
+var keyVaultUri = builder.Configuration["KeyVault:Uri"];
+if (string.IsNullOrWhiteSpace(keyVaultUri))
+{
+    throw new InvalidOperationException(
+        "KeyVault:Uri no esta configurado. En la rama Test_vault es obligatorio. " +
+        "Define KeyVault:Uri en appsettings.json o KeyVault__Uri como variable de entorno.");
+}
+
+Console.WriteLine($"[Test_vault] Cargando secretos desde Key Vault '{keyVaultUri}' (sin fallback local).");
+builder.Configuration.AddAzureKeyVault(
+    new Uri(keyVaultUri),
+    new DefaultAzureCredential(),
+    new AzureKeyVaultConfigurationOptions
+    {
+        ReloadInterval = TimeSpan.FromMinutes(30)
+    });
 
 // Add services to the container.
 builder.Services.AddControllersWithViews()
@@ -154,7 +166,14 @@ builder.Services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.Authe
     };
 });
 
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")!;
+// En Test_vault la connection string DEBE venir del Key Vault.
+// Si no se cargo, lanzamos error explicativo en vez de NullReferenceException.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection no se cargo desde Key Vault. " +
+        "Verifica que el secreto 'ConnectionStrings--DefaultConnection' exista en el " +
+        "Vault configurado en KeyVault:Uri y que la identidad actual (Managed Identity " +
+        "en Azure / `az login` en local) tenga el rol 'Key Vault Secrets User'.");
 
 // Registrar la base de datos
 builder.Services.AddSingleton(new ProyectoExcel.Models.DAO.DbConnection(connectionString));
