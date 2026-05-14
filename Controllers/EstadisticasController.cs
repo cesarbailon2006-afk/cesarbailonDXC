@@ -70,6 +70,7 @@ namespace ProyectoExcel.Controllers
         /// </summary>
         private async Task<ArbolClienteViewModel> ConstruirArbolAsync(List<string> empresasValidas)
         {
+            var idsEmpresaPorNombre = await _empresaDAO.ObtenerIdsPorNombreAsync();
             var prefijosPorEmpresa = await _prefijoDAO.ObtenerAgrupadosPorEmpresaAsync();
             var proyectos = await _proyectoDAO.ObtenerTodosAsync();
             var proyectosPorPrefijo = proyectos
@@ -84,7 +85,11 @@ namespace ProyectoExcel.Controllers
             var arbol = new ArbolClienteViewModel();
             foreach (var nombre in nombresEmpresa.OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
             {
-                var nodo = new EmpresaNodo { Nombre = nombre };
+                var nodo = new EmpresaNodo
+                {
+                    IdEmpresa = idsEmpresaPorNombre.TryGetValue(nombre, out var idEmpresa) ? idEmpresa : null,
+                    Nombre = nombre
+                };
 
                 if (prefijosPorEmpresa.TryGetValue(nombre, out var prefs))
                 {
@@ -324,7 +329,7 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AgregarProyecto(int idPrefijo, string codigoCompleto, string? nombreProyecto)
+        public async Task<IActionResult> AgregarProyecto(int idPrefijo, int? idEmpresa, string codigoCompleto, string? nombreProyecto)
         {
             codigoCompleto = codigoCompleto?.Trim() ?? string.Empty;
             if (string.IsNullOrEmpty(codigoCompleto) || idPrefijo <= 0)
@@ -341,7 +346,7 @@ namespace ProyectoExcel.Controllers
 
             try
             {
-                await _proyectoDAO.InsertarAsync(codigoCompleto, idPrefijo, nombreProyecto);
+                await _proyectoDAO.InsertarAsync(codigoCompleto, idPrefijo, idEmpresa, nombreProyecto);
                 TempData["OkProyecto"] = $"Proyecto \"{codigoCompleto}\" anadido correctamente.";
             }
             catch (Exception ex)
@@ -491,7 +496,8 @@ namespace ProyectoExcel.Controllers
                     return RedirectToAction("Index", new { tab = "empresas" });
                 }
 
-                var resultado = await _proyectoDAO.ImportarDesdeHistoricoAsync(comentarios, prefijos);
+                var idsEmpresaPorNombre = await _empresaDAO.ObtenerIdsPorNombreAsync();
+                var resultado = await _proyectoDAO.ImportarDesdeHistoricoAsync(comentarios, prefijos, idsEmpresaPorNombre);
 
                 var msg = $"Escaneados {comentarios.Count} comentarios. " +
                           $"{resultado.Importados} proyecto(s) importados, " +

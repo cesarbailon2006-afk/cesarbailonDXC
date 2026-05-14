@@ -24,6 +24,7 @@ namespace ProyectoExcel.Models
 
     public class EmpresaNodo
     {
+        public int? IdEmpresa { get; set; }
         public string Nombre { get; set; } = string.Empty;
         public List<PrefijoNodo> Prefijos { get; set; } = new();
         public int TotalProyectos => Prefijos.Sum(p => p.Proyectos.Count);

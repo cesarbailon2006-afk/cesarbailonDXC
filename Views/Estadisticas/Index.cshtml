@@ -263,6 +263,7 @@
                                                     <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-2 me-1"
                                                             data-bs-toggle="modal" data-bs-target="#modalAgregarProyecto"
                                                             data-empresa="@emp.Nombre"
+                                                            data-idempresa="@emp.IdEmpresa"
                                                             title="Añadir codigo de proyecto">
                                                         <i class="bi bi-plus-circle"></i> Codigo
                                                     </button>
@@ -613,6 +614,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
+                    <input type="hidden" id="agregarProyectoIdEmpresa" name="idEmpresa" />
                     <div class="alert alert-info mb-3 small">
                         Cliente: <strong id="agregarProyectoEmpresaTexto"></strong>
                     </div>
@@ -878,7 +880,7 @@
             modal.show();
         }
 
-        // Modal Agregar Proyecto: el trigger lleva solo data-empresa. Aqui
+        // Modal Agregar Proyecto: el trigger lleva data-empresa e idEmpresa.
         // poblamos el <select> de prefijos a partir del JSON embebido (los
         // prefijos disponibles para ese cliente). Si solo hay uno, se
         // pre-selecciona; si hay varios, el usuario elige.
@@ -895,6 +897,7 @@
                 if (!trigger) return;
                 var empresa = trigger.dataset.empresa || '';
                 document.getElementById('agregarProyectoEmpresaTexto').textContent = empresa;
+                document.getElementById('agregarProyectoIdEmpresa').value = trigger.dataset.idempresa || '';
 
                 var select = document.getElementById('agregarProyectoIdPrefijo');
                 select.innerHTML = '';
