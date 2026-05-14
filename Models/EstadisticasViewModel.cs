@@ -7,6 +7,8 @@ namespace ProyectoExcel.Models
     {
         public List<Empleado> Empleados { get; set; } = new();
         public List<EmpleadoVacacionesViewModel> EmpleadosVacaciones { get; set; } = new();
+        public List<Manager> Managers { get; set; } = new();
+        public Dictionary<int, List<string>> ManagersPorEmpleado { get; set; } = new();
     }
 
     public class EmpleadoVacacionesViewModel

@@ -257,19 +257,22 @@ namespace ProyectoExcel.Controllers
             var original = await _reglaDAO.ObtenerPorIdAsync(id);
             if (original == null) return Resultado(false, "", $"No existe la regla #{id}.");
 
+            var todas = await _reglaDAO.ObtenerTodasAsync();
+            var existentes = todas.Select(r => r.Codigo).Where(c => !string.IsNullOrEmpty(c)).Cast<string>();
+
             var copia = new ReglaValidacion
             {
-                Codigo = GenerarCodigoDuplicado(original.Codigo),
+                Codigo = GenerarCodigoDuplicado(original.Codigo, existentes),
                 Campo = original.Campo,
                 Tabla = original.Tabla,
                 Severidad = original.Severidad,
-                Descripcion = $"[Copia] {original.Descripcion}",
+                Descripcion = original.Descripcion, // Ya no pone [Copia]
                 TipoValidacion = original.TipoValidacion,
                 CampoRuta = original.CampoRuta,
                 Parametro1 = original.Parametro1,
                 Parametro2 = original.Parametro2,
-                Activa = false, // la copia se crea desactivada para forzar revision
-                Orden = 0       // se recalcula al final
+                Activa = false, // Se crea desactivada por precaución
+                Orden = 0
             };
 
             var idNuevo = await _reglaDAO.CrearAsync(copia);
@@ -282,7 +285,7 @@ namespace ProyectoExcel.Controllers
             return Resultado(false, "", "No se pudo duplicar la regla.");
         }
 
-     
+
 
         // =========================================================
         // REGLAS DE CATEGORIA
@@ -457,13 +460,16 @@ namespace ProyectoExcel.Controllers
             var original = await _reglaCategoriaDAO.ObtenerPorIdAsync(id);
             if (original == null) return Resultado(false, "", $"No existe la regla de categoria #{id}.");
 
+            var todas = await _reglaCategoriaDAO.ObtenerTodasAsync();
+            var existentes = todas.Select(r => r.Codigo).Where(c => !string.IsNullOrEmpty(c)).Cast<string>();
+
             var copia = new ReglaCategoria
             {
-                Codigo = GenerarCodigoDuplicado(original.Codigo),
+                Codigo = GenerarCodigoDuplicado(original.Codigo, existentes),
                 Categoria = original.Categoria,
                 TipoValidacion = original.TipoValidacion,
                 Severidad = original.Severidad,
-                Descripcion = $"[Copia] {original.Descripcion}",
+                Descripcion = original.Descripcion, // Ya no pone [Copia]
                 Parametro1 = original.Parametro1,
                 Parametro2 = original.Parametro2,
                 AplicaATurno = original.AplicaATurno,
@@ -481,7 +487,7 @@ namespace ProyectoExcel.Controllers
             return Resultado(false, "", "No se pudo duplicar la regla.");
         }
 
-     
+
 
         // =========================================================
         // REGLAS DE COMENTARIOS
@@ -531,7 +537,7 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2, string? descripcion)
+        public async Task<IActionResult> ParametrosComentario(int id, string? parametro1, string? parametro2, string? descripcion, string? categoria)
         {
             var errorDesc = ValidarDescripcion(descripcion);
             if (errorDesc != null) return Resultado(false, "", errorDesc);
@@ -553,17 +559,22 @@ namespace ProyectoExcel.Controllers
             var nuevaDesc = descripcion!.Trim();
             var descCambio = !string.Equals(regla.Descripcion?.Trim() ?? string.Empty, nuevaDesc, StringComparison.Ordinal);
 
-            if (!paramsCambiaron && !descCambio)
-                return Resultado(true, $"Regla de comentario #{id} sin cambios.", "");
+            // Detectar si la categoría cambió
+            var catCambio = !string.Equals(regla.categoria ?? string.Empty, categoria ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+
+            if (!paramsCambiaron && !descCambio && !catCambio)
+                return Resultado(true, $"Regla #{id} sin cambios.", "");
 
             var paramsOk = true;
-            if (paramsCambiaron)
+            if (paramsCambiaron || catCambio)
             {
-                paramsOk = await _reglaComentarioDAO.ActualizarParametrosAsync(id, p1, p2);
+                // Llamada al DAO con el nuevo parámetro de categoría
+                paramsOk = await _reglaComentarioDAO.ActualizarParametrosAsync(id, p1, p2, categoria);
                 if (paramsOk)
                 {
                     regla.Parametro1 = p1;
                     regla.Parametro2 = p2;
+                    regla.categoria = categoria;
                 }
             }
 
@@ -579,19 +590,12 @@ namespace ProyectoExcel.Controllers
 
             if (ok)
             {
-                var accion = (paramsCambiaron, descCambio) switch
-                {
-                    (true, true) => "PARAMETROS+DESCRIPCION",
-                    (true, false) => "PARAMETROS",
-                    (false, true) => "DESCRIPCION",
-                    _ => "EDIT"
-                };
-                await Auditar(TablaComentario, id, regla.Codigo, accion, antes, Serializar(regla));
+                await Auditar(TablaComentario, id, regla.Codigo, "EDIT_PARAMS_CAT", antes, Serializar(regla));
             }
 
             return ResultadoConDisplay(ok,
-                $"Regla de comentario #{id} actualizada.",
-                $"No se pudo actualizar la regla de comentario #{id}.",
+                $"Regla #{id} actualizada.",
+                $"No se pudo actualizar la regla #{id}.",
                 display);
         }
 
@@ -599,8 +603,10 @@ namespace ProyectoExcel.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CrearComentario(ReglaComentario regla)
         {
-            var errorValidacion = ValidarReglaComun(regla.Codigo, regla.Severidad, regla.TipoValidacion);
-            if (errorValidacion != null) return Resultado(false, "", errorValidacion);
+            // Nota: Aquí se usa el Model Binding de ASP.NET, si la clase ReglaComentario 
+            // tiene la propiedad Categoria, se llenará sola desde el Wizard.
+            if (string.IsNullOrWhiteSpace(regla.TipoValidacion)) return Resultado(false, "", "Tipo obligatorio.");
+            if (!SeveridadesValidas.Contains(regla.Severidad ?? "")) return Resultado(false, "", "Severidad no válida.");
 
             var info = TipoReglaMetadata.InfoComentario(regla.TipoValidacion);
             var (p1, p2) = TipoReglaMetadata.NormalizarParametros(info, regla.Parametro1, regla.Parametro2);
@@ -613,9 +619,9 @@ namespace ProyectoExcel.Controllers
             {
                 regla.IdReglaComentario = idNuevo;
                 await Auditar(TablaComentario, idNuevo, regla.Codigo, "CREAR", null, Serializar(regla));
-                return Resultado(true, $"Regla de comentario creada con id #{idNuevo}.", "");
+                return Resultado(true, $"Regla creada con id #{idNuevo}.", "");
             }
-            return Resultado(false, "", "No se pudo crear la regla.");
+            return Resultado(false, "", "No se pudo crear.");
         }
 
         [HttpPost]
@@ -635,6 +641,7 @@ namespace ProyectoExcel.Controllers
             return Resultado(false, "", $"No se pudo eliminar la regla de comentario #{id}.");
         }
 
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DuplicarComentario(int id)
@@ -642,18 +649,22 @@ namespace ProyectoExcel.Controllers
             var original = await _reglaComentarioDAO.ObtenerPorIdAsync(id);
             if (original == null) return Resultado(false, "", $"No existe la regla de comentario #{id}.");
 
+            var todas = await _reglaComentarioDAO.ObtenerTodasAsync();
+            var existentes = todas.Select(r => r.Codigo).Where(c => !string.IsNullOrEmpty(c)).Cast<string>();
+
             var copia = new ReglaComentario
             {
-                Codigo = GenerarCodigoDuplicado(original.Codigo),
+                Codigo = GenerarCodigoDuplicado(original.Codigo, existentes),
                 Campo = original.Campo,
                 Tabla = original.Tabla,
                 Severidad = original.Severidad,
-                Descripcion = $"[Copia] {original.Descripcion}",
+                Descripcion = original.Descripcion, // Ya no pone [Copia]
                 TipoValidacion = original.TipoValidacion,
                 Parametro1 = original.Parametro1,
                 Parametro2 = original.Parametro2,
                 Activa = false,
-                Orden = 0
+                Orden = 0,
+                categoria = original.categoria
             };
 
             var idNuevo = await _reglaComentarioDAO.CrearAsync(copia);
@@ -693,15 +704,7 @@ namespace ProyectoExcel.Controllers
             return (regla, null);
         }
 
-        // Validaciones comunes a las 3 familias de reglas (codigo, severidad,
-        // tipo no vacio).
-        private string? ValidarReglaComun(string? codigo, string? severidad, string? tipo)
-        {
-            if (string.IsNullOrWhiteSpace(codigo)) return "El codigo es obligatorio.";
-            if (string.IsNullOrWhiteSpace(tipo)) return "El tipo de validacion es obligatorio.";
-            if (!SeveridadesValidas.Contains(severidad ?? string.Empty)) return "Severidad no valida.";
-            return null;
-        }
+
 
         // Anti-zombie eliminado temporalmente. Antes habia un enum AmbitoRegla
         // y un metodo ValidarTipoConocido que rechazaba en los Crear* las
@@ -716,44 +719,60 @@ namespace ProyectoExcel.Controllers
         //   "REG-001-COPY-2" -> "REG-001-COPY-3"
         // Asi se evita la concatenacion en cadena ("-COPY22") que producia el
         // formato anterior tras varias duplicaciones.
-        private static string GenerarCodigoDuplicado(string original)
+        private static string GenerarCodigoDuplicado(string original, IEnumerable<string> codigosExistentes)
         {
+            // Si la original no tiene código (caso muy raro), generamos uno genérico
             if (string.IsNullOrWhiteSpace(original))
-                return $"COPY-{Guid.NewGuid():N}".Substring(0, 10);
+                return $"REG-{Guid.NewGuid():N}".Substring(0, 10).ToUpper();
 
-            var match = SufijoCopiaRegex.Match(original);
-            if (!match.Success)
-                return $"{original}-COPY";
+            // 1. Extraer el prefijo de la regla original (ej: sacamos "CMT" de "CMT-050")
+            var partes = original.Split('-');
+            var prefijo = partes[0].ToUpperInvariant();
 
-            var prefijo = original.Substring(0, match.Index);
-            var grupoNumero = match.Groups[1];
-            var siguiente = grupoNumero.Success && int.TryParse(grupoNumero.Value, out var n)
-                ? n + 1
-                : 2;
-            return $"{prefijo}-COPY-{siguiente}";
+            // 2. Buscar el número más alto que exista con ese prefijo en toda la base de datos
+            int maxNumero = 0;
+            foreach (var codigo in codigosExistentes)
+            {
+                if (!string.IsNullOrWhiteSpace(codigo) && codigo.StartsWith(prefijo + "-", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Extraemos solo la parte numérica (lo que va después del guion)
+                    var resto = codigo.Substring(prefijo.Length + 1);
+                    if (int.TryParse(resto, out int num))
+                    {
+                        if (num > maxNumero) maxNumero = num;
+                    }
+                }
+            }
+
+            // 3. Generar el siguiente código libre sumando 1 al máximo encontrado
+            var hashExistentes = new HashSet<string>(codigosExistentes, StringComparer.OrdinalIgnoreCase);
+            int siguiente = maxNumero + 1;
+
+            // Formateamos para que siempre tenga al menos 3 dígitos (ej: 51 -> 051)
+            var sugerencia = $"{prefijo}-{siguiente:D3}";
+
+            // 4. Bucle de seguridad por si acaso ese código exacto ya estuviera cogido
+            while (hashExistentes.Contains(sugerencia))
+            {
+                siguiente++;
+                sugerencia = $"{prefijo}-{siguiente:D3}";
+            }
+
+            return sugerencia;
         }
 
         // Auditoria envuelta en try/catch: un fallo al registrar la auditoria
         // NO debe revertir la accion ya aplicada en BD (el cambio ya esta
         // commiteado por el DAO correspondiente). Solo dejamos rastro en log
         // para que un admin lo investigue.
-        private async Task Auditar(string tablaRegla, int? idRegla, string? codigo, string accion,
-            string? antes, string? despues, string? razonCambio = null)
+        private async Task Auditar(string tablaRegla, int? idRegla, string? codigo, string accion, string? antes, string? despues, string? razon = null)
         {
-            var managerId = HttpContext.Session.GetInt32("ManagerID");
-            var managerName = HttpContext.Session.GetString("ManagerName");
-            try
-            {
-                await _auditoriaDAO.RegistrarAsync(tablaRegla, idRegla, codigo, accion,
-                    managerId, managerName, antes, despues, razonCambio);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex,
-                    "Fallo registrando auditoria para {TablaRegla} #{IdRegla} accion {Accion} (ManagerID={ManagerID})",
-                    tablaRegla, idRegla, accion, managerId);
-            }
+            var mId = HttpContext.Session.GetInt32("ManagerID");
+            var mName = HttpContext.Session.GetString("ManagerName");
+            try { await _auditoriaDAO.RegistrarAsync(tablaRegla, idRegla, codigo, accion, mId, mName, antes, despues, razon); }
+            catch (Exception ex) { _logger.LogError(ex, "Error auditoria"); }
         }
+
 
         // Limites de la descripcion: refleja la columna NVARCHAR(500) en BD.
         // Se valida server-side aunque la UI ya limite con maxlength, para
@@ -773,25 +792,15 @@ namespace ProyectoExcel.Controllers
             return null;
         }
 
-        private static readonly JsonSerializerOptions JsonOpts = new()
+       
+        private static string? Serializar<T>(T? obj) where T : class => obj == null ? null : JsonSerializer.Serialize(obj);
+        private IActionResult Resultado(bool ok, string mOk, string mErr)
         {
-            WriteIndented = false,
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
-        };
-
-        private static string? Serializar<T>(T? obj) where T : class =>
-            obj == null ? null : JsonSerializer.Serialize(obj, JsonOpts);
-
-        private IActionResult Resultado(bool ok, string mensajeExito, string mensajeError)
-        {
-            var mensaje = ok ? mensajeExito : mensajeError;
+            var msg = ok ? mOk : mErr;
             var tipo = ok ? "success" : "danger";
-
-            if (EsAjax())
-                return Json(new { ok, mensaje, tipo });
-
-            TempData["Mensaje"] = mensaje;
-            TempData["TipoMensaje"] = tipo;
+            if (string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase))
+                return Json(new { ok, mensaje = msg, tipo });
+            TempData["Mensaje"] = msg; TempData["TipoMensaje"] = tipo;
             return RedirectToAction(nameof(Index));
         }
 

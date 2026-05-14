@@ -7,7 +7,7 @@
 <div class="container-fluid mt-4 mb-5">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div class="d-flex align-items-center gap-3">
-            <div style="width:45px; height:45px; background:linear-gradient(135deg,#0ea5e9,#2563eb); border-radius:12px; display:flex; align-items:center; justify-content:center;">
+            <div style="width:45px; height:45px; background:linear-gradient(135deg,var(--dxc-gold),var(--dxc-melon)); border-radius:12px; display:flex; align-items:center; justify-content:center;">
                 <i class="bi bi-calendar-check text-white fs-4"></i>
             </div>
             <div>
@@ -46,10 +46,10 @@
 
     <div class="row g-3 mb-4">
         <div class="col-md-3">
-            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#4995ff,#6faeff); color:#fff;">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,var(--dxc-gold),var(--dxc-melon)); color:#0E1020;">
                 <div class="card-body py-3">
                     <h2 class="fw-bold mb-0">@Model.TotalSolicitudes</h2>
-                    <small>Solicitudes de vacaciones</small>
+                    <small>Solicitud de vacaciones</small>
                 </div>
             </div>
         </div>
@@ -62,7 +62,7 @@
             </div>
         </div>
         <div class="col-md-3">
-            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#0369a1,#0ea5e9); color:#fff;">
+            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,var(--dxc-midnight),var(--dxc-royal)); color:#fff;">
                 <div class="card-body py-3">
                     <h2 class="fw-bold mb-0">@(Model.UltimaFechaInicio?.ToShortDateString() ?? "-")</h2>
                     <small>Ultima fecha inicio</small>
@@ -81,7 +81,7 @@
 
     <div class="card shadow-sm border-0">
         <div class="card-header bg-white border-bottom-0 pt-3 pb-0">
-            <h5 class="fw-bold" style="color: #004aac;"><i class="bi bi-calendar-check text-info me-2"></i>Solicitudes de vacaciones</h5>
+            <h5 class="fw-bold" style="color: var(--dxc-midnight);"><i class="bi bi-calendar-check text-info me-2"></i>Solicitud de vacaciones</h5>
         </div>
         <div class="card-body p-0">
             @if (Model.Solicitudes.Any())
@@ -92,7 +92,7 @@
                             <tr>
                                 <th>ID</th>
                                 <th>Nombre Empleado</th>
-                                <th>Vacaciones</th>
+                                <th>Solicitud de vacaciones</th>
                                 <th>Fecha Inicio</th>
                                 <th class="text-center">Acciones</th>
                             </tr>
@@ -100,20 +100,23 @@
                         <tbody>
                             @foreach (var item in Model.Solicitudes)
                             {
-                                var vacacionesTexto = item.detalles?.CodigoDePagoObj?.Codigo;
-                                if (string.IsNullOrWhiteSpace(vacacionesTexto))
-                                {
-                                    vacacionesTexto = "VACACIONES ANUALES";
-                                }
                                 <tr>
                                     <td>@item.IdSolicitud</td>
                                     <td class="fw-bold">@(item.Empleado?.NombreEmpleado ?? "-")</td>
-                                    <td>@vacacionesTexto</td>
+                                    <td>@Model.TotalSolicitudes</td>
                                     <td>@(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</td>
                                     <td class="text-center">
-                                        <button type="button" class="btn btn-outline-info btn-sm" data-bs-toggle="modal" data-bs-target="#modalVacacion-@item.IdSolicitud">
-                                            <i class="bi bi-eye me-1"></i> Ver
-                                        </button>
+                                        <span data-bs-toggle="tooltip"
+                                              data-bs-placement="top"
+                                              data-bs-custom-class="custom-tooltip"
+                                              data-bs-title="Ver Solicitud">
+                                            <button type="button"
+                                                    class="btn btn-outline-info btn-sm"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#modalVacacion-@item.IdSolicitud">
+                                                <i class="bi bi-eye me-1"></i>
+                                            </button>
+                                        </span>
                                     </td>
                                 </tr>
                             }
@@ -143,7 +146,7 @@
                 <div class="modal-body text-start">
                     <div class="row g-4">
                         <div class="col-md-4">
-                            <h6 class="border-bottom pb-2 fw-bold" style="color: #4995ff;">
+                            <h6 class="border-bottom pb-2 fw-bold" style="color: var(--dxc-midnight);">
                                 <i class="bi bi-person me-1"></i>1. Datos del Empleado
                             </h6>
                             <p class="mb-1"><strong>Id Empleado:</strong> @item.IdEmpleado</p>
@@ -152,7 +155,7 @@
                             <p class="mb-1"><strong>Payrule:</strong> @(item.Empleado?.CurrentEmployeePayrule ?? "-")</p>
                         </div>
                         <div class="col-md-4 border-start">
-                            <h6 class="border-bottom pb-2 fw-bold" style="color: #4995ff;">
+                            <h6 class="border-bottom pb-2 fw-bold" style="color: var(--dxc-midnight);">
                                 <i class="bi bi-person-badge me-1"></i>2. Datos del Manager
                             </h6>
                             <p class="mb-1"><strong>Manager ID:</strong> @item.ManagerID</p>
@@ -160,7 +163,7 @@
                             <p class="mb-1"><strong>Email:</strong> @(item.Manager?.ManagerEmail ?? "-")</p>
                         </div>
                         <div class="col-md-4 border-start">
-                            <h6 class="border-bottom pb-2 fw-bold" style="color: #4995ff;">
+                            <h6 class="border-bottom pb-2 fw-bold" style="color: var(--dxc-midnight);">
                                 <i class="bi bi-credit-card me-1"></i>3. Detalles de Pago
                             </h6>
                             <p class="mb-1"><strong>Fecha Inicio:</strong> @(item.detalles?.FechaInicio?.ToShortDateString() ?? "-")</p>
@@ -170,7 +173,7 @@
                             <p class="mb-1"><strong>Hora Inicio:</strong> @(item.detalles?.HoraInicio?.ToString(@"hh\:mm") ?? "-")</p>
                         </div>
                         <div class="col-12 mt-3 p-3 rounded" style="background: #ffffff;">
-                            <h6 class="border-bottom pb-2 fw-bold" style="color: #4995ff;">
+                            <h6 class="border-bottom pb-2 fw-bold" style="color: var(--dxc-midnight);">
                                 <i class="bi bi-info-circle me-1"></i>4. Informacion de la Solicitud
                             </h6>
                             <div class="row">
@@ -189,7 +192,7 @@
                             </div>
                         </div>
                         <div class="col-12 mt-3">
-                            <h6 class="fw-bold" style="color: #4995ff;">
+                            <h6 class="fw-bold" style="color: var(--dxc-midnight);">
                                 <i class="bi bi-chat-left-text me-1"></i>5. Comentarios / Notas
                             </h6>
                             <div class="p-2 bg-white border rounded text-muted shadow-sm" style="font-size: 0.9em; min-height: 60px;">

@@ -2,6 +2,16 @@
 
 @{
     var severidades = ProyectoExcel.Models.ReglasAdminViewModel.SeveridadesDisponibles;
+    var categorias = new[] {
+        new { Id = "", Nombre = "Global (Todas)" },
+        new { Id = "ON_CALL", Nombre = "On Call" },
+        new { Id = "INTERVENCION", Nombre = "Intervención" },
+        new { Id = "SERV_TIME", Nombre = "Serv Time" },
+        new { Id = "HORAS_EXTRA", Nombre = "Horas Extra" },
+        new { Id = "EXTENSION_SERVICIO", Nombre = "Extensión Servicio" },
+        new { Id = "NOCTURNIDAD", Nombre = "Nocturnidad" },
+        new { Id = "AUSENCIA", Nombre = "Ausencia" }
+    };
 }
 
 <div class="modal fade" id="modalCrearComentario" tabindex="-1" aria-hidden="true">
@@ -15,11 +25,11 @@
                 </div>
                 <div class="modal-body">
                     <div class="row g-3">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label class="form-label">Codigo <span class="text-danger">*</span></label>
                             <input type="text" name="Codigo" class="form-control" placeholder="CMT-050" required />
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label class="form-label">Severidad <span class="text-danger">*</span></label>
                             <select name="Severidad" class="form-select" required>
                                 @foreach (var sev in severidades)
@@ -28,7 +38,16 @@
                                 }
                             </select>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-3">
+                            <label class="form-label">Categoría</label>
+                            <select name="Categoria" class="form-select">
+                                @foreach (var cat in categorias)
+                                {
+                                    <option value="@cat.Id">@cat.Nombre</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
                             <label class="form-label">Orden <small class="text-muted">(0 = al final)</small></label>
                             <input type="number" name="Orden" class="form-control" value="0" min="0" />
                         </div>

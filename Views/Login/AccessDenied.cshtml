@@ -23,7 +23,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(135deg, #002f6f 0%, #004aac 30%, #4995ff 60%, #6faeff 100%);
+            background: linear-gradient(135deg, #0E1020 0%, #16192D 55%, #2A1D13 100%);
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             overflow: hidden;
             position: relative;
@@ -94,20 +94,22 @@
         }
 
         .icon-circle {
-            width: 64px;
-            height: 64px;
-            background: linear-gradient(135deg, #dc3545, #e25565);
-            border-radius: 50%;
+            width: auto;
+            height: 96px;
+            background: transparent;
+            border-radius: 0;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             margin-bottom: 1rem;
-            box-shadow: 0 8px 24px rgba(220, 53, 69, 0.3);
+            box-shadow: none;
         }
 
-        .icon-circle svg {
-            width: 30px;
-            height: 30px;
+        .icon-circle img {
+            height: 96px;
+            width: auto;
+            display: block;
+            object-fit: contain;
         }
 
         .denied-title {
@@ -161,23 +163,24 @@
             align-items: center;
             justify-content: center;
             padding: 12px 16px;
-            background: linear-gradient(135deg, #004aac, #4995ff);
-            color: #fff;
-            border: none;
+            background: #ffffff;
+            color: #0E1020;
+            border: 1.5px solid #FFC982;
             border-radius: 12px;
             font-size: 0.88rem;
             font-weight: 600;
             cursor: pointer;
             transition: all 0.3s ease;
             text-decoration: none;
-            box-shadow: 0 4px 16px rgba(73, 149, 255, 0.3);
+            box-shadow: 0 4px 16px rgba(14, 16, 32, 0.08);
         }
 
         .btn-primary-custom:hover {
             transform: translateY(-2px);
-            box-shadow: 0 8px 28px rgba(73, 149, 255, 0.45);
-            color: #fff;
-            background: linear-gradient(135deg, #003a8c, #5fa0ff);
+            box-shadow: 0 8px 24px rgba(250, 174, 65, 0.18);
+            color: #0E1020;
+            background: rgba(255, 201, 130, 0.16);
+            border-color: #FAAE41;
         }
 
         .btn-secondary-custom {
@@ -211,7 +214,7 @@
         }
 
         .footer-text span {
-            color: #6faeff;
+            color: #FAAE41;
             font-weight: 600;
         }
     </style>
@@ -221,11 +224,7 @@
         <div class="login-card">
             <div class="icon-section">
                 <div class="icon-circle">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10" />
-                        <line x1="15" y1="9" x2="9" y2="15" />
-                        <line x1="9" y1="9" x2="15" y2="15" />
-                    </svg>
+                    <img src="~/assets/dxc-logo.png" alt="DXC" class="dxc-logo login-logo" />
                 </div>
                 <h1 class="denied-title">Acceso Denegado</h1>
                 <p class="denied-subtitle">DXC Technology</p>

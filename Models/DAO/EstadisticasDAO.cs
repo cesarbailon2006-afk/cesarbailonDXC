@@ -486,6 +486,40 @@ namespace ProyectoExcel.Models.DAO
                 .ToList();
         }
 
+        public async Task<Dictionary<int, List<string>>> ObtenerManagersPorEmpleadoAsync()
+        {
+            var resultado = new Dictionary<int, List<string>>();
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            var sql = @"
+                SELECT DISTINCT s.IdEmpleado, m.ManagerName
+                FROM Solicitudes s
+                INNER JOIN Managers m ON s.ManagerID = m.ManagerID
+                WHERE s.Validada = 1
+                  AND m.ManagerName IS NOT NULL
+                  AND LTRIM(RTRIM(m.ManagerName)) <> ''
+                ORDER BY s.IdEmpleado, m.ManagerName";
+
+            using var cmd = new SqlCommand(sql, conexion);
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var idEmpleado = reader.GetInt32(0);
+                var manager = reader.GetString(1);
+
+                if (!resultado.TryGetValue(idEmpleado, out var managers))
+                {
+                    managers = new List<string>();
+                    resultado[idEmpleado] = managers;
+                }
+
+                managers.Add(manager);
+            }
+
+            return resultado;
+        }
+
         public async Task<List<Solicitud>> ObtenerVacacionesEmpleadoAsync(
             int idEmpleado, DateTime? fechaDesde, DateTime? fechaHasta, string subtipoVacaciones)
         {

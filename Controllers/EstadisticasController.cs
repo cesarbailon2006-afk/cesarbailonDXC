@@ -21,6 +21,7 @@ namespace ProyectoExcel.Controllers
         private readonly PrefijoEmpresaDAO _prefijoDAO;
         private readonly ProyectoClienteDAO _proyectoDAO;
         private readonly HistoricoDAO _historicoDAO;
+        private readonly ManagerDAO _managerDAO;
 
         public EstadisticasController(
             EmpleadoDAO empleadoDAO,
@@ -28,7 +29,8 @@ namespace ProyectoExcel.Controllers
             EmpresaValidaDAO empresaDAO,
             PrefijoEmpresaDAO prefijoDAO,
             ProyectoClienteDAO proyectoDAO,
-            HistoricoDAO historicoDAO)
+            HistoricoDAO historicoDAO,
+            ManagerDAO managerDAO)
         {
             _empleadoDAO = empleadoDAO;
             _estadisticasDAO = estadisticasDAO;
@@ -36,19 +38,24 @@ namespace ProyectoExcel.Controllers
             _prefijoDAO = prefijoDAO;
             _proyectoDAO = proyectoDAO;
             _historicoDAO = historicoDAO;
+            _managerDAO = managerDAO;
         }
 
         public async Task<IActionResult> Index()
         {
             var empleados = await _empleadoDAO.ObtenerAprobados();
             var empleadosVacaciones = await _estadisticasDAO.ObtenerEmpleadosConVacacionesAsync(SubtipoVacaciones);
+            var managersPorEmpleado = await _estadisticasDAO.ObtenerManagersPorEmpleadoAsync();
             var empresas = await _empresaDAO.ObtenerTodasAsync();
+            var managers = await _managerDAO.ObtenerTodosAsync();
             ViewBag.Empresas = empresas;
             ViewBag.ArbolClientes = await ConstruirArbolAsync(empresas);
             return View(new EstadisticasIndexViewModel
             {
                 Empleados = empleados,
-                EmpleadosVacaciones = empleadosVacaciones
+                EmpleadosVacaciones = empleadosVacaciones,
+                Managers = managers,
+                ManagersPorEmpleado = managersPorEmpleado
             });
         }
 

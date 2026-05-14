@@ -9,13 +9,13 @@
 }
 
 <div class="container-fluid mt-2">
-    @* Layout fijo en 2 filas: titulo arriba, filtros debajo. Asi la posicion
-       de los filtros NO cambia segun el ancho de la ventana (antes el
+    @* Layout fijo en 2 filas: titulo arriba, filtros debajo.
+       Asi la posicion de los filtros NO cambia segun el ancho de la ventana (antes el
        flex-wrap los saltaba a una nueva fila al minimizar; ahora estan
        siempre en su propia fila, quepan o no). *@
     <div class="section-header mb-3">
         <div class="d-flex align-items-center gap-2 mb-2">
-            <div class="icon" style="background: linear-gradient(135deg, #4995ff, #6faeff);">
+            <div class="icon" style="background: linear-gradient(135deg, var(--dxc-gold), var(--dxc-melon));">
                 <i class="bi bi-sliders text-white" style="font-size: 1.1rem;"></i>
             </div>
             <div>
@@ -81,9 +81,6 @@
 
     <div class="tab-content border border-top-0 rounded-bottom p-0" id="reglasTabsContent">
 
-        <!-- ============================================================ -->
-        <!-- PESTANA: REGLAS GENERALES                                    -->
-        <!-- ============================================================ -->
         <div class="tab-pane fade show active" id="tab-generales" role="tabpanel">
             <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
                 <small class="text-muted"><span id="contadorGenerales">@Model.Generales.Count</span> visibles</small>
@@ -138,7 +135,7 @@
                                 <td><strong>@regla.Codigo</strong></td>
                                 <td>@regla.Campo</td>
                                 <td><code>@regla.TipoValidacion</code></td>
-                                <td class="text-wrap" style="white-space: normal; max-width: 360px;">@regla.Descripcion</td>
+                                <td class="text-wrap celda-descripcion" style="white-space: normal; max-width: 360px;">@regla.Descripcion</td>
                                 <td>
                                     <form asp-action="SeveridadGeneral" method="post" class="form-ajax form-severidad d-inline">
                                         @Html.AntiForgeryToken()
@@ -199,9 +196,6 @@
             </div>
         </div>
 
-        <!-- ============================================================ -->
-        <!-- PESTANA: REGLAS POR CATEGORIA                                -->
-        <!-- ============================================================ -->
         <div class="tab-pane fade" id="tab-categoria" role="tabpanel">
             <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
                 <small class="text-muted"><span id="contadorCategoria">@Model.Categoria.Count</span> visibles</small>
@@ -260,7 +254,7 @@
                                 <td><strong>@regla.Codigo</strong></td>
                                 <td><span class="badge bg-primary">@regla.Categoria</span></td>
                                 <td><code>@regla.TipoValidacion</code></td>
-                                <td class="text-wrap" style="white-space: normal; max-width: 320px;">@regla.Descripcion</td>
+                                <td class="text-wrap celda-descripcion" style="white-space: normal; max-width: 320px;">@regla.Descripcion</td>
                                 <td>
                                     <form asp-action="SeveridadCategoria" method="post" class="form-ajax form-severidad d-inline">
                                         @Html.AntiForgeryToken()
@@ -320,9 +314,6 @@
             </div>
         </div>
 
-        <!-- ============================================================ -->
-        <!-- PESTANA: REGLAS DE COMENTARIOS                               -->
-        <!-- ============================================================ -->
         <div class="tab-pane fade" id="tab-comentarios" role="tabpanel">
             <div class="d-flex justify-content-between align-items-center p-2 border-bottom bg-light">
                 <small class="text-muted"><span id="contadorComentarios">@Model.Comentarios.Count</span> visibles</small>
@@ -347,6 +338,7 @@
                             <th style="width: 70px;">Estado</th>
                             <th>Codigo</th>
                             <th>Campo</th>
+                            <th>Categoria</th>
                             <th>Tipo</th>
                             <th>Descripcion</th>
                             <th style="width: 120px;">Severidad</th>
@@ -377,8 +369,15 @@
                                 </td>
                                 <td><strong>@regla.Codigo</strong></td>
                                 <td><code>@regla.Campo</code></td>
+                                <td>
+                                 @if(string.IsNullOrEmpty(regla.categoria)) {
+                                     <span class="badge bg-secondary">Global</span>
+                                    } else {
+                                     <span class="badge bg-info text-dark">@regla.categoria</span>
+                                    }
+                                </td>
                                 <td><code>@regla.TipoValidacion</code></td>
-                                <td class="text-wrap" style="white-space: normal;">@regla.Descripcion</td>
+                                <td class="text-wrap celda-descripcion" style="white-space: normal;">@regla.Descripcion</td>
                                 <td>
                                     <form asp-action="SeveridadComentario" method="post" class="form-ajax form-severidad d-inline">
                                         @Html.AntiForgeryToken()
@@ -423,8 +422,8 @@
                                 Parametro2 = regla.Parametro2,
                                 Info = info,
                                 ActionUrl = Url.Action("ParametrosComentario")!,
-                                ExtraHiddenName = null,
-                                ExtraHiddenValue = null
+                                ExtraHiddenName = null, // <--- LA SOLUCIÓN
+                                ExtraHiddenValue = regla.categoria 
                             })
                         }
                         @if (!Model.Comentarios.Any())
@@ -436,9 +435,6 @@
             </div>
         </div>
 
-        <!-- ============================================================ -->
-        <!-- PESTANA: AUDITORIA                                           -->
-        <!-- ============================================================ -->
         <div class="tab-pane fade" id="tab-auditoria" role="tabpanel">
             <div class="p-2 border-bottom bg-light">
                 <small class="text-muted">
@@ -468,11 +464,7 @@
                                 "TOGGLE" => "bg-secondary",
                                 _ => "bg-primary"
                             };
-                            // Si la fila viene de los triggers SQL (cambios fuera de la app
-                            // nueva: deployment antiguo, script ad-hoc, otra herramienta),
-                            // ManagerName vale "(externo o codigo antiguo)". Se renderiza
-                            // con un fondo amarillo y un badge "EXTERNO" para distinguirla
-                            // claramente de los cambios trazables a un manager.
+
                             var esExterno = !string.IsNullOrEmpty(ev.ManagerName)
                                 && ev.ManagerName.StartsWith("(externo", StringComparison.OrdinalIgnoreCase);
                             <tr class="@(esExterno ? "table-warning" : "")">
@@ -525,23 +517,16 @@
     </div>
 </div>
 
-<!-- Modales de creacion (uno por pestana) -->
 @await Html.PartialAsync("_ModalCrearGeneral", Model)
 @await Html.PartialAsync("_ModalCrearCategoria", Model)
 @await Html.PartialAsync("_ModalCrearComentario", Model)
 
-<!-- Wizard guiado para reglas generales (alternativa al modal clasico) -->
 @await Html.PartialAsync("_WizardCrearGeneral", Model)
-@await Html.PartialAsync("_WizardCrearCategoria", Model)
-@await Html.PartialAsync("_WizardCrearComentario", Model)
 
-<!-- Wizard guiado para reglas por categoria (con preview de subtipos) -->
 @await Html.PartialAsync("_WizardCrearCategoria", Model)
 
-<!-- Wizard guiado para reglas de comentarios (importado de main) -->
 @await Html.PartialAsync("_WizardCrearComentario", Model)
 
-<!-- Contenedor de toasts para feedback de las acciones AJAX -->
 <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;" id="toasts-container"></div>
 
 @section Styles {
@@ -590,7 +575,6 @@
                         '<div class="toast-body"><i class="bi bi-info-circle me-2"></i>' + mensaje + '</div>' +
                         '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>' +
                     '</div>';
-
                 toastsContainer.appendChild(toast);
                 new bootstrap.Toast(toast, { delay: 3000 }).show();
 
@@ -608,13 +592,11 @@
                 categoria: document.getElementById('contadorCategoria'),
                 comentario: document.getElementById('contadorComentarios')
             };
-
             function aplicarFiltros() {
                 const texto = (inputBuscar.value || '').toLowerCase().trim();
                 const sev = filtroSeveridad.value;
                 const estado = filtroEstado.value;
                 const countPorTabla = { general: 0, categoria: 0, comentario: 0 };
-
                 document.querySelectorAll('.tabla-reglas tbody tr[data-regla-id]').forEach(function (tr) {
                     let visible = true;
                     if (texto && !(tr.dataset.search || '').includes(texto)) visible = false;
@@ -629,7 +611,6 @@
                         if (countPorTabla[tabla] !== undefined) countPorTabla[tabla]++;
                     }
                 });
-
                 if (contadores.general) contadores.general.textContent = countPorTabla.general;
                 if (contadores.categoria) contadores.categoria.textContent = countPorTabla.categoria;
                 if (contadores.comentario) contadores.comentario.textContent = countPorTabla.comentario;
@@ -660,67 +641,194 @@
                 });
             }
 
-            // --- Toggle de Activa ---------------------------------------------
-            document.querySelectorAll('.form-toggle .toggle-regla').forEach(function (sw) {
-                sw.addEventListener('change', function () {
-                    const form = sw.closest('form');
-                    const row = sw.closest('tr');
-                    const nuevoActivo = sw.checked;
+            // =========================================================================
+            // --- Función para vincular eventos de fila (Útil para Hot Reloading)
+            // =========================================================================
+            function bindFilaEventos(contenedor) {
+                // --- Toggle de Activa ---
+                contenedor.querySelectorAll('.form-toggle .toggle-regla').forEach(function (sw) {
+                    sw.addEventListener('change', function () {
+                        const form = sw.closest('form');
+                        const row = sw.closest('tr');
+                        const nuevoActivo = sw.checked;
 
-                    enviarFormAjax(form,
-                        () => {
-                            row.classList.toggle('table-secondary', !nuevoActivo);
-                            row.classList.toggle('text-muted', !nuevoActivo);
-                            row.dataset.activa = nuevoActivo.toString();
-                            form.querySelector('input[name="activa"]').value = (!nuevoActivo).toString();
-                            aplicarFiltros();
-                        },
-                        () => { sw.checked = !nuevoActivo; }
-                    );
-                });
-            });
-
-            // --- Selector de Severidad ----------------------------------------
-            document.querySelectorAll('.form-severidad .severidad-selector').forEach(function (sel) {
-                sel.addEventListener('change', function () {
-                    const form = sel.closest('form');
-                    const row = sel.closest('tr');
-                    const valorPrevio = sel.dataset.valorOriginal;
-
-                    enviarFormAjax(form,
-                        () => {
-                            sel.dataset.valorOriginal = sel.value;
-                            row.dataset.severidad = sel.value;
-                            aplicarFiltros();
-                        },
-                        () => { sel.value = valorPrevio; }
-                    );
-                });
-            });
-
-
-            // --- Modal de parametros ------------------------------------------
-            document.querySelectorAll('.form-parametros').forEach(function (form) {
-                form.addEventListener('submit', function (e) {
-                    e.preventDefault();
-                    const modalEl = form.closest('.modal');
-                    const reglaId = form.dataset.reglaId;
-                    const reglaTipo = form.dataset.reglaTipo;
-
-                    enviarFormAjax(form, function (data) {
-                        bootstrap.Modal.getInstance(modalEl)?.hide();
-                        let texto = data.parametrosDisplay;
-                        if (typeof texto !== 'string') {
-                            const p1 = (form.querySelector('[name="parametro1"]')?.value || '').trim();
-                            const p2 = (form.querySelector('[name="parametro2"]')?.value || '').trim();
-                            const partes = [p1, p2].filter(p => p.length > 0);
-                            texto = partes.length ? partes.join(' | ') : '-';
-                        }
-                        const row = document.querySelector(`tr[data-regla-id="${reglaId}"][data-regla-tipo="${reglaTipo}"]`);
-                        row?.querySelector('.celda-parametros')?.replaceChildren(document.createTextNode(texto));
+                        enviarFormAjax(form,
+                            () => {
+                                row.classList.toggle('table-secondary', !nuevoActivo);
+                                row.classList.toggle('text-muted', !nuevoActivo);
+                                row.dataset.activa = nuevoActivo.toString();
+                                form.querySelector('input[name="activa"]').value = (!nuevoActivo).toString();
+                                aplicarFiltros();
+                            },
+                            () => { sw.checked = !nuevoActivo; }
+                        );
                     });
                 });
-            });
+
+                // --- Selector de Severidad ---
+                contenedor.querySelectorAll('.form-severidad .severidad-selector').forEach(function (sel) {
+                    sel.addEventListener('change', function () {
+                        const form = sel.closest('form');
+                        const row = sel.closest('tr');
+                        const valorPrevio = sel.dataset.valorOriginal;
+
+                        enviarFormAjax(form,
+                            () => {
+                                sel.dataset.valorOriginal = sel.value;
+                                row.dataset.severidad = sel.value;
+                                aplicarFiltros();
+                            },
+                            () => { sel.value = valorPrevio; }
+                        );
+                    });
+                });
+
+                // --- Modal de parametros (Actualización en tiempo real de celdas) ---
+                contenedor.querySelectorAll('.form-parametros').forEach(function (form) {
+                    form.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        const modalEl = form.closest('.modal');
+                        const reglaId = form.dataset.reglaId;
+                        const reglaTipo = form.dataset.reglaTipo;
+
+                        enviarFormAjax(form, function (data) {
+                            bootstrap.Modal.getInstance(modalEl)?.hide();
+                            
+                            // 1. Extraer los parámetros a mostrar
+                            let textoParams = data.parametrosDisplay;
+                            if (typeof textoParams !== 'string') {
+                                const p1 = (form.querySelector('[name="parametro1"]')?.value || '').trim();
+                                const p2 = (form.querySelector('[name="parametro2"]')?.value || '').trim();
+                                const partes = [p1, p2].filter(p => p.length > 0);
+                                textoParams = partes.length ? partes.join(' | ') : '-';
+                            }
+                            
+                            // 2. Buscar la fila en la tabla y actualizar datos visuales
+                            const row = document.querySelector(`tr[data-regla-id="${reglaId}"][data-regla-tipo="${reglaTipo}"]`);
+                            if (row) {
+                                // Parámetros
+                                const celdaParams = row.querySelector('.celda-parametros');
+                                if (celdaParams) celdaParams.textContent = textoParams;
+
+                                // Descripción
+                                const nuevaDesc = form.querySelector('[name="descripcion"]')?.value;
+                                const celdaDesc = row.querySelector('.celda-descripcion');
+                                if (celdaDesc && nuevaDesc) celdaDesc.textContent = nuevaDesc;
+
+                                // Efecto visual verde suave
+                                row.style.transition = 'background-color 0.5s ease';
+                                row.style.backgroundColor = '#d1e7dd';
+                                setTimeout(() => row.style.backgroundColor = '', 800);
+                            }
+                        });
+                    });
+                });
+
+                // --- Duplicar regla (HOT RELOAD) ---
+                contenedor.querySelectorAll('.btn-duplicar').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        const body = new FormData();
+                        body.append('__RequestVerificationToken', token);
+                        body.append('id', btn.dataset.id);
+
+                        const icono = btn.querySelector('i');
+                        const claseOriginal = icono.className;
+                        icono.className = 'spinner-border spinner-border-sm';
+                        btn.disabled = true;
+
+                        fetch(btn.dataset.action, {
+                            method: 'POST', body: body,
+                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                        })
+                        .then(r => r.json())
+                        .then(data => {
+                            mostrarToast(data.mensaje, data.tipo);
+                            if (data.ok) {
+                                // ✨ MAGIA: Fetch en segundo plano para el "Hot Reload"
+                                fetch(window.location.href)
+                                    .then(res => res.text())
+                                    .then(html => {
+                                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                                        
+                                        // Determinar qué tabla estamos mirando actualmente
+                                        const pestanaActiva = document.querySelector('.tab-pane.show.active');
+                                        const idTabla = pestanaActiva.querySelector('.tabla-reglas').dataset.tabla;
+                                        
+                                        const selectorTbody = `.tabla-reglas[data-tabla="${idTabla}"] tbody`;
+                                        const tbodyActual = document.querySelector(selectorTbody);
+                                        const tbodyNuevo = doc.querySelector(selectorTbody);
+                                        
+                                        if (tbodyActual && tbodyNuevo) {
+                                            // Reemplazar HTML limpiamente (sin pantallazo blanco)
+                                            tbodyActual.innerHTML = tbodyNuevo.innerHTML;
+                                            
+                                            // Re-enchufar los eventos a la nueva tabla y nuevos botones
+                                            bindFilaEventos(tbodyActual);
+                                            
+                                            // Refrescar los buscadores y contadores
+                                            aplicarFiltros();
+                                        }
+                                    });
+                            } else {
+                                icono.className = claseOriginal;
+                                btn.disabled = false;
+                            }
+                        })
+                        .catch(err => {
+                            mostrarToast('Error de red: ' + err, 'danger');
+                            icono.className = claseOriginal;
+                            btn.disabled = false;
+                        });
+                    });
+                });
+
+                // --- Eliminar regla ---
+                contenedor.querySelectorAll('.btn-eliminar').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        const codigo = btn.dataset.codigo || ('#' + btn.dataset.id);
+                        if (!confirm(`Eliminar regla ${codigo}? Esta accion no se puede deshacer.`)) return;
+
+                        const body = new FormData();
+                        body.append('__RequestVerificationToken', token);
+                        body.append('id', btn.dataset.id);
+
+                        const icono = btn.querySelector('i');
+                        const claseOriginal = icono.className;
+                        icono.className = 'spinner-border spinner-border-sm';
+                        btn.disabled = true;
+
+                        fetch(btn.dataset.action, {
+                            method: 'POST', body: body,
+                            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+                        })
+                        .then(r => r.json())
+                        .then(data => {
+                            mostrarToast(data.mensaje, data.tipo);
+                            if (data.ok) {
+                                const fila = btn.closest('tr');
+                                fila.style.transition = 'all 0.4s ease';
+                                fila.style.opacity = '0';
+                                fila.style.transform = 'translateX(-20px)';
+                                setTimeout(() => {
+                                    fila.remove();
+                                    aplicarFiltros();
+                                }, 400);
+                            } else {
+                                icono.className = claseOriginal;
+                                btn.disabled = false;
+                            }
+                        })
+                        .catch(err => {
+                            mostrarToast('Error de red: ' + err, 'danger');
+                            icono.className = claseOriginal;
+                            btn.disabled = false;
+                        });
+                    });
+                });
+            }
+
+            // Llamamos a la función de eventos por primera vez al cargar la vista
+            bindFilaEventos(document);
 
             // --- Crear regla (submit AJAX + reload) ----------------------------
             document.querySelectorAll('.form-crear').forEach(function (form) {
@@ -742,71 +850,6 @@
                 });
             });
 
-            // --- Duplicar regla (POST id) -------------------------------------
-            document.querySelectorAll('.btn-duplicar').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    const body = new FormData();
-                    body.append('__RequestVerificationToken', token);
-                    body.append('id', btn.dataset.id);
-
-                    fetch(btn.dataset.action, {
-                        method: 'POST', body: body,
-                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-                    })
-                    .then(r => r.json())
-                    .then(data => {
-                        mostrarToast(data.mensaje, data.tipo);
-                        if (data.ok) setTimeout(() => window.location.reload(), 700);
-                    })
-                    .catch(err => mostrarToast('Error de red: ' + err, 'danger'));
-                });
-            });
-
-            // --- Eliminar regla (confirm + POST) SIN RECARGAR ---------------------------------
-            document.querySelectorAll('.btn-eliminar').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    const codigo = btn.dataset.codigo || ('#' + btn.dataset.id);
-                    if (!confirm(`Eliminar regla ${codigo}? Esta accion no se puede deshacer.`)) return;
-
-                    const body = new FormData();
-                    body.append('__RequestVerificationToken', token);
-                    body.append('id', btn.dataset.id);
-
-                    const icono = btn.querySelector('i');
-                    const claseOriginal = icono.className;
-                    icono.className = 'spinner-border spinner-border-sm';
-                    btn.disabled = true;
-
-                    fetch(btn.dataset.action, {
-                        method: 'POST', body: body,
-                        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-                    })
-                    .then(r => r.json())
-                    .then(data => {
-                        mostrarToast(data.mensaje, data.tipo);
-                        if (data.ok) {
-                            const fila = btn.closest('tr');
-                            fila.style.transition = 'all 0.4s ease';
-                            fila.style.opacity = '0';
-                            fila.style.transform = 'translateX(-20px)';
-                            
-                            setTimeout(() => {
-                                fila.remove();
-                                aplicarFiltros();
-                            }, 400);
-                        } else {
-                            icono.className = claseOriginal;
-                            btn.disabled = false;
-                        }
-                    })
-                    .catch(err => {
-                        mostrarToast('Error de red: ' + err, 'danger');
-                        icono.className = claseOriginal;
-                        btn.disabled = false;
-                    });
-                });
-            });
-
             // --- Ayuda dinamica del select de "Tipo de validacion" ----------
             document.querySelectorAll('select.tipo-selector[data-help-target]').forEach(function (sel) {
                 const helpId = sel.dataset.helpTarget;
@@ -817,6 +860,7 @@
                     const opt = sel.options[sel.selectedIndex];
                     const desc = opt ? opt.dataset.descripcion : '';
                     const ej = opt ? opt.dataset.ejemplo : '';
+                    
                     if (!desc && !ej) {
                         helpBox.classList.add('d-none');
                         return;
@@ -830,18 +874,13 @@
             });
 
             // --- Auto-sugerencia de Codigo en los modales clasicos ----------
-            // El input lleva data-prox-obl + data-prox-fmt (generales) o
-            // data-prox-cat (categoria). Cuando el manager elige un tipo de
-            // validacion actualizamos el placeholder y el hint segun
-            // corresponda (OBL para tipos OBLIGATORIO_*, FMT para el resto).
-            // El input queda vacio: el backend genera el codigo definitivo
-            // (max+1 en el momento del INSERT) si se deja asi.
             document.querySelectorAll('.codigo-auto-input').forEach(function (input) {
                 const proxObl = input.dataset.proxObl;
                 const proxFmt = input.dataset.proxFmt;
                 const proxCat = input.dataset.proxCat;
                 const tipoSelect = input.closest('form')?.querySelector('select[name="TipoValidacion"]');
                 const hintEl = input.parentElement?.querySelector('.codigo-auto-hint');
+                
                 const refrescarSugerencia = function () {
                     let sugerido;
                     if (proxCat) {
@@ -858,13 +897,6 @@
                 if (tipoSelect) tipoSelect.addEventListener('change', refrescarSugerencia);
                 refrescarSugerencia();
             });
-
-            // La maquinaria de los wizards (general y categoria) vive ahora
-            // dentro de cada parcial (_WizardCrearGeneral, _WizardCrearCategoria)
-            // en su propio <script> inline. Antes habia ~460 lineas aqui que
-            // sostenian un wizard de 6 pasos; lo hemos reemplazado por el de
-            // 3 pasos heredado de main, mas simple y compatible con los nuevos
-            // nombres de tipo (FORMATO_NUMERO_*, FORMATO_FECHA_*, etc.).
 
         })();
     </script>
