@@ -3,6 +3,7 @@
 using Azure.Extensions.AspNetCore.Configuration.Secrets;
 using Azure.Identity;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Identity.Web;
 using Microsoft.Identity.Web.UI;
@@ -286,6 +287,23 @@ builder.Services.AddHttpClient<Validador_solicitud>(client =>
     client.Timeout = TimeSpan.FromSeconds(5); // evita que un cuelgue de la API Python bloquee la pantalla
 });
 
+// =========================================================
+// Forwarded Headers — necesario al correr tras Azure Container Apps,
+// App Service, AGW u otros proxies que terminan TLS en el ingress.
+// Sin esto, Request.Scheme dentro del contenedor es "http" porque el
+// ingress llega por HTTP plano. Eso provoca que Microsoft.Identity.Web
+// construya el redirect_uri con http:// en vez de https://, y Entra
+// rechaza la peticion con AADSTS50011 (redirect URI mismatch).
+// KnownNetworks/Proxies vacios = confiar en cualquier proxy intermedio
+// (en ACA estamos detras de Envoy, que ya valida la cadena de confianza).
+// =========================================================
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var app = builder.Build();
 
 // =========================================================
@@ -320,6 +338,12 @@ if (!app.Environment.IsDevelopment())
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+
+// Aplicar Forwarded Headers ANTES de UseHttpsRedirection para que el
+// schema reportado por el ingress (X-Forwarded-Proto: https) se propague.
+// Esto es lo que hace que el redirect_uri se construya como https://...
+// y Entra ID no rechace el login con AADSTS50011.
+app.UseForwardedHeaders();
 
 app.UseHttpsRedirection();
 app.UseRouting();
