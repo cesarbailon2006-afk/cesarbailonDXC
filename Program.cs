@@ -13,14 +13,14 @@ using ProyectoExcel.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // =========================================================
-// Rama Test_vault — sin fallback a appsettings.Development.json
+// Forzar que appsettings.json sea la fuente unica de config local
 // =========================================================
-// Quitamos el provider de appsettings.Development.json para garantizar
-// que los secretos (connection string SQL) provienen UNICAMENTE de
-// Azure Key Vault. Si el Vault no responde, la app debe fallar de forma
-// explicita en lugar de caer al archivo local con credenciales antiguas.
-// appsettings.json sigue cargandose porque solo contiene identificadores
-// publicos (TenantId, ClientId, KeyVault Uri, ApiComentario URL).
+// Quitamos el provider de appsettings.Development.json para que la
+// connection string venga SIEMPRE de appsettings.json (committed),
+// independientemente de si hay o no un appsettings.Development.json
+// en el portatil del dev. Esto evita la situacion clasica "a mi me
+// funciona porque tengo la cadena en Development.json y no la del
+// resto del equipo".
 var devJsonSource = builder.Configuration.Sources
     .OfType<JsonConfigurationSource>()
     .FirstOrDefault(s => string.Equals(s.Path, "appsettings.Development.json",
@@ -28,91 +28,66 @@ var devJsonSource = builder.Configuration.Sources
 if (devJsonSource != null)
 {
     builder.Configuration.Sources.Remove(devJsonSource);
-    Console.WriteLine("[Test_vault] Provider 'appsettings.Development.json' eliminado del chain de configuracion.");
+    Console.WriteLine("[Config] Provider 'appsettings.Development.json' eliminado del chain. La connection string se lee de appsettings.json.");
 }
 
 // =========================================================
-// Azure Key Vault — OBLIGATORIO en la rama Test_vault
+// Azure Key Vault — OPCIONAL
 // =========================================================
-// Esta rama existe para validar que la app puede leer los secretos
-// (connection string SQL, etc.) EXCLUSIVAMENTE desde Azure Key Vault.
-// A diferencia de Lira_p3, aqui:
-//   1. KeyVault:Uri es obligatorio (throw si esta vacio).
-//   2. El registro del provider NO se envuelve en try/catch: si la
-//      autenticacion falla (sin `az login`, sin RBAC, etc.) la app
-//      NO arranca y muestra el error de DefaultAzureCredential.
-//   3. El provider de appsettings.Development.json ya fue eliminado
-//      arriba, asi que no hay forma de que un secreto se cuele desde
-//      un archivo local.
+// Si KeyVault:Uri esta configurado se intenta cargar el Vault y los
+// secretos del Vault TIENEN PRIORIDAD sobre appsettings.json (porque
+// el provider del Vault se anade despues en el chain). Si esta vacio,
+// o si la autenticacion contra el Vault falla por cualquier motivo,
+// la app sigue arrancando con la connection string de appsettings.json.
 //
-// DefaultAzureCredential resuelve la credencial automaticamente:
-//   - App Service / Container Apps -> Managed Identity
-//   - Visual Studio / VS Code      -> cuenta logueada
-//   - Local CLI                    -> `az login`
+// Esto da una matriz simple:
+//   - Dev local (KeyVault:Uri = "" en appsettings.json) -> usa appsettings.json
+//   - App Service prod con MI + rol "Key Vault Secrets User" -> usa Vault
+//   - App Service prod sin MI -> usa appsettings.json (se loguea warning)
 var keyVaultUri = builder.Configuration["KeyVault:Uri"];
-if (string.IsNullOrWhiteSpace(keyVaultUri))
+if (!string.IsNullOrWhiteSpace(keyVaultUri))
 {
-    throw new InvalidOperationException(
-        "KeyVault:Uri no esta configurado. En la rama Test_vault es obligatorio. " +
-        "Define KeyVault:Uri en appsettings.json o KeyVault__Uri como variable de entorno.");
-}
+    try
+    {
+        // ClientSecretCredential si tenemos los 3 valores del App Registration,
+        // si no DefaultAzureCredential (Managed Identity / az login / etc.).
+        var kvTenantId     = builder.Configuration["KeyVault:TenantId"];
+        var kvClientId     = builder.Configuration["KeyVault:ClientId"];
+        var kvClientSecret = builder.Configuration["KeyVault:ClientSecret"];
 
-// =========================================================
-// Eleccion de credencial para autenticarse contra el Vault
-// =========================================================
-// Dos modos posibles:
-//
-//   A) ClientSecretCredential (Service Principal "el programa como si mismo")
-//      Si estan los 3 valores KeyVault:TenantId + KeyVault:ClientId +
-//      KeyVault:ClientSecret en config, autenticamos con un App Registration
-//      previamente creado en el tenant del Vault. Esto NO depende de quien
-//      este logueado en Visual Studio ni de `az login`, asi que funciona
-//      cuando el dev tiene una cuenta en un tenant distinto al del Vault
-//      (caso tipico: Vault en cuenta personal, portatil de empresa con
-//      cuenta corporativa).
-//
-//   B) DefaultAzureCredential (fallback)
-//      Si falta cualquiera de los 3 valores, caemos al chain estandar:
-//        - App Service / Container Apps -> Managed Identity
-//        - Visual Studio / VS Code      -> cuenta logueada
-//        - CLI                          -> `az login`
-//      En produccion la opcion preferida es Managed Identity (cero secretos);
-//      en local el SP es lo mas robusto.
-//
-// SEGURIDAD: ClientId y TenantId son identificadores publicos (equivalente
-// a un email + dominio) y viven en appsettings.json committed. ClientSecret
-// es secreto y debe venir de variable de entorno (`KeyVault__ClientSecret`)
-// o, en App Service productivo, de Configuration > Application Settings.
-var kvTenantId     = builder.Configuration["KeyVault:TenantId"];
-var kvClientId     = builder.Configuration["KeyVault:ClientId"];
-var kvClientSecret = builder.Configuration["KeyVault:ClientSecret"];
+        Azure.Core.TokenCredential vaultCredential;
+        if (!string.IsNullOrWhiteSpace(kvTenantId)
+            && !string.IsNullOrWhiteSpace(kvClientId)
+            && !string.IsNullOrWhiteSpace(kvClientSecret))
+        {
+            vaultCredential = new ClientSecretCredential(kvTenantId, kvClientId, kvClientSecret);
+            Console.WriteLine($"[KeyVault] Auth: ClientSecretCredential (App Registration {kvClientId}).");
+        }
+        else
+        {
+            vaultCredential = new DefaultAzureCredential();
+            Console.WriteLine("[KeyVault] Auth: DefaultAzureCredential (Managed Identity / az login).");
+        }
 
-Azure.Core.TokenCredential vaultCredential;
-if (!string.IsNullOrWhiteSpace(kvTenantId)
-    && !string.IsNullOrWhiteSpace(kvClientId)
-    && !string.IsNullOrWhiteSpace(kvClientSecret))
-{
-    vaultCredential = new ClientSecretCredential(kvTenantId, kvClientId, kvClientSecret);
-    Console.WriteLine(
-        $"[Test_vault] Auth Vault: ClientSecretCredential " +
-        $"(App Registration {kvClientId} en tenant {kvTenantId}).");
+        builder.Configuration.AddAzureKeyVault(
+            new Uri(keyVaultUri),
+            vaultCredential,
+            new AzureKeyVaultConfigurationOptions
+            {
+                ReloadInterval = TimeSpan.FromMinutes(30)
+            });
+        Console.WriteLine($"[KeyVault] Secretos cargados desde '{keyVaultUri}'. Sobrescriben los de appsettings.json si coinciden.");
+    }
+    catch (Exception ex)
+    {
+        // Fallo del Vault NO debe tumbar la app: se sigue con appsettings.json.
+        Console.WriteLine($"[KeyVault] No se pudo cargar '{keyVaultUri}': {ex.GetType().Name}: {ex.Message}. La app continua con appsettings.json.");
+    }
 }
 else
 {
-    vaultCredential = new DefaultAzureCredential();
-    Console.WriteLine(
-        "[Test_vault] Auth Vault: DefaultAzureCredential " +
-        "(Managed Identity / cuenta logueada / az login).");
+    Console.WriteLine("[KeyVault] KeyVault:Uri vacio. La app usa solo la config de appsettings.json.");
 }
-
-Console.WriteLine($"[Test_vault] Cargando secretos desde Key Vault '{keyVaultUri}' (sin fallback local).");
-builder.Configuration.AddAzureKeyVault(
-    new Uri(keyVaultUri),
-    vaultCredential,
-    new AzureKeyVaultConfigurationOptions
-    {
-        ReloadInterval = TimeSpan.FromMinutes(30)
-    });
 
 // Add services to the container.
 builder.Services.AddControllersWithViews()
@@ -215,14 +190,16 @@ builder.Services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.Authe
     };
 });
 
-// En Test_vault la connection string DEBE venir del Key Vault.
-// Si no se cargo, lanzamos error explicativo en vez de NullReferenceException.
+// La connection string viene de:
+//   1. Key Vault (si KeyVault:Uri esta configurado y la auth funciona)
+//   2. appsettings.json -> ConnectionStrings:DefaultConnection
+// El provider de appsettings.Development.json se elimino arriba para
+// garantizar que todos los devs lean la misma cadena committeada.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException(
-        "ConnectionStrings:DefaultConnection no se cargo desde Key Vault. " +
-        "Verifica que el secreto 'ConnectionStrings--DefaultConnection' exista en el " +
-        "Vault configurado en KeyVault:Uri y que la identidad actual (Managed Identity " +
-        "en Azure / `az login` en local) tenga el rol 'Key Vault Secrets User'.");
+        "ConnectionStrings:DefaultConnection no se encontro. " +
+        "Anadelo en appsettings.json o configura KeyVault:Uri con un Vault que " +
+        "contenga el secreto 'ConnectionStrings--DefaultConnection'.");
 
 // Registrar la base de datos
 builder.Services.AddSingleton(new ProyectoExcel.Models.DAO.DbConnection(connectionString));
