@@ -32,6 +32,7 @@ namespace ProyectoExcel.Controllers
         {
             var empleados = await _empleadoDAO.ObtenerAprobados();
             var empleadosVacaciones = await _estadisticasDAO.ObtenerEmpleadosConVacacionesAsync(SubtipoVacaciones);
+            var managersPorEmpleado = await _estadisticasDAO.ObtenerManagersPorEmpleadoAsync();
             var empresas = await _empresaDAO.ObtenerTodasAsync();
             var managers = await _managerDAO.ObtenerTodosAsync();
             ViewBag.Empresas = empresas;
@@ -39,7 +40,8 @@ namespace ProyectoExcel.Controllers
             {
                 Empleados = empleados,
                 EmpleadosVacaciones = empleadosVacaciones,
-                Managers = managers
+                Managers = managers,
+                ManagersPorEmpleado = managersPorEmpleado
             });
         }
 

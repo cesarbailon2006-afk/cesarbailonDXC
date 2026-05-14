@@ -13,20 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 // =========================================================
 // Azure Key Vault
 // =========================================================
-// Si KeyVault:Uri esta configurado (App Service o dev con variable de entorno),
-// cargamos los secretos del Vault como provider de configuracion. Los nombres
-// de secreto usan "--" en lugar de ":" (ej. ConnectionStrings--DefaultConnection).
-// DefaultAzureCredential resuelve la credencial automaticamente:
-//   - App Service -> Managed Identity
-//   - Visual Studio / VS Code -> cuenta logueada
-//   - Local CLI -> `az login`
-// Si no hay Uri, seguimos con appsettings/user-secrets/env vars habituales.
-//
-// El try/catch hace que el Vault sea OPCIONAL: si el dev local no tiene rol
-// RBAC en el Vault (o no esta logueado), la app no crashea. Loguea un warning
-// y continua con appsettings.Development.json + variables de entorno. En
-// produccion con Managed Identity correctamente configurada, el catch nunca
-// dispara, asi que no enmascara errores reales.
+
 var keyVaultUri = builder.Configuration["KeyVault:Uri"];
 if (!string.IsNullOrWhiteSpace(keyVaultUri))
 {
@@ -216,30 +203,7 @@ builder.Services.AddHttpClient<Validador_solicitud>(client =>
 
 var app = builder.Build();
 
-// =========================================================
-// Sync de CHECK constraints al arrancar — DESACTIVADO
-// -------------------------------------------------------
-// Antes regenerabamos los CHECK constraints (CK_Reglas*_TipoValidacion)
-// para reconciliar la lista de tipos en BD con la registrada en
-// TipoReglaMetadata. Se desactivo porque cuando varios deployments con
-// distintas versiones del catalogo coexisten, el constraint quedaba
-// "fijado" a la lista del ultimo en arrancar y bloqueaba inserciones
-// validas desde otros deployments. Los constraints en BD se eliminan
-// con SQL/DropCheckConstraintsTipoValidacion.sql.
-//
-// Las otras 4 capas anti-zombie siguen activas: catalogo en codigo,
-// validacion en POST de los endpoints Crear*, banner de auditoria
-// oportunista y endpoint manual /Reglas/AuditarZombies.
-//
-// Para re-habilitar: descomentar el bloque de abajo y ejecutar
-// SQL/AddCheckConstraintsTipoValidacion.sql una vez (luego se mantiene
-// solo por el sync en cada arranque).
-// =========================================================
-// using (var scope = app.Services.CreateScope())
-// {
-//     var sync = scope.ServiceProvider.GetRequiredService<TipoValidacionConstraintSync>();
-//     await sync.SincronizarAsync();
-// }
+
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
