@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  AZURE_WEBAPP_NAME: projectdxc          # nombre real del App Service del compañero
+  AZURE_WEBAPP_NAME: AplicacionValidaciones          # nombre real del App Service del compañero
   DOTNET_VERSION: '10.0.x'
 
 jobs:
