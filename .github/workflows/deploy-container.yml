@@ -1,0 +1,111 @@
+# =============================================================================
+# Deploy to Azure Container Apps - rama Test_cont
+# -----------------------------------------------------------------------------
+# Build + push de imagen .NET 10 al ACR personal del usuario, y creacion de
+# nueva revision en el Container App con la imagen recien pusheada.
+#
+# Auth contra Azure: OIDC federation (sin secretos almacenados).
+# El runner de GitHub Actions emite un token OIDC, una Managed Identity en el
+# tenant personal lo intercambia por un token de Azure con permisos en:
+#   - AcrPush sobre el ACR (para empujar imagenes)
+#   - Contributor sobre el resource group del Container App (para crear
+#     nuevas revisiones)
+#
+# Pre-requisitos en Azure (hacer una sola vez, desde el portal web):
+#   1. Crear una User-Assigned Managed Identity en el resource group
+#      'prueba_contenedor'. La llamamos p.ej. github-deploy-proyectoexcel.
+#   2. Anadir un Federated Credential a esa MI apuntando a:
+#         repo: AlexanderLira/Project_DXC
+#         branch: Test_cont
+#   3. Dar a la MI el rol 'AcrPush' sobre el ACR proyectoexcel20260513083437.
+#   4. Dar a la MI el rol 'Contributor' sobre el RG prueba_contenedor.
+#   5. En GitHub repo Settings > Secrets and variables > Actions, anadir:
+#         AZURE_CLIENT_ID = (Client ID de la MI)
+#         AZURE_TENANT_ID = 46e02117-d6eb-421a-9cc5-586626e4e88f
+#      (Subscription ID, RG, etc. estan en env: abajo, no necesitan secret.)
+#
+# Tras el primer push a Test_cont (o un workflow_dispatch manual) este flujo:
+#   - Hace dotnet publish con container build embebido (.NET SDK 10)
+#   - Etiqueta la imagen con el SHA del commit (trazabilidad)
+#   - La empuja al ACR
+#   - Hace az containerapp update -> ACA crea nueva revision con la imagen
+# =============================================================================
+name: Deploy to Azure Container Apps
+
+on:
+  push:
+    branches: [Test_cont]
+    # Si solo tocas cosas que no afectan al binario (README, etc.) no merece
+    # la pena consumir minutos de Actions. Ajusta a tu gusto.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'SQL/**'
+      - '.github/ISSUE_TEMPLATE/**'
+  workflow_dispatch:
+    # Permite lanzar el deploy a mano desde la pestana Actions, util para
+    # re-deployar sin tener que hacer commits "vacios".
+
+permissions:
+  id-token: write   # imprescindible para OIDC con azure/login
+  contents: read    # checkout
+
+env:
+  AZURE_SUBSCRIPTION_ID: 03356d55-c8dc-434a-b314-67d403b79653
+  AZURE_RESOURCE_GROUP: prueba_contenedor
+  AZURE_CONTAINER_APP: proyectoexcel-app
+  ACR_NAME: proyectoexcel20260513083437
+  ACR_LOGIN_SERVER: proyectoexcel20260513083437.azurecr.io
+  CONTAINER_REPOSITORY: proyectoexcel
+  DOTNET_VERSION: '10.0.x'
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET ${{ env.DOTNET_VERSION }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore dependencies
+        run: dotnet restore ProyectoExcel.csproj
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id:       ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id:       ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
+
+      - name: ACR login (populates docker config used by SDK container build)
+        run: az acr login --name ${{ env.ACR_NAME }}
+
+      - name: Build & push container image (.NET SDK PublishContainer)
+        run: |
+          dotnet publish ProyectoExcel.csproj \
+            -c Release \
+            -r linux-x64 \
+            -t:PublishContainer \
+            -p:ContainerRegistry=${{ env.ACR_LOGIN_SERVER }} \
+            -p:ContainerRepository=${{ env.CONTAINER_REPOSITORY }} \
+            -p:ContainerImageTag=${{ github.sha }}
+
+      - name: Update Container App revision with new image
+        run: |
+          az containerapp update \
+            --name ${{ env.AZURE_CONTAINER_APP }} \
+            --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
+            --image ${{ env.ACR_LOGIN_SERVER }}/${{ env.CONTAINER_REPOSITORY }}:${{ github.sha }}
+
+      - name: Show deployed FQDN
+        run: |
+          FQDN=$(az containerapp show \
+            --name ${{ env.AZURE_CONTAINER_APP }} \
+            --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          echo "::notice title=Deployed::https://$FQDN/"
