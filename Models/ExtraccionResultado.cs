@@ -15,5 +15,8 @@ namespace ProyectoExcel.Models
 
         [JsonPropertyName("comentario")]
         public string? Comentario { get; set; }
+
+        [JsonPropertyName("codigo")]
+        public string? Codigo { get; set; }
     }
 }
