@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
+using ProyectoExcel.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,26 +9,25 @@ using System.Threading.Tasks;
 namespace ProyectoExcel.Models.DAO
 {
     /// <summary>
-    /// DAO de SOLO LECTURA para la tabla PrefijosEmpresa.
+    /// DAO de PrefijosEmpresa.
     ///
-    /// Esta version es la version "plantilla": no expone CRUD desde la app
-    /// porque el cross-check no esta activo todavia. La tabla se pre-popula
-    /// con SQL\CreatePrefijosEmpresa.sql (seccion 1). Cuando se quiera
-    /// permitir alta/baja desde UI, se anade aqui el equivalente a los
-    /// metodos de ProyectoClienteDAO.
-    ///
-    /// Cache: 10 minutos. Se invalida en hot reload cuando se anada CRUD.
+    /// Cache local: 10 minutos, invalidada en escrituras.
+    /// Cache global (CacheInvalidator.RulesToken): se invalida tambien en
+    /// escrituras para que el validador C# (que cachea prefijos junto a
+    /// reglas/empresas) refresque inmediatamente al cambiar uno.
     /// </summary>
     public class PrefijoEmpresaDAO
     {
         private readonly DbConnection _db;
         private readonly IMemoryCache _cache;
+        private readonly CacheInvalidator _invalidator;
         private const string CacheKeyAll = "prefijos_empresa_all";
 
-        public PrefijoEmpresaDAO(DbConnection db, IMemoryCache cache)
+        public PrefijoEmpresaDAO(DbConnection db, IMemoryCache cache, CacheInvalidator invalidator)
         {
             _db = db;
             _cache = cache;
+            _invalidator = invalidator;
         }
 
         /// <summary>
@@ -61,14 +61,19 @@ namespace ProyectoExcel.Models.DAO
                 using var reader = await cmd.ExecuteReaderAsync();
                 while (await reader.ReadAsync())
                 {
+                    // Defensivo: aunque el schema marca NOT NULL para Prefijo/Pais/
+                    // Empresa/Activo/FechaAlta, hemos visto filas en datos legacy
+                    // (importados a mano antes de aplicar los DEFAULT en SQL) con
+                    // FechaAlta o Activo a NULL. En vez de tumbar todo el arbol
+                    // con SqlNullValueException, devolvemos defaults razonables.
                     lista.Add(new PrefijoEmpresa
                     {
                         IdPrefijo = reader.GetInt32(0),
-                        Prefijo = reader.GetString(1),
-                        Pais = reader.GetString(2),
-                        Empresa = reader.GetString(3),
-                        Activo = reader.GetBoolean(4),
-                        FechaAlta = reader.GetDateTime(5)
+                        Prefijo   = reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
+                        Pais      = reader.IsDBNull(2) ? "ES"         : reader.GetString(2),
+                        Empresa   = reader.IsDBNull(3) ? string.Empty : reader.GetString(3),
+                        Activo    = !reader.IsDBNull(4) && reader.GetBoolean(4),
+                        FechaAlta = reader.IsDBNull(5) ? default      : reader.GetDateTime(5)
                     });
                 }
                 return lista;
@@ -118,6 +123,7 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@E", empresa.Trim());
             var id = (int)(await cmd.ExecuteScalarAsync())!;
             _cache.Remove(CacheKeyAll);
+            _invalidator.InvalidateAll();
             return id;
         }
 
@@ -130,8 +136,9 @@ namespace ProyectoExcel.Models.DAO
             using var cmd = new SqlCommand(
                 "DELETE FROM PrefijosEmpresa WHERE IdPrefijo = @Id", con);
             cmd.Parameters.AddWithValue("@Id", idPrefijo);
-            await cmd.ExecuteNonQueryAsync();
+            var filas = await cmd.ExecuteNonQueryAsync();
             _cache.Remove(CacheKeyAll);
+            if (filas > 0) _invalidator.InvalidateAll();
         }
     }
 }

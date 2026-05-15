@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
+using ProyectoExcel.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,12 +33,14 @@ namespace ProyectoExcel.Models.DAO
     {
         private readonly DbConnection _db;
         private readonly IMemoryCache _cache;
+        private readonly CacheInvalidator _invalidator;
         private const string CacheKeyAll = "proyectos_cliente_all";
 
-        public ProyectoClienteDAO(DbConnection db, IMemoryCache cache)
+        public ProyectoClienteDAO(DbConnection db, IMemoryCache cache, CacheInvalidator invalidator)
         {
             _db = db;
             _cache = cache;
+            _invalidator = invalidator;
         }
 
         public async Task<List<ProyectoCliente>> ObtenerTodosAsync()
@@ -71,16 +74,19 @@ namespace ProyectoExcel.Models.DAO
                 using var reader = await cmd.ExecuteReaderAsync();
                 while (await reader.ReadAsync())
                 {
+                    // Defensivo: aunque el schema marca NOT NULL para CodigoCompleto/
+                    // Activo/FechaAlta, datos importados o restaurados de backup pueden
+                    // tener NULL. Evitamos SqlNullValueException con defaults sanos.
                     lista.Add(new ProyectoCliente
                     {
-                        IdProyecto = reader.GetInt32(0),
-                        CodigoCompleto = reader.GetString(1),
-                        IdPrefijo = reader.IsDBNull(2) ? null : reader.GetInt32(2),
-                        IdEmpresa = reader.IsDBNull(3) ? null : reader.GetInt32(3),
-                        NombreEmpresa = reader.IsDBNull(4) ? null : reader.GetString(4),
-                        NombreProyecto = reader.IsDBNull(5) ? null : reader.GetString(5),
-                        Activo = reader.GetBoolean(6),
-                        FechaAlta = reader.GetDateTime(7)
+                        IdProyecto     = reader.GetInt32(0),
+                        CodigoCompleto = reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
+                        IdPrefijo      = reader.IsDBNull(2) ? null         : reader.GetInt32(2),
+                        IdEmpresa      = reader.IsDBNull(3) ? null         : reader.GetInt32(3),
+                        NombreEmpresa  = reader.IsDBNull(4) ? null         : reader.GetString(4),
+                        NombreProyecto = reader.IsDBNull(5) ? null         : reader.GetString(5),
+                        Activo         = !reader.IsDBNull(6) && reader.GetBoolean(6),
+                        FechaAlta      = reader.IsDBNull(7) ? default      : reader.GetDateTime(7)
                     });
                 }
                 return lista;
@@ -108,14 +114,14 @@ namespace ProyectoExcel.Models.DAO
             if (!await reader.ReadAsync()) return null;
             return new ProyectoCliente
             {
-                IdProyecto = reader.GetInt32(0),
-                CodigoCompleto = reader.GetString(1),
-                IdPrefijo = reader.IsDBNull(2) ? null : reader.GetInt32(2),
-                IdEmpresa = reader.IsDBNull(3) ? null : reader.GetInt32(3),
-                NombreEmpresa = reader.IsDBNull(4) ? null : reader.GetString(4),
-                NombreProyecto = reader.IsDBNull(5) ? null : reader.GetString(5),
-                Activo = reader.GetBoolean(6),
-                FechaAlta = reader.GetDateTime(7)
+                IdProyecto     = reader.GetInt32(0),
+                CodigoCompleto = reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
+                IdPrefijo      = reader.IsDBNull(2) ? null         : reader.GetInt32(2),
+                IdEmpresa      = reader.IsDBNull(3) ? null         : reader.GetInt32(3),
+                NombreEmpresa  = reader.IsDBNull(4) ? null         : reader.GetString(4),
+                NombreProyecto = reader.IsDBNull(5) ? null         : reader.GetString(5),
+                Activo         = !reader.IsDBNull(6) && reader.GetBoolean(6),
+                FechaAlta      = reader.IsDBNull(7) ? default      : reader.GetDateTime(7)
             };
         }
 
@@ -157,6 +163,7 @@ namespace ProyectoExcel.Models.DAO
                 ?? DBNull.Value);
             var nuevoId = (int)(await cmd.ExecuteScalarAsync())!;
             _cache.Remove(CacheKeyAll);
+            _invalidator.InvalidateAll();
             return nuevoId;
         }
 
@@ -170,8 +177,9 @@ namespace ProyectoExcel.Models.DAO
                 (object?)(string.IsNullOrWhiteSpace(nombreProyecto) ? null : nombreProyecto.Trim())
                 ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Id", idProyecto);
-            await cmd.ExecuteNonQueryAsync();
+            var filas = await cmd.ExecuteNonQueryAsync();
             _cache.Remove(CacheKeyAll);
+            if (filas > 0) _invalidator.InvalidateAll();
         }
 
         /// <summary>
@@ -190,6 +198,7 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@Id", idProyecto);
             var nuevo = await cmd.ExecuteScalarAsync();
             _cache.Remove(CacheKeyAll);
+            _invalidator.InvalidateAll();
             return nuevo is bool b ? b : Convert.ToBoolean(nuevo);
         }
 
@@ -200,8 +209,9 @@ namespace ProyectoExcel.Models.DAO
             using var cmd = new SqlCommand(
                 "DELETE FROM ProyectosCliente WHERE IdProyecto = @Id", con);
             cmd.Parameters.AddWithValue("@Id", idProyecto);
-            await cmd.ExecuteNonQueryAsync();
+            var filas = await cmd.ExecuteNonQueryAsync();
             _cache.Remove(CacheKeyAll);
+            if (filas > 0) _invalidator.InvalidateAll();
         }
 
         // Regex de codigo WBS. Captura:
@@ -322,7 +332,11 @@ namespace ProyectoExcel.Models.DAO
                 }
             }
 
-            if (importados > 0) _cache.Remove(CacheKeyAll);
+            if (importados > 0)
+            {
+                _cache.Remove(CacheKeyAll);
+                _invalidator.InvalidateAll();
+            }
 
             return new ImportProyectosResultado(
                 importados,
