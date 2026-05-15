@@ -6,10 +6,8 @@ namespace ProyectoExcel.Models
     /// <summary>
     /// View model para el arbol de clientes en Estadisticas > Por Cliente.
     ///
-    /// Jerarquia: Empresa -> Prefijo (alfa) -> Proyecto (codigo completo).
-    /// Si una empresa solo tiene un prefijo y ese prefijo solo tiene un
-    /// proyecto, la vista puede colapsar visualmente, pero la estructura
-    /// siempre se construye con los tres niveles para coherencia.
+    /// Jerarquia principal: Empresa -> Proyecto (codigo completo).
+    /// Prefijos se conserva como estructura legacy para datos antiguos.
     /// </summary>
     public class ArbolClienteViewModel
     {
@@ -26,9 +24,10 @@ namespace ProyectoExcel.Models
     {
         public int? IdEmpresa { get; set; }
         public string Nombre { get; set; } = string.Empty;
+        public List<ProyectoCliente> Proyectos { get; set; } = new();
         public List<PrefijoNodo> Prefijos { get; set; } = new();
-        public int TotalProyectos => Prefijos.Sum(p => p.Proyectos.Count);
-        public int TotalProyectosActivos => Prefijos.Sum(p => p.Proyectos.Count(pr => pr.Activo));
+        public int TotalProyectos => Proyectos.Count;
+        public int TotalProyectosActivos => Proyectos.Count(pr => pr.Activo);
 
         /// <summary>Slug seguro para usar como id HTML del collapse.</summary>
         public string Slug => System.Text.RegularExpressions.Regex.Replace(

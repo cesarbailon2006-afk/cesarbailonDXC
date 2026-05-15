@@ -75,7 +75,7 @@ namespace ProyectoExcel.Models.DAO
                     {
                         IdProyecto = reader.GetInt32(0),
                         CodigoCompleto = reader.GetString(1),
-                        IdPrefijo = reader.GetInt32(2),
+                        IdPrefijo = reader.IsDBNull(2) ? null : reader.GetInt32(2),
                         IdEmpresa = reader.IsDBNull(3) ? null : reader.GetInt32(3),
                         NombreEmpresa = reader.IsDBNull(4) ? null : reader.GetString(4),
                         NombreProyecto = reader.IsDBNull(5) ? null : reader.GetString(5),
@@ -110,7 +110,7 @@ namespace ProyectoExcel.Models.DAO
             {
                 IdProyecto = reader.GetInt32(0),
                 CodigoCompleto = reader.GetString(1),
-                IdPrefijo = reader.GetInt32(2),
+                IdPrefijo = reader.IsDBNull(2) ? null : reader.GetInt32(2),
                 IdEmpresa = reader.IsDBNull(3) ? null : reader.GetInt32(3),
                 NombreEmpresa = reader.IsDBNull(4) ? null : reader.GetString(4),
                 NombreProyecto = reader.IsDBNull(5) ? null : reader.GetString(5),
@@ -133,7 +133,7 @@ namespace ProyectoExcel.Models.DAO
         public async Task<int> InsertarAsync(string codigo, int idPrefijo, string? nombreProyecto)
             => await InsertarAsync(codigo, idPrefijo, null, nombreProyecto);
 
-        public async Task<int> InsertarAsync(string codigo, int idPrefijo, int? idEmpresa, string? nombreProyecto)
+        public async Task<int> InsertarAsync(string codigo, int? idPrefijo, int? idEmpresa, string? nombreProyecto)
         {
             using var con = _db.GetConnection();
             await con.OpenAsync();
@@ -149,7 +149,7 @@ namespace ProyectoExcel.Models.DAO
                 VALUES (@C, @P, @N);";
             using var cmd = new SqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@C", codigo.Trim());
-            cmd.Parameters.AddWithValue("@P", idPrefijo);
+            cmd.Parameters.AddWithValue("@P", (object?)idPrefijo ?? DBNull.Value);
             if (tieneIdEmpresa)
                 cmd.Parameters.AddWithValue("@E", (object?)idEmpresa ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@N",

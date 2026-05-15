@@ -90,6 +90,19 @@ namespace ProyectoExcel.Models.DAO
             return empresas.TryGetValue(nombre.Trim(), out var idEmpresa) ? idEmpresa : null;
         }
 
+        public async Task<bool> ExisteIdAsync(int idEmpresa)
+        {
+            if (idEmpresa <= 0) return false;
+
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            const string sql = "SELECT 1 FROM dbo.EmpresasValidas WHERE IdEmpresa = @IdEmpresa";
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@IdEmpresa", idEmpresa);
+            return await cmd.ExecuteScalarAsync() != null;
+        }
+
         public async Task<string?> ObtenerEmpresaEncontradaAsync(string texto)
         {
             if (string.IsNullOrWhiteSpace(texto)) return null;
