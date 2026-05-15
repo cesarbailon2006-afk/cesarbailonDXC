@@ -291,26 +291,28 @@
                                                                             </span>
                                                                         </td>
                                                                         <td class="text-end" style="width: 240px;">
-                                                                            <div class="form-check form-switch d-inline-block m-0 me-2" title="Activo/Inactivo">
-                                                                                <input class="form-check-input proyecto-activo-toggle" type="checkbox"
-                                                                                       data-idproyecto="@p.IdProyecto"
-                                                                                       @(p.Activo ? "checked" : "") />
-                                                                            </div>
-                                                                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2"
-                                                                                    data-bs-toggle="modal" data-bs-target="#modalEditarNombreProyecto"
-                                                                                    data-idproyecto="@p.IdProyecto"
-                                                                                    data-codigo="@p.CodigoCompleto"
-                                                                                    data-nombre="@(p.NombreProyecto ?? "")" title="Editar nombre">
-                                                                                <i class="bi bi-pencil"></i>
-                                                                            </button>
-                                                                            <form asp-action="EliminarProyecto" method="post" class="d-inline m-0"
-                                                                                  onsubmit="return confirm('Eliminar el codigo @p.CodigoCompleto?');">
-                                                                                @Html.AntiForgeryToken()
-                                                                                <input type="hidden" name="idProyecto" value="@p.IdProyecto" />
-                                                                                <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2" title="Eliminar proyecto">
-                                                                                    <i class="bi bi-trash"></i>
+                                                                            <div class="proyecto-acciones">
+                                                                                <div class="form-check form-switch proyecto-switch m-0" title="Activo/Inactivo">
+                                                                                    <input class="form-check-input proyecto-activo-toggle m-0" type="checkbox"
+                                                                                           data-idproyecto="@p.IdProyecto"
+                                                                                           @(p.Activo ? "checked" : "") />
+                                                                                </div>
+                                                                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2"
+                                                                                        data-bs-toggle="modal" data-bs-target="#modalEditarNombreProyecto"
+                                                                                        data-idproyecto="@p.IdProyecto"
+                                                                                        data-codigo="@p.CodigoCompleto"
+                                                                                        data-nombre="@(p.NombreProyecto ?? "")" title="Editar nombre">
+                                                                                    <i class="bi bi-pencil"></i>
                                                                                 </button>
-                                                                            </form>
+                                                                                <form asp-action="EliminarProyecto" method="post" class="d-inline m-0"
+                                                                                      onsubmit="return confirm('Eliminar el codigo @p.CodigoCompleto?');">
+                                                                                    @Html.AntiForgeryToken()
+                                                                                    <input type="hidden" name="idProyecto" value="@p.IdProyecto" />
+                                                                                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2" title="Eliminar proyecto">
+                                                                                        <i class="bi bi-trash"></i>
+                                                                                    </button>
+                                                                                </form>
+                                                                            </div>
                                                                         </td>
                                                                     </tr>
                                                                 }
@@ -948,6 +950,19 @@
            ser table-row. Forzamos table-row para que la transicion en .show no
            rompa el layout de la tabla. */
         #tablaEmpresas tr.collapse.show { display: table-row; }
+        .proyecto-acciones {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .proyecto-switch {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 3rem;
+            padding-left: 0;
+        }
         /* Badges de prefijos en la pestaña "Prefijos": el form X queda alineado. */
         .prefijo-badge { display: inline-flex; align-items: center; }
         .prefijo-badge form { line-height: 1; }
