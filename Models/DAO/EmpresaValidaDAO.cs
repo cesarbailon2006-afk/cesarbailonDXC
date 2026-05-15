@@ -17,6 +17,7 @@ namespace ProyectoExcel.Models.DAO
         private readonly IMemoryCache _cache;
         private readonly string _apiBaseUrl;
         private const string CacheKey = "empresas_validas";
+        private const string CacheKeyIds = "empresas_validas_ids";
 
         public EmpresaValidaDAO(DbConnection db, IMemoryCache cache, IConfiguration configuration)
         {
@@ -51,6 +52,55 @@ namespace ProyectoExcel.Models.DAO
 
                 return empresas;
             }) ?? new List<string>();
+        }
+
+        public async Task<Dictionary<string, int>> ObtenerIdsPorNombreAsync()
+        {
+            return await _cache.GetOrCreateAsync(CacheKeyIds, async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+                var empresas = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+                using var conexion = _db.GetConnection();
+                await conexion.OpenAsync();
+
+                const string sql = @"
+                    SELECT IdEmpresa, NombreEmpresa
+                    FROM dbo.EmpresasValidas
+                    WHERE NombreEmpresa IS NOT NULL
+                    ORDER BY IdEmpresa;";
+                using var cmd = new SqlCommand(sql, conexion);
+                using var reader = await cmd.ExecuteReaderAsync();
+
+                while (await reader.ReadAsync())
+                {
+                    var nombre = reader.GetString(1).Trim();
+                    if (!string.IsNullOrWhiteSpace(nombre) && !empresas.ContainsKey(nombre))
+                        empresas[nombre] = reader.GetInt32(0);
+                }
+
+                return empresas;
+            }) ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        public async Task<int?> ObtenerIdPorNombreAsync(string nombre)
+        {
+            if (string.IsNullOrWhiteSpace(nombre)) return null;
+            var empresas = await ObtenerIdsPorNombreAsync();
+            return empresas.TryGetValue(nombre.Trim(), out var idEmpresa) ? idEmpresa : null;
+        }
+
+        public async Task<bool> ExisteIdAsync(int idEmpresa)
+        {
+            if (idEmpresa <= 0) return false;
+
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            const string sql = "SELECT 1 FROM dbo.EmpresasValidas WHERE IdEmpresa = @IdEmpresa";
+            using var cmd = new SqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@IdEmpresa", idEmpresa);
+            return await cmd.ExecuteScalarAsync() != null;
         }
 
         public async Task<string?> ObtenerEmpresaEncontradaAsync(string texto)
@@ -132,6 +182,7 @@ namespace ProyectoExcel.Models.DAO
             await cmd.ExecuteNonQueryAsync();
 
             _cache.Remove(CacheKey);
+            _cache.Remove(CacheKeyIds);
         }
 
         public async Task EliminarAsync(string nombre)
@@ -145,6 +196,7 @@ namespace ProyectoExcel.Models.DAO
             await cmd.ExecuteNonQueryAsync();
 
             _cache.Remove(CacheKey);
+            _cache.Remove(CacheKeyIds);
         }
     }
 }
