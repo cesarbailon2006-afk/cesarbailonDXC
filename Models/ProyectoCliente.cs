@@ -14,7 +14,9 @@ namespace ProyectoExcel.Models
     {
         public int IdProyecto { get; set; }
         public string CodigoCompleto { get; set; } = string.Empty;
-        public int IdPrefijo { get; set; }
+        public int? IdPrefijo { get; set; }
+        public int? IdEmpresa { get; set; }
+        public string? NombreEmpresa { get; set; }
         public string? NombreProyecto { get; set; }
         public bool Activo { get; set; } = true;
         public DateTime FechaAlta { get; set; }

@@ -57,11 +57,16 @@ namespace ProyectoExcel.Models.DAO
                     if (await check.ExecuteScalarAsync() == null) return lista;
                 }
 
-                const string sql = @"
-                    SELECT IdProyecto, CodigoCompleto, IdPrefijo, NombreProyecto,
-                           Activo, FechaAlta
-                    FROM ProyectosCliente
-                    ORDER BY CodigoCompleto;";
+                var tieneIdEmpresa = await TieneColumnaIdEmpresaAsync(con);
+                var campoIdEmpresa = tieneIdEmpresa ? "pc.IdEmpresa" : "CAST(NULL AS INT) AS IdEmpresa";
+                var campoNombreEmpresa = tieneIdEmpresa ? "ev.NombreEmpresa" : "CAST(NULL AS NVARCHAR(200)) AS NombreEmpresa";
+                var joinEmpresa = tieneIdEmpresa ? "LEFT JOIN dbo.EmpresasValidas ev ON ev.IdEmpresa = pc.IdEmpresa" : string.Empty;
+                var sql = $@"
+                    SELECT pc.IdProyecto, pc.CodigoCompleto, pc.IdPrefijo, {campoIdEmpresa}, {campoNombreEmpresa},
+                           pc.NombreProyecto, pc.Activo, pc.FechaAlta
+                    FROM ProyectosCliente pc
+                    {joinEmpresa}
+                    ORDER BY pc.CodigoCompleto;";
                 using var cmd = new SqlCommand(sql, con);
                 using var reader = await cmd.ExecuteReaderAsync();
                 while (await reader.ReadAsync())
@@ -70,10 +75,12 @@ namespace ProyectoExcel.Models.DAO
                     {
                         IdProyecto = reader.GetInt32(0),
                         CodigoCompleto = reader.GetString(1),
-                        IdPrefijo = reader.GetInt32(2),
-                        NombreProyecto = reader.IsDBNull(3) ? null : reader.GetString(3),
-                        Activo = reader.GetBoolean(4),
-                        FechaAlta = reader.GetDateTime(5)
+                        IdPrefijo = reader.IsDBNull(2) ? null : reader.GetInt32(2),
+                        IdEmpresa = reader.IsDBNull(3) ? null : reader.GetInt32(3),
+                        NombreEmpresa = reader.IsDBNull(4) ? null : reader.GetString(4),
+                        NombreProyecto = reader.IsDBNull(5) ? null : reader.GetString(5),
+                        Activo = reader.GetBoolean(6),
+                        FechaAlta = reader.GetDateTime(7)
                     });
                 }
                 return lista;
@@ -85,11 +92,16 @@ namespace ProyectoExcel.Models.DAO
             using var con = _db.GetConnection();
             await con.OpenAsync();
 
-            const string sql = @"
-                SELECT IdProyecto, CodigoCompleto, IdPrefijo, NombreProyecto,
-                       Activo, FechaAlta
-                FROM ProyectosCliente
-                WHERE IdProyecto = @Id;";
+            var tieneIdEmpresa = await TieneColumnaIdEmpresaAsync(con);
+            var campoIdEmpresa = tieneIdEmpresa ? "pc.IdEmpresa" : "CAST(NULL AS INT) AS IdEmpresa";
+            var campoNombreEmpresa = tieneIdEmpresa ? "ev.NombreEmpresa" : "CAST(NULL AS NVARCHAR(200)) AS NombreEmpresa";
+            var joinEmpresa = tieneIdEmpresa ? "LEFT JOIN dbo.EmpresasValidas ev ON ev.IdEmpresa = pc.IdEmpresa" : string.Empty;
+            var sql = $@"
+                SELECT pc.IdProyecto, pc.CodigoCompleto, pc.IdPrefijo, {campoIdEmpresa}, {campoNombreEmpresa},
+                       pc.NombreProyecto, pc.Activo, pc.FechaAlta
+                FROM ProyectosCliente pc
+                {joinEmpresa}
+                WHERE pc.IdProyecto = @Id;";
             using var cmd = new SqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@Id", id);
             using var reader = await cmd.ExecuteReaderAsync();
@@ -98,10 +110,12 @@ namespace ProyectoExcel.Models.DAO
             {
                 IdProyecto = reader.GetInt32(0),
                 CodigoCompleto = reader.GetString(1),
-                IdPrefijo = reader.GetInt32(2),
-                NombreProyecto = reader.IsDBNull(3) ? null : reader.GetString(3),
-                Activo = reader.GetBoolean(4),
-                FechaAlta = reader.GetDateTime(5)
+                IdPrefijo = reader.IsDBNull(2) ? null : reader.GetInt32(2),
+                IdEmpresa = reader.IsDBNull(3) ? null : reader.GetInt32(3),
+                NombreEmpresa = reader.IsDBNull(4) ? null : reader.GetString(4),
+                NombreProyecto = reader.IsDBNull(5) ? null : reader.GetString(5),
+                Activo = reader.GetBoolean(6),
+                FechaAlta = reader.GetDateTime(7)
             };
         }
 
@@ -117,16 +131,27 @@ namespace ProyectoExcel.Models.DAO
         }
 
         public async Task<int> InsertarAsync(string codigo, int idPrefijo, string? nombreProyecto)
+            => await InsertarAsync(codigo, idPrefijo, null, nombreProyecto);
+
+        public async Task<int> InsertarAsync(string codigo, int? idPrefijo, int? idEmpresa, string? nombreProyecto)
         {
             using var con = _db.GetConnection();
             await con.OpenAsync();
-            const string sql = @"
+            var tieneIdEmpresa = await TieneColumnaIdEmpresaAsync(con);
+            var sql = tieneIdEmpresa
+                ? @"
+                INSERT INTO ProyectosCliente (CodigoCompleto, IdPrefijo, IdEmpresa, NombreProyecto)
+                OUTPUT INSERTED.IdProyecto
+                VALUES (@C, @P, @E, @N);"
+                : @"
                 INSERT INTO ProyectosCliente (CodigoCompleto, IdPrefijo, NombreProyecto)
                 OUTPUT INSERTED.IdProyecto
                 VALUES (@C, @P, @N);";
             using var cmd = new SqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@C", codigo.Trim());
-            cmd.Parameters.AddWithValue("@P", idPrefijo);
+            cmd.Parameters.AddWithValue("@P", (object?)idPrefijo ?? DBNull.Value);
+            if (tieneIdEmpresa)
+                cmd.Parameters.AddWithValue("@E", (object?)idEmpresa ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@N",
                 (object?)(string.IsNullOrWhiteSpace(nombreProyecto) ? null : nombreProyecto.Trim())
                 ?? DBNull.Value);
@@ -211,21 +236,31 @@ namespace ProyectoExcel.Models.DAO
         /// </summary>
         public async Task<ImportProyectosResultado> ImportarDesdeHistoricoAsync(
             IEnumerable<string> comentarios,
-            IEnumerable<PrefijoEmpresa> prefijos)
+            IEnumerable<PrefijoEmpresa> prefijos,
+            IReadOnlyDictionary<string, int>? idsEmpresaPorNombre = null)
         {
-            // Lookup (alpha+pais) -> IdPrefijo. Case-insensitive en ambas dimensiones.
-            var lookup = new Dictionary<(string Alpha, string Pais), int>();
+            // Lookup (alpha+pais) -> IdPrefijo/IdEmpresa. Case-insensitive en ambas dimensiones.
+            var lookup = new Dictionary<(string Alpha, string Pais), (int IdPrefijo, int? IdEmpresa)>();
             foreach (var p in prefijos)
             {
                 var key = (
                     Alpha: (p.Prefijo ?? "").Trim().ToUpperInvariant(),
                     Pais:  (p.Pais    ?? "").Trim().ToUpperInvariant());
                 if (!string.IsNullOrEmpty(key.Alpha) && !lookup.ContainsKey(key))
-                    lookup[key] = p.IdPrefijo;
+                {
+                    int? idEmpresa = null;
+                    if (!string.IsNullOrWhiteSpace(p.Empresa) &&
+                        idsEmpresaPorNombre?.TryGetValue(p.Empresa.Trim(), out var id) == true)
+                    {
+                        idEmpresa = id;
+                    }
+
+                    lookup[key] = (p.IdPrefijo, idEmpresa);
+                }
             }
 
             // Pasada 1: extraer codigos unicos y separar match-prefijo vs sin-prefijo.
-            var candidatos = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); // codigoNorm -> idPrefijo
+            var candidatos = new Dictionary<string, (int IdPrefijo, int? IdEmpresa)>(StringComparer.OrdinalIgnoreCase); // codigoNorm -> ids
             var sinPrefijo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var raw in comentarios)
@@ -243,12 +278,12 @@ namespace ProyectoExcel.Models.DAO
                     // Reconstrucion normalizada (sin dash extra entre rolDigit y alpha).
                     var codigoNorm = $"{pais}{paisDigit}-{rolDigit}{alpha}{projDigit}{suffix}";
 
-                    if (lookup.TryGetValue((alpha, pais), out int idPrefijo))
+                    if (lookup.TryGetValue((alpha, pais), out var ids))
                     {
                         // Si aparece dos veces con prefijos distintos (improbable),
                         // se queda con el primero. Caso real no observado en el corpus.
                         if (!candidatos.ContainsKey(codigoNorm))
-                            candidatos[codigoNorm] = idPrefijo;
+                            candidatos[codigoNorm] = ids;
                     }
                     else
                     {
@@ -263,8 +298,9 @@ namespace ProyectoExcel.Models.DAO
             {
                 using var con = _db.GetConnection();
                 await con.OpenAsync();
+                var tieneIdEmpresa = await TieneColumnaIdEmpresaAsync(con);
 
-                foreach (var (codigo, idPref) in candidatos)
+                foreach (var (codigo, ids) in candidatos)
                 {
                     using (var check = new SqlCommand(
                         "SELECT 1 FROM ProyectosCliente WHERE CodigoCompleto = @C", con))
@@ -273,11 +309,14 @@ namespace ProyectoExcel.Models.DAO
                         if (await check.ExecuteScalarAsync() != null) { yaExisten++; continue; }
                     }
 
-                    using var ins = new SqlCommand(
-                        "INSERT INTO ProyectosCliente (CodigoCompleto, IdPrefijo) VALUES (@C, @P);",
-                        con);
+                    var insertSql = tieneIdEmpresa
+                        ? "INSERT INTO ProyectosCliente (CodigoCompleto, IdPrefijo, IdEmpresa) VALUES (@C, @P, @E);"
+                        : "INSERT INTO ProyectosCliente (CodigoCompleto, IdPrefijo) VALUES (@C, @P);";
+                    using var ins = new SqlCommand(insertSql, con);
                     ins.Parameters.AddWithValue("@C", codigo);
-                    ins.Parameters.AddWithValue("@P", idPref);
+                    ins.Parameters.AddWithValue("@P", ids.IdPrefijo);
+                    if (tieneIdEmpresa)
+                        ins.Parameters.AddWithValue("@E", (object?)ids.IdEmpresa ?? DBNull.Value);
                     await ins.ExecuteNonQueryAsync();
                     importados++;
                 }
@@ -289,6 +328,14 @@ namespace ProyectoExcel.Models.DAO
                 importados,
                 yaExisten,
                 sinPrefijo.OrderBy(s => s).ToList());
+        }
+
+        private static async Task<bool> TieneColumnaIdEmpresaAsync(SqlConnection con)
+        {
+            using var cmd = new SqlCommand(
+                "SELECT COL_LENGTH('dbo.ProyectosCliente', 'IdEmpresa')", con);
+            var result = await cmd.ExecuteScalarAsync();
+            return result != null && result != DBNull.Value;
         }
     }
 }

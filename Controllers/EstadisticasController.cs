@@ -60,46 +60,31 @@ namespace ProyectoExcel.Controllers
         }
 
         /// <summary>
-        /// Construye el arbol Empresa -> Prefijo -> Proyecto a partir de las
-        /// tres fuentes (EmpresasValidas, PrefijosEmpresa, ProyectosCliente).
-        ///
-        /// Una empresa aparece en el arbol si esta en EmpresasValidas O si
-        /// tiene al menos un prefijo en PrefijosEmpresa. Los prefijos sin
-        /// proyectos se siguen mostrando (rama vacia) para que el admin
-        /// pueda anadir el primer codigo desde la UI.
+        /// Construye el arbol Empresa -> Proyecto usando EmpresasValidas como
+        /// fuente principal y ProyectosCliente.IdEmpresa como relacion directa.
         /// </summary>
         private async Task<ArbolClienteViewModel> ConstruirArbolAsync(List<string> empresasValidas)
         {
-            var prefijosPorEmpresa = await _prefijoDAO.ObtenerAgrupadosPorEmpresaAsync();
+            var idsEmpresaPorNombre = await _empresaDAO.ObtenerIdsPorNombreAsync();
             var proyectos = await _proyectoDAO.ObtenerTodosAsync();
-            var proyectosPorPrefijo = proyectos
-                .GroupBy(p => p.IdPrefijo)
+            var proyectosPorEmpresa = proyectos
+                .Where(p => p.IdEmpresa.HasValue)
+                .GroupBy(p => p.IdEmpresa!.Value)
                 .ToDictionary(g => g.Key, g => g.OrderBy(p => p.CodigoCompleto).ToList());
 
-            // Union de nombres de empresa que deberian aparecer en el arbol.
-            var nombresEmpresa = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var e in empresasValidas) nombresEmpresa.Add(e);
-            foreach (var e in prefijosPorEmpresa.Keys) nombresEmpresa.Add(e);
-
             var arbol = new ArbolClienteViewModel();
-            foreach (var nombre in nombresEmpresa.OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
+            foreach (var nombre in empresasValidas.OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
             {
-                var nodo = new EmpresaNodo { Nombre = nombre };
-
-                if (prefijosPorEmpresa.TryGetValue(nombre, out var prefs))
+                var nodo = new EmpresaNodo
                 {
-                    foreach (var pe in prefs)
-                    {
-                        var prefijoNodo = new PrefijoNodo
-                        {
-                            IdPrefijo = pe.IdPrefijo,
-                            Prefijo = pe.Prefijo,
-                            Pais = pe.Pais
-                        };
-                        if (proyectosPorPrefijo.TryGetValue(pe.IdPrefijo, out var ps))
-                            prefijoNodo.Proyectos = ps;
-                        nodo.Prefijos.Add(prefijoNodo);
-                    }
+                    IdEmpresa = idsEmpresaPorNombre.TryGetValue(nombre, out var idEmpresa) ? idEmpresa : null,
+                    Nombre = nombre
+                };
+
+                if (nodo.IdEmpresa.HasValue &&
+                    proyectosPorEmpresa.TryGetValue(nodo.IdEmpresa.Value, out var proyectosEmpresa))
+                {
+                    nodo.Proyectos = proyectosEmpresa;
                 }
                 arbol.Empresas.Add(nodo);
             }
@@ -324,12 +309,18 @@ namespace ProyectoExcel.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AgregarProyecto(int idPrefijo, string codigoCompleto, string? nombreProyecto)
+        public async Task<IActionResult> AgregarProyecto(int? idEmpresa, string codigoCompleto, string? nombreProyecto)
         {
             codigoCompleto = codigoCompleto?.Trim() ?? string.Empty;
-            if (string.IsNullOrEmpty(codigoCompleto) || idPrefijo <= 0)
+            if (string.IsNullOrEmpty(codigoCompleto) || !idEmpresa.HasValue || idEmpresa.Value <= 0)
             {
-                TempData["ErrorProyecto"] = "Faltan datos del proyecto (codigo o prefijo).";
+                TempData["ErrorProyecto"] = "Faltan datos del proyecto (codigo o cliente).";
+                return RedirectToAction("Index", new { tab = "empresas" });
+            }
+
+            if (!await _empresaDAO.ExisteIdAsync(idEmpresa.Value))
+            {
+                TempData["ErrorProyecto"] = "El cliente seleccionado no existe.";
                 return RedirectToAction("Index", new { tab = "empresas" });
             }
 
@@ -341,7 +332,7 @@ namespace ProyectoExcel.Controllers
 
             try
             {
-                await _proyectoDAO.InsertarAsync(codigoCompleto, idPrefijo, nombreProyecto);
+                await _proyectoDAO.InsertarAsync(codigoCompleto, null, idEmpresa, nombreProyecto);
                 TempData["OkProyecto"] = $"Proyecto \"{codigoCompleto}\" anadido correctamente.";
             }
             catch (Exception ex)
@@ -491,7 +482,8 @@ namespace ProyectoExcel.Controllers
                     return RedirectToAction("Index", new { tab = "empresas" });
                 }
 
-                var resultado = await _proyectoDAO.ImportarDesdeHistoricoAsync(comentarios, prefijos);
+                var idsEmpresaPorNombre = await _empresaDAO.ObtenerIdsPorNombreAsync();
+                var resultado = await _proyectoDAO.ImportarDesdeHistoricoAsync(comentarios, prefijos, idsEmpresaPorNombre);
 
                 var msg = $"Escaneados {comentarios.Count} comentarios. " +
                           $"{resultado.Importados} proyecto(s) importados, " +

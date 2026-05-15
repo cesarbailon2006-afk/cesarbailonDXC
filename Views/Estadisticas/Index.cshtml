@@ -14,9 +14,9 @@
         .ToList();
     var tabActiva = Context.Request.Query["tab"].ToString();
     var esEmpresa = tabActiva == "empresas";
-    var esPrefijos = tabActiva == "prefijos";
+    var esPrefijos = false;
     var esVacaciones = tabActiva == "vacaciones";
-    var esEmpleado = !esEmpresa && !esPrefijos && !esVacaciones;
+    var esEmpleado = !esEmpresa && !esVacaciones;
 }
 
 <div class="container-fluid mt-4">
@@ -43,7 +43,7 @@
                 <i class="bi bi-building me-1"></i> Por Cliente
             </button>
         </li>
-        <li class="nav-item" role="presentation">
+        <li class="nav-item d-none" role="presentation">
             <button class="nav-link @(esPrefijos ? "active" : "") fw-bold" id="tab-prefijos" data-bs-toggle="tab" data-bs-target="#panel-prefijos" type="button" role="tab">
                 <i class="bi bi-tags me-1"></i> Prefijos
             </button>
@@ -131,18 +131,7 @@
         @{
             var arbol = ViewBag.ArbolClientes as ProyectoExcel.Models.ArbolClienteViewModel
                         ?? new ProyectoExcel.Models.ArbolClienteViewModel();
-            // JSON con los prefijos disponibles por cliente, leido por el JS
-            // del modal "Agregar Proyecto" para poblar el select de prefijos
-            // segun el cliente desde el que se abre el modal.
-            var prefijosPorClienteJson = System.Text.Json.JsonSerializer.Serialize(
-                arbol.Empresas.ToDictionary(
-                    e => e.Nombre,
-                    e => e.Prefijos.Select(p => new {
-                        id = p.IdPrefijo, prefijo = p.Prefijo, pais = p.Pais
-                    }).ToList()
-                ));
         }
-        <script id="prefijos-por-cliente-json" type="application/json">@Html.Raw(prefijosPorClienteJson)</script>
         <div class="tab-pane fade @(esEmpresa ? "show active" : "")" id="panel-empresas" role="tabpanel">
             @if (TempData["OkCliente"] != null)
             {
@@ -220,13 +209,12 @@
                                     foreach (var emp in arbol.Empresas)
                                     {
                                         var empSlug = $"emp-{emp.Slug}";
-                                        var todosProyectos = emp.Prefijos
-                                            .SelectMany(p => p.Proyectos.Select(pr => new { Prefijo = p, Proyecto = pr }))
-                                            .OrderBy(x => x.Proyecto.CodigoCompleto)
+                                        var todosProyectos = emp.Proyectos
+                                            .OrderBy(p => p.CodigoCompleto)
                                             .ToList();
                                         var hayProyectos = todosProyectos.Any();
-                                        var hayPrefijos = emp.Prefijos.Any();
-                                        var codigosTexto = string.Join(" ", todosProyectos.Select(x => x.Proyecto.CodigoCompleto)).ToLowerInvariant();
+                                        var puedeAgregarProyecto = emp.IdEmpresa.HasValue;
+                                        var codigosTexto = string.Join(" ", todosProyectos.Select(p => p.CodigoCompleto)).ToLowerInvariant();
 
                                         <tr class="fila-cliente" data-empresa-nombre="@emp.Nombre.ToLowerInvariant()" data-codigos-texto="@codigosTexto">
                                             <td class="text-center">
@@ -258,11 +246,12 @@
                                                 }
                                             </td>
                                             <td class="text-center">
-                                                @if (hayPrefijos)
+                                                @if (puedeAgregarProyecto)
                                                 {
                                                     <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-2 me-1"
                                                             data-bs-toggle="modal" data-bs-target="#modalAgregarProyecto"
                                                             data-empresa="@emp.Nombre"
+                                                            data-idempresa="@emp.IdEmpresa"
                                                             title="Añadir codigo de proyecto">
                                                         <i class="bi bi-plus-circle"></i> Codigo
                                                     </button>
@@ -270,7 +259,7 @@
                                                 else
                                                 {
                                                     <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-2 me-1"
-                                                            disabled title="Añade primero un prefijo en la pestaña 'Prefijos'">
+                                                            disabled title="No se pudo identificar el cliente">
                                                         <i class="bi bi-plus-circle"></i> Codigo
                                                     </button>
                                                 }
@@ -290,40 +279,40 @@
                                                     <div style="background: var(--bg-subtle);">
                                                         <table class="table table-sm mb-0">
                                                             <tbody>
-                                                                @foreach (var item in todosProyectos)
+                                                                @foreach (var p in todosProyectos)
                                                                 {
-                                                                    var p = item.Proyecto;
                                                                     <tr class="@(p.Activo ? "" : "opacity-50")" data-codigo="@p.CodigoCompleto.ToLowerInvariant()">
                                                                         <td style="width: 40px;"></td>
                                                                         <td>
                                                                             <i class="bi bi-file-earmark-code me-1"></i>
                                                                             <code class="text-dark">@p.CodigoCompleto</code>
-                                                                            <span class="badge bg-info text-dark ms-2" title="Prefijo @item.Prefijo.Prefijo (@item.Prefijo.Pais)">@item.Prefijo.Prefijo</span>
                                                                             <span class="text-muted small ms-2 nombre-proyecto-texto">
                                                                                 @(string.IsNullOrWhiteSpace(p.NombreProyecto) ? "—" : p.NombreProyecto)
                                                                             </span>
                                                                         </td>
                                                                         <td class="text-end" style="width: 240px;">
-                                                                            <div class="form-check form-switch d-inline-block m-0 me-2" title="Activo/Inactivo">
-                                                                                <input class="form-check-input proyecto-activo-toggle" type="checkbox"
-                                                                                       data-idproyecto="@p.IdProyecto"
-                                                                                       @(p.Activo ? "checked" : "") />
-                                                                            </div>
-                                                                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2"
-                                                                                    data-bs-toggle="modal" data-bs-target="#modalEditarNombreProyecto"
-                                                                                    data-idproyecto="@p.IdProyecto"
-                                                                                    data-codigo="@p.CodigoCompleto"
-                                                                                    data-nombre="@(p.NombreProyecto ?? "")" title="Editar nombre">
-                                                                                <i class="bi bi-pencil"></i>
-                                                                            </button>
-                                                                            <form asp-action="EliminarProyecto" method="post" class="d-inline m-0"
-                                                                                  onsubmit="return confirm('Eliminar el codigo @p.CodigoCompleto?');">
-                                                                                @Html.AntiForgeryToken()
-                                                                                <input type="hidden" name="idProyecto" value="@p.IdProyecto" />
-                                                                                <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2" title="Eliminar proyecto">
-                                                                                    <i class="bi bi-trash"></i>
+                                                                            <div class="proyecto-acciones">
+                                                                                <div class="form-check form-switch proyecto-switch m-0" title="Activo/Inactivo">
+                                                                                    <input class="form-check-input proyecto-activo-toggle m-0" type="checkbox"
+                                                                                           data-idproyecto="@p.IdProyecto"
+                                                                                           @(p.Activo ? "checked" : "") />
+                                                                                </div>
+                                                                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-2"
+                                                                                        data-bs-toggle="modal" data-bs-target="#modalEditarNombreProyecto"
+                                                                                        data-idproyecto="@p.IdProyecto"
+                                                                                        data-codigo="@p.CodigoCompleto"
+                                                                                        data-nombre="@(p.NombreProyecto ?? "")" title="Editar nombre">
+                                                                                    <i class="bi bi-pencil"></i>
                                                                                 </button>
-                                                                            </form>
+                                                                                <form asp-action="EliminarProyecto" method="post" class="d-inline m-0"
+                                                                                      onsubmit="return confirm('Eliminar el codigo @p.CodigoCompleto?');">
+                                                                                    @Html.AntiForgeryToken()
+                                                                                    <input type="hidden" name="idProyecto" value="@p.IdProyecto" />
+                                                                                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-2" title="Eliminar proyecto">
+                                                                                        <i class="bi bi-trash"></i>
+                                                                                    </button>
+                                                                                </form>
+                                                                            </div>
                                                                         </td>
                                                                     </tr>
                                                                 }
@@ -349,7 +338,7 @@
         </div>
 
         @* ===== TAB PREFIJOS ===== *@
-        <div class="tab-pane fade @(esPrefijos ? "show active" : "")" id="panel-prefijos" role="tabpanel">
+        <div class="tab-pane fade d-none @(esPrefijos ? "show active" : "")" id="panel-prefijos" role="tabpanel">
             @if (TempData["OkPrefijo"] != null)
             {
                 <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -613,15 +602,9 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
+                    <input type="hidden" id="agregarProyectoIdEmpresa" name="idEmpresa" />
                     <div class="alert alert-info mb-3 small">
                         Cliente: <strong id="agregarProyectoEmpresaTexto"></strong>
-                    </div>
-                    <div class="mb-3">
-                        <label for="agregarProyectoIdPrefijo" class="form-label fw-bold">Prefijo</label>
-                        <select class="form-select" id="agregarProyectoIdPrefijo" name="idPrefijo" required>
-                            <!-- opciones se rellenan por JS desde prefijos-por-cliente-json -->
-                        </select>
-                        <small class="text-muted">Si te falta algun prefijo, anadelo desde la pestana <strong>Prefijos</strong>.</small>
                     </div>
                     <div class="mb-3">
                         <label for="codigoCompleto" class="form-label fw-bold">Codigo WBS completo</label>
@@ -649,7 +632,7 @@
 </div>
 
 <!-- Modal Agregar Prefijo a un cliente -->
-<div class="modal fade" id="modalAgregarPrefijo" tabindex="-1" aria-labelledby="modalAgregarPrefijoLabel" aria-hidden="true">
+<div class="modal fade d-none" id="modalAgregarPrefijo" tabindex="-1" aria-labelledby="modalAgregarPrefijoLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <form asp-action="AgregarPrefijo" asp-controller="Estadisticas" method="post">
@@ -878,40 +861,18 @@
             modal.show();
         }
 
-        // Modal Agregar Proyecto: el trigger lleva solo data-empresa. Aqui
-        // poblamos el <select> de prefijos a partir del JSON embebido (los
-        // prefijos disponibles para ese cliente). Si solo hay uno, se
-        // pre-selecciona; si hay varios, el usuario elige.
+        // Modal Agregar Proyecto: el trigger lleva data-empresa e idEmpresa.
         (function bindModalAgregarProyecto() {
             var modal = document.getElementById('modalAgregarProyecto');
             if (!modal) return;
-            var script = document.getElementById('prefijos-por-cliente-json');
-            var data = {};
-            try { data = script ? JSON.parse(script.textContent || '{}') : {}; }
-            catch (e) { console.warn('No se pudo parsear prefijos-por-cliente-json', e); }
 
             modal.addEventListener('show.bs.modal', function (event) {
                 var trigger = event.relatedTarget;
                 if (!trigger) return;
                 var empresa = trigger.dataset.empresa || '';
                 document.getElementById('agregarProyectoEmpresaTexto').textContent = empresa;
+                document.getElementById('agregarProyectoIdEmpresa').value = trigger.dataset.idempresa || '';
 
-                var select = document.getElementById('agregarProyectoIdPrefijo');
-                select.innerHTML = '';
-                var prefijos = (data[empresa] || []);
-                if (prefijos.length === 0) {
-                    var opt = document.createElement('option');
-                    opt.value = ''; opt.textContent = '(sin prefijos — anade uno en la pestaña Prefijos)';
-                    opt.disabled = true; opt.selected = true;
-                    select.appendChild(opt);
-                } else {
-                    prefijos.forEach(function (p) {
-                        var opt = document.createElement('option');
-                        opt.value = p.id;
-                        opt.textContent = p.prefijo + ' (' + p.pais + ')';
-                        select.appendChild(opt);
-                    });
-                }
                 document.getElementById('codigoCompleto').value = '';
                 document.getElementById('nombreProyecto').value = '';
             });
@@ -989,6 +950,19 @@
            ser table-row. Forzamos table-row para que la transicion en .show no
            rompa el layout de la tabla. */
         #tablaEmpresas tr.collapse.show { display: table-row; }
+        .proyecto-acciones {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .proyecto-switch {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 3rem;
+            padding-left: 0;
+        }
         /* Badges de prefijos en la pestaña "Prefijos": el form X queda alineado. */
         .prefijo-badge { display: inline-flex; align-items: center; }
         .prefijo-badge form { line-height: 1; }
