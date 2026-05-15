@@ -693,32 +693,38 @@
                         enviarFormAjax(form, function (data) {
                             bootstrap.Modal.getInstance(modalEl)?.hide();
                             
-                            // 1. Extraer los parámetros a mostrar
-                            let textoParams = data.parametrosDisplay;
-                            if (typeof textoParams !== 'string') {
-                                const p1 = (form.querySelector('[name="parametro1"]')?.value || '').trim();
-                                const p2 = (form.querySelector('[name="parametro2"]')?.value || '').trim();
-                                const partes = [p1, p2].filter(p => p.length > 0);
-                                textoParams = partes.length ? partes.join(' | ') : '-';
-                            }
-                            
-                            // 2. Buscar la fila en la tabla y actualizar datos visuales
-                            const row = document.querySelector(`tr[data-regla-id="${reglaId}"][data-regla-tipo="${reglaTipo}"]`);
-                            if (row) {
-                                // Parámetros
-                                const celdaParams = row.querySelector('.celda-parametros');
-                                if (celdaParams) celdaParams.textContent = textoParams;
+                            // ✨ MAGIA: Fetch en segundo plano para el "Hot Reload" igual que al duplicar
+                            fetch(window.location.href)
+                                .then(res => res.text())
+                                .then(html => {
+                                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                                    
+                                    // Determinar qué tabla estamos mirando actualmente
+                                    const pestanaActiva = document.querySelector('.tab-pane.show.active');
+                                    const idTabla = pestanaActiva.querySelector('.tabla-reglas').dataset.tabla;
+                                    
+                                    const selectorTbody = `.tabla-reglas[data-tabla="${idTabla}"] tbody`;
+                                    const tbodyActual = document.querySelector(selectorTbody);
+                                    const tbodyNuevo = doc.querySelector(selectorTbody);
+                                    
+                                    if (tbodyActual && tbodyNuevo) {
+                                        // Reemplazar HTML limpiamente (sin pantallazo blanco)
+                                        tbodyActual.innerHTML = tbodyNuevo.innerHTML;
+                                        
+                                        // Re-enchufar los eventos a la nueva tabla y nuevos botones
+                                        bindFilaEventos(tbodyActual);
+                                        // Refrescar los buscadores y contadores
+                                        aplicarFiltros();
 
-                                // Descripción
-                                const nuevaDesc = form.querySelector('[name="descripcion"]')?.value;
-                                const celdaDesc = row.querySelector('.celda-descripcion');
-                                if (celdaDesc && nuevaDesc) celdaDesc.textContent = nuevaDesc;
-
-                                // Efecto visual verde suave
-                                row.style.transition = 'background-color 0.5s ease';
-                                row.style.backgroundColor = '#d1e7dd';
-                                setTimeout(() => row.style.backgroundColor = '', 800);
-                            }
+                                        // Efecto visual verde suave en la fila que acabamos de editar
+                                        const rowActualizada = document.querySelector(`tr[data-regla-id="${reglaId}"][data-regla-tipo="${reglaTipo}"]`);
+                                        if (rowActualizada) {
+                                            rowActualizada.style.transition = 'background-color 0.5s ease';
+                                            rowActualizada.style.backgroundColor = '#d1e7dd';
+                                            setTimeout(() => rowActualizada.style.backgroundColor = '', 800);
+                                        }
+                                    }
+                                });
                         });
                     });
                 });
@@ -742,35 +748,41 @@
                         .then(r => r.json())
                         .then(data => {
                             mostrarToast(data.mensaje, data.tipo);
-                            if (data.ok) {
+                           if (data.ok) {
                                 // ✨ MAGIA: Fetch en segundo plano para el "Hot Reload"
                                 fetch(window.location.href)
                                     .then(res => res.text())
                                     .then(html => {
                                         const doc = new DOMParser().parseFromString(html, 'text/html');
                                         
-                                        // Determinar qué tabla estamos mirando actualmente
                                         const pestanaActiva = document.querySelector('.tab-pane.show.active');
                                         const idTabla = pestanaActiva.querySelector('.tabla-reglas').dataset.tabla;
-                                        
                                         const selectorTbody = `.tabla-reglas[data-tabla="${idTabla}"] tbody`;
                                         const tbodyActual = document.querySelector(selectorTbody);
                                         const tbodyNuevo = doc.querySelector(selectorTbody);
                                         
                                         if (tbodyActual && tbodyNuevo) {
-                                            // Reemplazar HTML limpiamente (sin pantallazo blanco)
+                                            // 1. Reemplazar HTML limpiamente de la tabla (solo trae los <tr>)
                                             tbodyActual.innerHTML = tbodyNuevo.innerHTML;
                                             
-                                            // Re-enchufar los eventos a la nueva tabla y nuevos botones
+                                            // 🚨 SOLUCIÓN AL MODAL FANTASMA 🚨
+                                            // 2. Extraer los nuevos modales que el navegador sacó de la tabla y añadirlos a la página
+                                            doc.querySelectorAll('.modal').forEach(modal => {
+                                                // Si el modal tiene ID y NO existe en nuestra pantalla real...
+                                                if (modal.id && !document.getElementById(modal.id)) {
+                                                    const nuevoModal = modal.cloneNode(true);
+                                                    document.body.appendChild(nuevoModal);
+                                                    
+                                                    // 3. ¡Importante! Enchufarle a este nuevo modal su función de guardar
+                                                    bindFilaEventos(nuevoModal);
+                                                }
+                                            });
+
+                                            // 4. Re-enchufar los eventos a la nueva tabla (botones de toggle, editar, etc)
                                             bindFilaEventos(tbodyActual);
-                                            
-                                            // Refrescar los buscadores y contadores
                                             aplicarFiltros();
                                         }
                                     });
-                            } else {
-                                icono.className = claseOriginal;
-                                btn.disabled = false;
                             }
                         })
                         .catch(err => {

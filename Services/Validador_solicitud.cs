@@ -23,6 +23,7 @@ public class Validador_solicitud
     private readonly CacheInvalidator _invalidator;
 
     private readonly ReglaComentarioDAO _reglaComentarioDAO;
+    private readonly ProyectoClienteDAO _proyectoDAO;
 
     public Validador_solicitud(
         ReglaValidacionDAO reglaDAO,
@@ -33,7 +34,8 @@ public class Validador_solicitud
         HttpClient httpClient,
         IMemoryCache cache,
         ILogger<Validador_solicitud> logger,
-        CacheInvalidator invalidator)
+        CacheInvalidator invalidator,
+        ProyectoClienteDAO proyectoDAO)
     {
         _reglaDAO = reglaDAO;
         _subtipoDAO = subtipoDAO;
@@ -45,6 +47,7 @@ public class Validador_solicitud
         _cache = cache; // Asignarlo
         _reglaComentarioDAO = reglaComentarioDAO;
         _logger = logger; // Asignar logger
+        _proyectoDAO = proyectoDAO;
 
     }
 
@@ -587,14 +590,15 @@ public class Validador_solicitud
         Solicitud s,
         ExtraccionResultado? iaResult,
         List<ReglaComentario> reglas,
-        List<string> empresasValidasNormalizadas)
+        List<string> empresasValidasNormalizadas,
+        HashSet<string> proyectosActivos) // <--- 1. AÑADIMOS EL 5º PARÁMETRO AQUÍ
     {
         var errores = new List<ValidationError>();
 
         foreach (var regla in reglas)
         {
-            // Pasamos el objeto Solicitud 's' en lugar del string, igual que en EvaluarRegla
-            bool falla = EvaluarReglaComentario(regla, s, iaResult, empresasValidasNormalizadas);
+            // 2. SE LO PASAMOS HACIA ABAJO A EvaluarReglaComentario
+            bool falla = EvaluarReglaComentario(regla, s, iaResult, empresasValidasNormalizadas, proyectosActivos);
 
             if (falla)
             {
@@ -607,7 +611,7 @@ public class Validador_solicitud
                     Descripcion = regla.Descripcion
                 });
 
-                // Si es obligatoria y falla, paramos de evaluar el resto para evitar falsos errores de IA
+                // Si es obligatoria y falla, paramos de evaluar el resto
                 if (regla.TipoValidacion?.Trim() == "COMMENT_OBLIGATORIO")
                     break;
             }
@@ -620,18 +624,20 @@ public class Validador_solicitud
     // EVALUACIÓN DE REGLAS DE COMENTARIO 
     // Cada método retorna true si la regla FALLA seagregar error
     // =========================================================================
-    private bool EvaluarReglaComentario(ReglaComentario regla, Solicitud s, ExtraccionResultado? iaResult, List<string> empresasValidasNormalizadas)
+    private bool EvaluarReglaComentario(ReglaComentario regla, Solicitud s, ExtraccionResultado? iaResult, List<string> empresasValidasNormalizadas, HashSet<string> proyectosActivos)
     {
         try
         {
             return regla.TipoValidacion?.Trim() switch
             {
                 "COMMENT_OBLIGATORIO" => EvalCmtObligatorio(s),
-                "COMMENT_PREFIJO_CODIGO" => EvalCmtPrefijoCodigo(regla, s),
+                "COMMENT_PREFIJO_CODIGO" => EvalCmtPrefijoCodigo(regla, iaResult),
                 "COMMENT_EMPRESA_VALIDA" => EvalCmtEmpresaValida(iaResult, empresasValidasNormalizadas),
                 "COMMENT_DESCRIPCION_REQUERIDA" => EvalCmtDescripcionRequerida(regla, iaResult),
                 "COMMENT_CONTIENE" => EvalCmtContiene(regla, s),
                 "COMMENT_NO_CONTIENE" => EvalCmtNoContiene(regla, s),
+                "CODIGO_ACTIVO" => EvalCmtCodigoACtivo(regla, iaResult, proyectosActivos), 
+                
             };
         }
         catch (Exception ex)
@@ -650,14 +656,21 @@ public class Validador_solicitud
         return string.IsNullOrWhiteSpace(texto);
     }
 
-    private bool EvalCmtPrefijoCodigo(ReglaComentario regla, Solicitud s)
+    private bool EvalCmtPrefijoCodigo(ReglaComentario regla, ExtraccionResultado? iaResult)
     {
-        var texto = s.detalles?.CommentsNotes?.Trim() ?? string.Empty;
-        var p1 = regla.Parametro1?.Trim() ?? string.Empty;
+        // El código que la IA ha conseguido aislar del comentario
+        var codigoDetectado = iaResult?.Codigo?.Trim() ?? string.Empty;
 
-        if (string.IsNullOrEmpty(texto)) return false;
+        // El patrón o prefijo configurado en la base de datos 
+        var patron = regla.Parametro1?.Trim() ?? string.Empty;
 
-        return !Regex.IsMatch(texto, p1, RegexOptions.IgnoreCase);
+        // Si la IA no ha detectado ningún código en el texto, la regla falla (true)
+        if (string.IsNullOrEmpty(codigoDetectado))
+            return true;
+
+        //TRUE (falla) 
+        // FALSE (pasa) 
+        return !Regex.IsMatch(codigoDetectado, patron, RegexOptions.IgnoreCase);
     }
 
     private bool EvalCmtEmpresaValida(ExtraccionResultado? iaResult, List<string> empresasValidasNormalizadas)
@@ -712,6 +725,18 @@ public class Validador_solicitud
         return texto.Contains(palabraProhibida, StringComparison.OrdinalIgnoreCase);
     }
 
+    private bool EvalCmtCodigoACtivo(ReglaComentario regla, ExtraccionResultado? iaResult, HashSet<string> proyectosActivos)
+    {
+        var codigoDetectado = iaResult?.Codigo?.Trim().ToUpperInvariant() ?? string.Empty;
+
+        // Si la IA no detectó ningún código, la regla falla (true) porque se espera un código válido.
+        if (string.IsNullOrEmpty(codigoDetectado))
+            return true;
+
+        // Falla (true) si el código detectado NO está en la lista de proyectos activos de la BD.
+        return !proyectosActivos.Contains(codigoDetectado);
+    }
+
     // =========================================================================
     // MÉTODOS PÚBLICOS CONSUMIDOS POR EL CONTROLADOR
     // =========================================================================
@@ -740,7 +765,7 @@ public class Validador_solicitud
 
         try
         {
-            var response = await _httpClient.PostAsJsonAsync("/extraer-entidades-lote", requestPayload);
+            var response = await _httpClient.PostAsJsonAsync("/extraer-todo-lote", requestPayload);
             if (response.IsSuccessStatusCode)
             {
                 extraccionesIA = await response.Content.ReadFromJsonAsync<List<ExtraccionResultado>>();
@@ -755,6 +780,7 @@ public class Validador_solicitud
         var reglasTotales = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
         var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
         var empresasValidasNormalizadas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
+        var proyectosActivos = await ObtenerProyectosActivosAsync();
 
         // 4. Evaluación de cada solicitud
         for (int i = 0; i < solicitudesConComentarioValidable.Count; i++)
@@ -788,7 +814,8 @@ public class Validador_solicitud
             ).ToList();
 
             // Evaluar
-            var erroresCmt = EvaluarListaReglasComentario(s, iaInfo, reglasFiltradas, empresasValidasNormalizadas);
+            // Evaluar
+            var erroresCmt = EvaluarListaReglasComentario(s, iaInfo, reglasFiltradas, empresasValidasNormalizadas, proyectosActivos);
             resultados[s.IdSolicitud].AddRange(erroresCmt);
         }
 
@@ -809,7 +836,7 @@ public class Validador_solicitud
             try
             {
                 var requestPayload = new { comentarios = new List<string> { textoComentario } };
-                var response = await _httpClient.PostAsJsonAsync("/extraer-entidades-lote", requestPayload);
+                var response = await _httpClient.PostAsJsonAsync("/extraer-todo-lote", requestPayload);
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -843,6 +870,7 @@ public class Validador_solicitud
         var reglasTotales = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
         var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
         var empresasValidasNormalizadas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
+        var proyectosActivos = await ObtenerProyectosActivosAsync();
 
         // Filtramos igual que en lote
         var reglasAplicables = reglasTotales.Where(r =>
@@ -850,8 +878,22 @@ public class Validador_solicitud
             r.categoria.Equals(categoriaS, StringComparison.OrdinalIgnoreCase)
         ).ToList();
 
-        return EvaluarListaReglasComentario(s, extraccionIA, reglasAplicables, empresasValidasNormalizadas);
+        return EvaluarListaReglasComentario(s, extraccionIA, reglasAplicables, empresasValidasNormalizadas, proyectosActivos);
     }
 
-  
+    private async Task<HashSet<string>> ObtenerProyectosActivosAsync()
+    {
+        return await _cache.GetOrCreateAsync("ProyectosActivos", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            var todos = await _proyectoDAO.ObtenerTodosAsync();
+
+            // Guardamos solo los códigos de los proyectos activos en mayúsculas para comparar fácil
+            return todos.Where(p => p.Activo)
+                        .Select(p => p.CodigoCompleto.Trim().ToUpperInvariant())
+                        .ToHashSet();
+        }) ?? new HashSet<string>();
+    }
+
+
 }
