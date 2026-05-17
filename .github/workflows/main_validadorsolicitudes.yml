@@ -1,7 +1,7 @@
 # Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
 # More GitHub Actions for Azure: https://github.com/Azure/actions
 
-name: Build and deploy ASP.Net Core app to Azure Web App - Validadorsolicitudes
+name: Build and deploy ASP.Net Core app to Azure Web App - ValidadorSolicitudes
 
 on:
   push:
@@ -51,15 +51,15 @@ jobs:
       - name: Login to Azure
         uses: azure/login@v2
         with:
-          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_7E2845CB647C469CB5F5EDF8518FCD8C }}
-          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_6D1926EF5F2841FC99C5A117DCD44800 }}
-          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_9C79CD1F62FF460AAFE8F64525FB5404 }}
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_F897CA938BE849C4B116D9388661D71A }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_2EC3297176784F7D93ADB662EACFAA91 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_4B6952EF32F24AC6996AABE25290CA00 }}
 
       - name: Deploy to Azure Web App
         id: deploy-to-webapp
         uses: azure/webapps-deploy@v3
         with:
-          app-name: 'Validadorsolicitudes'
+          app-name: 'ValidadorSolicitudes'
           slot-name: 'Production'
           package: .
           
