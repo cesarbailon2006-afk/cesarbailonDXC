@@ -48,7 +48,7 @@
     @* ===== KPIs ===== *@
     <div class="row g-3 mb-4">
         <div class="col">
-            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,var(--dxc-gold),var(--dxc-melon)); color:#0E1020;">
+            <div class="card shadow-sm border-0 text-center h-100 estadistica-kpi estadistica-kpi-guardias">
                 <div class="card-body py-3">
                     <h2 class="fw-bold mb-0">@Model.TotalGuardias</h2>
                     <small>Guardias</small>
@@ -56,7 +56,7 @@
             </div>
         </div>
         <div class="col">
-            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#059669,#22c55e); color:#fff;">
+            <div class="card shadow-sm border-0 text-center h-100 estadistica-kpi estadistica-kpi-intervenciones">
                 <div class="card-body py-3">
                     <h2 class="fw-bold mb-0">@Model.TotalIntervenciones</h2>
                     <small>Intervenciones</small>
@@ -64,7 +64,7 @@
             </div>
         </div>
         <div class="col">
-            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,var(--dxc-midnight),var(--dxc-royal)); color:#fff;">
+            <div class="card shadow-sm border-0 text-center h-100 estadistica-kpi estadistica-kpi-horas">
                 <div class="card-body py-3">
                     <h2 class="fw-bold mb-0">@Model.TotalHoras.ToString("N1")</h2>
                     <small>Horas totales</small>
@@ -72,7 +72,7 @@
             </div>
         </div>
         <div class="col">
-            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,#b45309,#f59e0b); color:#fff;">
+            <div class="card shadow-sm border-0 text-center h-100 estadistica-kpi estadistica-kpi-clientes">
                 <div class="card-body py-3">
                     <h2 class="fw-bold mb-0">@Model.TotalEmpresas</h2>
                     <small>Clientes atendidos</small>
@@ -80,7 +80,7 @@
             </div>
         </div>
         <div class="col">
-            <div class="card shadow-sm border-0 text-center h-100" style="background:linear-gradient(135deg,var(--dxc-peach),var(--dxc-gold)); color:#0E1020;">
+            <div class="card shadow-sm border-0 text-center h-100 estadistica-kpi estadistica-kpi-media">
                 <div class="card-body py-3">
                     <h2 class="fw-bold mb-0">@Model.MediaIntervencionesPorGuardia.ToString("N2")</h2>
                     <small>Media interv./guardia</small>
@@ -209,7 +209,16 @@
     <script>
         document.addEventListener("DOMContentLoaded", function () {
 
-        var paleta = ['#FAAE41', '#FF7E51', '#FFC982', '#22A447', '#004AAC', '#0E1020', '#D14600', '#6B7280'];
+        var coloresMetricas = {
+            guardias: '#FAAE41',
+            guardiasSuave: '#FFC982',
+            intervenciones: '#22A447',
+            horas: '#2563EB',
+            clientes: '#4F46E5',
+            media: '#0891B2',
+            intervencionesPorGuardia: '#E85D75',
+            sinDetectar: '#cbd5e1'
+        };
 
         // Barras verticales
         function crearBarra(idCanvas, labelName, datos, colorBg) {
@@ -229,7 +238,7 @@
         if(!document.getElementById(idCanvas)) return;
         var etiquetas = Object.keys(datos);
         var valores = Object.values(datos);
-        var colores = etiquetas.map(function(e, i) { return e === 'Sin detectar' ? '#cbd5e1' : (colorBg || paleta[i % paleta.length]); });
+        var colores = etiquetas.map(function(e) { return e === 'Sin detectar' ? coloresMetricas.sinDetectar : colorBg; });
         new Chart(document.getElementById(idCanvas).getContext('2d'), {
         type: 'bar',
         data: {
@@ -241,16 +250,16 @@
         }
 
         // Mensuales
-        crearBarra('graficaGuardias', 'Nº Guardias', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GuardiasPorMes)), '#FAAE41');
-        crearBarra('graficaIntervenciones', 'Nº Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorMes)), '#22c55e');
+        crearBarra('graficaGuardias', 'Nº Guardias', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GuardiasPorMes)), coloresMetricas.guardias);
+        crearBarra('graficaIntervenciones', 'Nº Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorMes)), coloresMetricas.intervenciones);
 
         // Por empresa (barras horizontales)
-        crearBarraH('graficaBarraGuardiasEmpresa', 'Guardias', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GuardiasPorEmpresa)), null);
-        crearBarraH('graficaBarraIntervEmpresa', 'Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorEmpresa)), null);
-        crearBarraH('graficaHorasEmpresa', 'Horas', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.HorasPorEmpresa)), null);
+        crearBarraH('graficaBarraGuardiasEmpresa', 'Guardias', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.GuardiasPorEmpresa)), coloresMetricas.guardiasSuave);
+        crearBarraH('graficaBarraIntervEmpresa', 'Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorEmpresa)), coloresMetricas.intervenciones);
+        crearBarraH('graficaHorasEmpresa', 'Horas', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.HorasPorEmpresa)), coloresMetricas.horas);
 
         // Intervenciones por guardia
-        crearBarra('graficaIntervPorGuardia', 'Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorGuardia)), '#FF7E51');
+        crearBarra('graficaIntervPorGuardia', 'Intervenciones', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IntervencionesPorGuardia)), coloresMetricas.intervencionesPorGuardia);
         });
 
         document.addEventListener('DOMContentLoaded', function () {

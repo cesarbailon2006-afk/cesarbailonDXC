@@ -555,6 +555,32 @@ body {
     color: #1a1a2e;
 }
 
+/* ===== ESTADISTICAS POR EMPLEADO ===== */
+.estadistica-kpi {
+    color: #fff;
+}
+
+.estadistica-kpi-guardias {
+    background: linear-gradient(135deg, #FAAE41, #FF7E51);
+    color: var(--dxc-midnight);
+}
+
+.estadistica-kpi-intervenciones {
+    background: linear-gradient(135deg, #15803d, var(--dxc-success));
+}
+
+.estadistica-kpi-horas {
+    background: linear-gradient(135deg, #004AAC, #2563EB);
+}
+
+.estadistica-kpi-clientes {
+    background: linear-gradient(135deg, #4338ca, #7c3aed);
+}
+
+.estadistica-kpi-media {
+    background: linear-gradient(135deg, #0891B2, #7C3AED);
+}
+
 /* ===== ALERTS ===== */
 .alert {
     border-radius: 12px;
