@@ -10,6 +10,12 @@ using System.Globalization; // Asegúrate de tener este using para la manipulaci
 
 namespace ProyectoExcel.Controllers
 {
+    /// <summary>
+    /// Pantallas de estadisticas: KPIs por empleado, por empresa, vacaciones,
+    /// arbol de clientes (empresa -> prefijo -> proyecto). Solo lectura,
+    /// agregaciones via <see cref="EstadisticasDAO"/> y datos auxiliares de
+    /// los DAOs de empresa / prefijo / proyecto / historico.
+    /// </summary>
     [Autenticado]
     public class EstadisticasController : Controller
     {

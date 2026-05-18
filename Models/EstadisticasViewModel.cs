@@ -3,6 +3,11 @@ using System.Collections.Generic;
 
 namespace ProyectoExcel.Models
 {
+    /// <summary>
+    /// ViewModel del listado/indice de Estadisticas: selector de empleado
+    /// + tabla con sus vacaciones agrupadas + relacion empleado-manager
+    /// (un empleado puede aparecer bajo varios managers segun historico).
+    /// </summary>
     public class EstadisticasIndexViewModel
     {
         public List<Empleado> Empleados { get; set; } = new();
@@ -11,6 +16,10 @@ namespace ProyectoExcel.Models
         public Dictionary<int, List<string>> ManagersPorEmpleado { get; set; } = new();
     }
 
+    /// <summary>
+    /// Fila resumen de un empleado en el listado de vacaciones, con sus
+    /// managers asignados y las solicitudes filtradas por tipo "vacaciones".
+    /// </summary>
     public class EmpleadoVacacionesViewModel
     {
         public Empleado Empleado { get; set; } = new();
@@ -18,6 +27,11 @@ namespace ProyectoExcel.Models
         public List<Solicitud> Solicitudes { get; set; } = new();
     }
 
+    /// <summary>
+    /// Vista detallada de las vacaciones de UN empleado en un rango de fechas.
+    /// Calcula propiedades derivadas (primera/ultima fecha, resumen de managers)
+    /// para el render directo en la vista sin logica adicional.
+    /// </summary>
     public class VacacionesEmpleadoViewModel
     {
         public Empleado Empleado { get; set; } = new();
@@ -38,6 +52,11 @@ namespace ProyectoExcel.Models
         public string ManagerResumen => Managers.Any() ? string.Join(", ", Managers) : "-";
     }
 
+    /// <summary>
+    /// Estadisticas detalladas de UN empleado: KPIs principales, evolucion
+    /// mensual y distribuciones por empresa. Alimenta los graficos de barras
+    /// y tartas de la pantalla "Estadisticas > Empleado".
+    /// </summary>
     public class EstadisticasViewModel
     {
         public Empleado Empleado { get; set; }

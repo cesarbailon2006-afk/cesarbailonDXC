@@ -3,6 +3,11 @@ using System.Collections.Generic;
 
 namespace ProyectoExcel.Models
 {
+    /// <summary>
+    /// ViewModel para la pantalla "Estadisticas por Empresa": KPIs agregados
+    /// (guardias, intervenciones, horas, trabajadores) en un rango de fechas,
+    /// evolucion mensual y desglose individual por trabajador.
+    /// </summary>
     public class EstadisticasEmpresaViewModel
     {
         public string NombreEmpresa { get; set; } = string.Empty;
@@ -24,6 +29,9 @@ namespace ProyectoExcel.Models
         public List<TrabajadorEmpresaInfo> Trabajadores { get; set; } = new();
     }
 
+    /// <summary>
+    /// Fila del desglose por trabajador dentro de <see cref="EstadisticasEmpresaViewModel"/>.
+    /// </summary>
     public class TrabajadorEmpresaInfo
     {
         public int IdEmpleado { get; set; }

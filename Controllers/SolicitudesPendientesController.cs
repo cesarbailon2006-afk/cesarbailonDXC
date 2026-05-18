@@ -11,6 +11,13 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
 {
+    /// <summary>
+    /// Pantalla central del manager: lista de solicitudes pendientes,
+    /// validadas con el motor (<see cref="Validador_solicitud"/>) y separadas
+    /// en dos pestanas (validas / con errores). Permite al manager revisar
+    /// detalles, marcar como validada, ajustar codigos de pago y exportar
+    /// el resultado a Excel.
+    /// </summary>
     [Autenticado]
     public class SolicitudesPendientesController : Controller
     {

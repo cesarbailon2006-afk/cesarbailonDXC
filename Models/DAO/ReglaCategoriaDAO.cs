@@ -27,6 +27,10 @@ public class ReglaCategoriaDAO
         _invalidator = invalidator;
     }
 
+    /// <summary>
+    /// Devuelve las reglas activas para una categoria concreta, cacheadas.
+    /// Es la entrada caliente del validador para reglas de tipo CATEGORIA.
+    /// </summary>
     public async Task<List<ReglaCategoria>> ObtenerReglasPorCategoriaAsync(string categoria)
     {
         var todas = await ObtenerTodasActivasAsync();

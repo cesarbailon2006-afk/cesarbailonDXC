@@ -2,6 +2,11 @@
 
 namespace ProyectoExcel.Models
 {
+    /// <summary>
+    /// Linea de detalle de una solicitud: fecha, codigo de pago, horas, flags
+    /// (Override/CreateOpenShift/AutomaticApproval) y comentarios libres.
+    /// Una solicitud puede tener varios detalles (relacion 1:N con Solicitudes).
+    /// </summary>
     public class DetalleSolicitud
     {
         public int IdDetalle { get; set; }

@@ -9,9 +9,26 @@ using Microsoft.Extensions.Logging; // NUEVO: Para el logging
 
 namespace ProyectoExcel.Services;
 
+/// <summary>
+/// Motor de validacion de solicitudes. Corazon de la logica de negocio: dada
+/// una <see cref="Solicitud"/>, la evalua contra las tres familias de reglas
+/// (generales, por categoria de subtipo, y de comentarios via API NLP) y
+/// devuelve una lista de <see cref="ValidationError"/>.
+///
+/// PUNTOS CLAVE:
+///  - Cachea listas de reglas (10 min) y resultados NLP por hash de comentario
+///    via <see cref="IMemoryCache"/>. Se invalidan por <see cref="CacheInvalidator"/>
+///    en cuanto se modifica una regla, sin esperar al TTL.
+///  - Llama al API Python (<c>ApiComentario:BaseUrl</c>) con timeout de 5s
+///    via <see cref="HttpClient"/> inyectado. Si el API cae, las reglas de
+///    comentario se reportan como degradadas, NO fallan la validacion entera.
+///  - Resuelve campos del modelo Solicitud por path dinamico
+///    (<c>ObtenerValor("detalles.AmountInHours")</c>) para que las reglas
+///    se definan en BD sin necesidad de recompilar.
+/// </summary>
 public class Validador_solicitud
 {
-    
+
 
     private readonly ReglaValidacionDAO _reglaDAO;
     private readonly SubtipoValidoDAO _subtipoDAO;

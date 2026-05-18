@@ -6,6 +6,11 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// DAO de lecturas sobre solicitudes historicas ya validadas. Sirve para
+    /// la pantalla "Historico" y como fuente de datos para algoritmos de
+    /// extraccion (p.ej. detectar codigos WBS en comentarios pasados).
+    /// </summary>
     public class HistoricoDAO
     {
         private readonly DbConnection _db;

@@ -7,6 +7,13 @@ using ProyectoExcel.Models.DAO;
 
 namespace ProyectoExcel.Controllers
 {
+    /// <summary>
+    /// Dashboard principal de la aplicacion. Muestra al manager logueado un
+    /// resumen con KPIs agregados (total/validadas/pendientes de solicitudes,
+    /// empleados, managers, reglas activas) y un feed con los ultimos eventos
+    /// de <see cref="ReglaAuditoriaDAO"/>. Tambien aloja la pantalla de
+    /// "BD despertando" que se muestra mientras Azure SQL Serverless resume.
+    /// </summary>
     [Autenticado]
     public class HomeController : Controller
     {
@@ -30,6 +37,11 @@ namespace ProyectoExcel.Controllers
             _auditoriaDAO = auditoriaDAO;
         }
 
+        /// <summary>
+        /// Renderiza el dashboard con todos los KPIs y la actividad reciente.
+        /// Usa una unica query agrupada para los contadores principales y
+        /// suma las 3 tablas de reglas para obtener "reglas activas" / "totales".
+        /// </summary>
         public async Task<IActionResult> Index()
         {
             var vm = new DashboardViewModel

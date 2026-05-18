@@ -6,6 +6,12 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// DAO de consultas agregadas para las pantallas de Estadisticas:
+    /// evolucion mensual, distribuciones por empresa, KPIs de guardias /
+    /// intervenciones, etc. Solo lectura, sin cache (los resultados son
+    /// muy dependientes del filtro de fechas y dificiles de invalidar).
+    /// </summary>
     public class EstadisticasDAO
     {
         private readonly DbConnection _db;
@@ -15,6 +21,11 @@ namespace ProyectoExcel.Models.DAO
             _db = db;
         }
 
+        /// <summary>
+        /// Cuenta solicitudes mensuales de un empleado, filtrando por
+        /// categoria de subtipo (ON_CALL, INTERVENCION, etc.) y rango de
+        /// fechas. Devuelve un diccionario "yyyy-MM" -> total.
+        /// </summary>
         public async Task<Dictionary<string, int>> ObtenerEvolucionMensualAsync(int idEmpleado, DateTime desde, DateTime hasta, string categoria)
         {
             var resultados = new Dictionary<string, int>();

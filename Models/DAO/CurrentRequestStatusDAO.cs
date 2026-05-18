@@ -4,11 +4,18 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// DAO de la tabla CurrentRequestStatus (catalogo de estados de solicitud).
+    /// Carga masiva idempotente y lectura simple para los selects del UI.
+    /// </summary>
     public class CurrentRequestStatusDAO
     {
         private readonly DbConnection _db;
         public CurrentRequestStatusDAO(DbConnection db) { _db = db; }
 
+        /// <summary>
+        /// Inserta una lista de estados en transaccion propia (idempotente).
+        /// </summary>
         public async Task InsertarListaAsync(List<CurrentRequestStatus> estados)
         {
             using var conexion = _db.GetConnection();
@@ -18,6 +25,10 @@ namespace ProyectoExcel.Models.DAO
             catch { await tx.RollbackAsync(); throw; }
         }
 
+        /// <summary>
+        /// Variante con transaccion externa. Cada estado se inserta solo si no
+        /// existe; en cualquier caso se rellena IdCurrentRequestStatus.
+        /// </summary>
         public async Task InsertarListaAsync(List<CurrentRequestStatus> estados, SqlConnection conexion, SqlTransaction transaccion)
         {
             foreach (var est in estados)
@@ -34,6 +45,9 @@ namespace ProyectoExcel.Models.DAO
             }
         }
 
+        /// <summary>
+        /// Devuelve todos los estados ordenados alfabeticamente.
+        /// </summary>
         public async Task<List<CurrentRequestStatus>> ObtenerTodosAsync()
         {
             var lista = new List<CurrentRequestStatus>();

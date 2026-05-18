@@ -5,6 +5,11 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// DAO de la tabla Empleados (personas a las que se imputan solicitudes).
+    /// Carga masiva idempotente desde Excel + lecturas para listados de
+    /// Estadisticas y selectores del UI.
+    /// </summary>
     public class EmpleadoDAO
     {
         private readonly DbConnection _db;
@@ -14,6 +19,9 @@ namespace ProyectoExcel.Models.DAO
             _db = db;
         }
 
+        /// <summary>
+        /// Inserta una lista de empleados en transaccion propia (idempotente).
+        /// </summary>
         public async Task InsertarListaAsync(List<Empleado> empleados)
         {
             using var conexion = _db.GetConnection();

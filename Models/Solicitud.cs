@@ -2,6 +2,12 @@
 
 namespace ProyectoExcel.Models
 {
+    /// <summary>
+    /// Solicitud de un empleado (cabecera). Agrupa metadatos generales
+    /// (tipo, subtipo, fechas, estado) y se enlaza con uno o varios
+    /// <see cref="DetalleSolicitud"/> que contienen las lineas concretas.
+    /// El flag <c>Validada</c> indica si un manager ya la reviso.
+    /// </summary>
     public class Solicitud
     {
         public int IdSolicitud { get; set; }

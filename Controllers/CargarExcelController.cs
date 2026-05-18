@@ -10,6 +10,12 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
 {
+    /// <summary>
+    /// Importa el Excel maestro de solicitudes a la base de datos. Recibe el
+    /// archivo desde el formulario web, lo descompone con <see cref="ExcelReaderService"/>
+    /// en 6 listas normalizadas (empleados, managers, estados, codigos de pago,
+    /// subtipos, solicitudes) y persiste cada una con su DAO en una transaccion.
+    /// </summary>
     [Autenticado]
     public class CargarExcelController : Controller
     {

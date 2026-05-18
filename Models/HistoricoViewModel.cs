@@ -1,5 +1,10 @@
 namespace ProyectoExcel.Models;
 
+/// <summary>
+/// Fila plana del historico de solicitudes: aplana en un unico DTO los datos
+/// del empleado, manager, solicitud y primer detalle. Pensado para listar
+/// solicitudes ya validadas / cerradas sin tener que navegar las relaciones.
+/// </summary>
 public class HistoricoViewModel
 {
     // Empleado

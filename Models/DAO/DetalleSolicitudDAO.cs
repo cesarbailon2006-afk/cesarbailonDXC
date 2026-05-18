@@ -5,8 +5,18 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// DAO de la tabla DetalleSolicitud (lineas de detalle de cada solicitud).
+    /// A diferencia de los otros DAO, NO inyecta su propia DbConnection: lo
+    /// llama <see cref="SolicitudDAO"/> dentro de una transaccion existente
+    /// para que cabecera y detalles se inserten atomicamente.
+    /// </summary>
     public class DetalleSolicitudDAO
     {
+        /// <summary>
+        /// Inserta un detalle reutilizando la conexion abierta del llamante
+        /// (normalmente SolicitudDAO dentro de SqlBulkCopy + tabla temporal).
+        /// </summary>
         // No inyectamos DbConnection aquí porque recibimos la conexión ya abierta desde SolicitudDAO
         public async Task InsertarAsync(DetalleSolicitud detalle, SqlConnection conexion)
         {

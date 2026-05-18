@@ -4,11 +4,19 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// DAO de la tabla CodigosDePago. Carga masiva idempotente desde Excel
+    /// (cada codigo solo se inserta si no existe ya, y se rellena el
+    /// IdCodigoDePago en el modelo para que el llamante pueda referenciarlo).
+    /// </summary>
     public class CodigoDePagoDAO
     {
         private readonly DbConnection _db;
         public CodigoDePagoDAO(DbConnection db) { _db = db; }
 
+        /// <summary>
+        /// Inserta una lista de codigos en una transaccion propia (idempotente).
+        /// </summary>
         public async Task InsertarListaAsync(List<CodigoDePago> codigos)
         {
             using var conexion = _db.GetConnection();
@@ -18,6 +26,11 @@ namespace ProyectoExcel.Models.DAO
             catch { await tx.RollbackAsync(); throw; }
         }
 
+        /// <summary>
+        /// Variante para enlistarse en una transaccion externa (import desde Excel
+        /// que abarca varios DAO). Cada codigo se inserta solo si no existe; en
+        /// ambos casos se devuelve el IdCodigoDePago al modelo.
+        /// </summary>
         public async Task InsertarListaAsync(List<CodigoDePago> codigos, SqlConnection conexion, SqlTransaction transaccion)
         {
             foreach (var cp in codigos)
@@ -34,6 +47,9 @@ namespace ProyectoExcel.Models.DAO
             }
         }
 
+        /// <summary>
+        /// Devuelve todos los codigos de pago ordenados alfabeticamente.
+        /// </summary>
         public async Task<List<CodigoDePago>> ObtenerTodosAsync()
         {
             var lista = new List<CodigoDePago>();

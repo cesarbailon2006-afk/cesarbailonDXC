@@ -9,6 +9,12 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Services
 {
+    /// <summary>
+    /// Genera ficheros Excel (.xlsx via ClosedXML) a partir de los datos
+    /// persistidos en Azure SQL. Lo usa la pantalla de Historico para
+    /// descargar listados filtrados (todas las solicitudes, validadas,
+    /// pendientes, por manager, etc.) con un layout consistente.
+    /// </summary>
     public class ExportarExcelService
     {
         private readonly DbConnection _db;

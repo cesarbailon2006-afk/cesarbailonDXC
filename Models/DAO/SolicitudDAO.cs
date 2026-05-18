@@ -7,6 +7,12 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// DAO de la tabla Solicitudes (cabecera) + orquestador de la insercion
+    /// con sus detalles. Usa SqlBulkCopy + tabla temporal para imports masivos
+    /// desde Excel y delega las lineas de detalle en <see cref="DetalleSolicitudDAO"/>
+    /// dentro de la misma transaccion (atomicidad cabecera+detalles).
+    /// </summary>
     public class SolicitudDAO
     {
         private readonly DbConnection _db;

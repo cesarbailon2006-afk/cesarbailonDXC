@@ -11,6 +11,12 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// DAO de la tabla EmpresasValidas. Mantiene el catalogo de empresas
+    /// clientes contra el que se cruzan las solicitudes durante la validacion.
+    /// Tambien se encarga de re-sincronizar el catalogo desde la API NLP
+    /// (Python) y cachear el resultado para evitar roundtrips repetidos.
+    /// </summary>
     public class EmpresaValidaDAO
     {
         private readonly DbConnection _db;

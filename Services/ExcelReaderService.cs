@@ -8,9 +8,20 @@ using System.Linq;
 
 namespace ProyectoExcel.Services
 {
+    /// <summary>
+    /// Lee el Excel maestro de solicitudes y lo descompone en 6 listas
+    /// normalizadas (Empleados, Managers, CurrentRequestStatus, CodigosDePago,
+    /// SubtiposValidos, Solicitudes) listas para ser persistidas por los DAO
+    /// correspondientes. Encapsula la libreria ExcelDataReader y deduplica
+    /// entidades por su clave natural durante la lectura.
+    /// </summary>
     public class ExcelReaderService
     {
-        
+        /// <summary>
+        /// Lee el archivo Excel y devuelve una tupla con las 6 listas
+        /// normalizadas en el orden esperado por el flujo de import:
+        /// (Empleados, Managers, Estados, CodigosDePago, Subtipos, Solicitudes).
+        /// </summary>
         public (List<Empleado>, List<Manager>, List<CurrentRequestStatus>, List<CodigoDePago>, List<SubtipoValido>, List<Solicitud>) LeerArchivoExcelRelacional(string rutaArchivo)
         {
             var dicEmpleados = new Dictionary<int, Empleado>();

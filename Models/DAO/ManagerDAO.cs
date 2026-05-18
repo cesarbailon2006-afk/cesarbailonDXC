@@ -5,6 +5,11 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// DAO de la tabla Managers. Lecturas por id/email (clave para resolver
+    /// la identidad del usuario logueado en el flujo OIDC) y carga masiva
+    /// idempotente desde Excel/import.
+    /// </summary>
     public class ManagerDAO
     {
         private readonly DbConnection _db;
@@ -14,6 +19,9 @@ namespace ProyectoExcel.Models.DAO
             _db = db;
         }
 
+        /// <summary>
+        /// Devuelve todos los managers ordenados por nombre.
+        /// </summary>
         public async Task<List<Manager>> ObtenerTodosAsync()
         {
             var lista = new List<Manager>();
@@ -35,6 +43,9 @@ namespace ProyectoExcel.Models.DAO
             return lista;
         }
 
+        /// <summary>
+        /// Busca un manager por su ManagerID. Devuelve null si no existe.
+        /// </summary>
         public async Task<Manager?> ObtenerPorIdAsync(int id)
         {
             using var conexion = _db.GetConnection();
@@ -56,6 +67,12 @@ namespace ProyectoExcel.Models.DAO
             return null;
         }
 
+        /// <summary>
+        /// Busca un manager por su email corporativo. Lo usa Program.cs en
+        /// OnTokenValidated para resolver la identidad del usuario tras el
+        /// login OIDC con Azure AD. Devuelve null si el email no esta dado
+        /// de alta como manager.
+        /// </summary>
         public async Task<Manager?> ObtenerPorEmailAsync(string email)
         {
             using var conexion = _db.GetConnection();
@@ -77,6 +94,10 @@ namespace ProyectoExcel.Models.DAO
             return null;
         }
 
+        /// <summary>
+        /// Inserta una lista de managers en una transaccion propia. Cada
+        /// manager solo se inserta si su ManagerID no existe ya (idempotente).
+        /// </summary>
         public async Task InsertarListaAsync(List<Manager> managers)
         {
             using var conexion = _db.GetConnection();
@@ -86,6 +107,10 @@ namespace ProyectoExcel.Models.DAO
             catch { await tx.RollbackAsync(); throw; }
         }
 
+        /// <summary>
+        /// Variante que se enrola en una transaccion externa, para usar dentro
+        /// del flujo de carga masiva desde Excel (varios DAO compartiendo tx).
+        /// </summary>
         public async Task InsertarListaAsync(List<Manager> managers, SqlConnection conexion, SqlTransaction transaccion)
         {
             foreach (var m in managers)

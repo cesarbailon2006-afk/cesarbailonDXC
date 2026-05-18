@@ -9,6 +9,13 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// DAO para la tabla ReglasComentario (reglas que validan el contenido del
+    /// campo CommentsNotes, p.ej. presencia obligatoria de codigo WBS o
+    /// empresa). CRUD completo + reorder + invalidacion de cache compartido
+    /// con <see cref="Services.Validador_solicitud"/> para que cambios en
+    /// reglas se vean inmediatamente.
+    /// </summary>
     public class ReglaComentarioDAO
     {
         private readonly DbConnection _db;

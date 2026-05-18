@@ -4,6 +4,15 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace ProyectoExcel.Filters
 {
+    /// <summary>
+    /// Atributo que aplica triple verificacion antes de ejecutar cada action:
+    /// (1) usuario autenticado con Azure AD, (2) el email es un manager
+    /// reconocido en BD, (3) la sesion tiene <c>ManagerID</c>. Si falla
+    /// alguna, redirige al flujo adecuado (challenge OIDC, AccessDenied o
+    /// RevalidateSession). Respeta <see cref="AllowAnonymousAttribute"/> a
+    /// nivel de action concreto para no romper pantallas publicas (login,
+    /// BD despertando).
+    /// </summary>
     public class AutenticadoAttribute : ActionFilterAttribute
     {
         public override void OnActionExecuting(ActionExecutingContext context)

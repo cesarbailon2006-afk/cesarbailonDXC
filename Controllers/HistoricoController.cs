@@ -8,6 +8,11 @@ using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers
 {
+    /// <summary>
+    /// Pantalla de historico de solicitudes ya validadas, con filtros
+    /// avanzados (fechas, trabajador, empresa, manager, request subtype,
+    /// rango de horas) y exportacion a Excel via <see cref="ExportarExcelService"/>.
+    /// </summary>
     [Autenticado]
     public class HistoricoController : Controller
     {

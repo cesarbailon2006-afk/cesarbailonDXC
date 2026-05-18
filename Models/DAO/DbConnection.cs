@@ -3,6 +3,12 @@ using Microsoft.Data.SqlClient;
 
 namespace ProyectoExcel.Models.DAO
 {
+    /// <summary>
+    /// Factoria minima de <see cref="SqlConnection"/> registrada como singleton
+    /// en Program.cs. Encapsula la connection string (cargada de appsettings.json
+    /// o Key Vault) y entrega una conexion nueva cada vez que un DAO la pide,
+    /// para evitar compartir estado entre peticiones.
+    /// </summary>
     public class DbConnection
     {
         private readonly string _connectionString;
@@ -13,7 +19,10 @@ namespace ProyectoExcel.Models.DAO
             _connectionString = connectionString;
         }
 
-        // Método que abrirá la conexión a SQL Server cada vez que lo necesites
+        /// <summary>
+        /// Devuelve una conexion nueva (no abierta) lista para usar con
+        /// <c>using var con = _db.GetConnection(); await con.OpenAsync();</c>.
+        /// </summary>
         public SqlConnection GetConnection()
         {
             return new SqlConnection(_connectionString);

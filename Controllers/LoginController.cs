@@ -6,6 +6,13 @@ using ProyectoExcel.Models.DAO;
 
 namespace ProyectoExcel.Controllers
 {
+    /// <summary>
+    /// Flujos de login / logout / AccessDenied / revalidacion de sesion.
+    /// NO lleva [Autenticado] (a diferencia del resto) porque sus actions
+    /// tienen que ser accesibles antes de que el usuario este autenticado.
+    /// La autenticacion real la dispara Microsoft.Identity.Web via OIDC con
+    /// Azure AD; este controller solo maneja las pantallas auxiliares.
+    /// </summary>
     public class LoginController : Controller
     {
         private readonly ManagerDAO _managerDAO;
