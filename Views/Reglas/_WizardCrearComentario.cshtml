@@ -9,7 +9,8 @@
         new { Id = "COMMENT_PREFIJO_CODIGO", Nombre = "Prefijo o Patrón (Regex)", Desc = "Exige que el comentario cumpla un patrón específico (ej. empezar por ES1-)." },
         new { Id = "COMMENT_EMPRESA_VALIDA", Nombre = "Empresa Válida", Desc = "La IA extrae la empresa y verifica que forme parte de las empresas válidas registradas." },
         new { Id = "COMMENT_DESCRIPCION_REQUERIDA", Nombre = "Longitud de Descripción", Desc = "La IA aísla la explicación del comentario y exige que tenga un mínimo de letras." },
-        new { Id = "CODIGO_ACTIVO", Nombre = "Código de Proyecto Activo", Desc = "Verifica que el código extraído por la IA exista en la tabla de proyectos y esté marcado como activo."},
+        new { Id = "COMMENT_CODIGO_EXISTE", Nombre = "El código existe", Desc = "Da error si la IA detecta un código que no está registrado en la base de datos general." },
+        new { Id = "COMMENT_CODIGO_ACTIVO", Nombre = "El código está activo", Desc = "Da error si el código detectado por la IA existe en la base de datos pero está marcado como inactivo." },
         new { Id = "COMMENT_CONTIENE", Nombre = "Debe Contener", Desc = "El comentario tiene que incluir obligatoriamente una palabra o frase exacta." },
         new { Id = "COMMENT_NO_CONTIENE", Nombre = "No Debe Contener", Desc = "Falla si el empleado escribe una palabra o frase específica que no está permitida." }
     };

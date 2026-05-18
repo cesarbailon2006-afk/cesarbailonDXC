@@ -587,18 +587,18 @@ public class Validador_solicitud
     //__________________
 
     private List<ValidationError> EvaluarListaReglasComentario(
-        Solicitud s,
-        ExtraccionResultado? iaResult,
-        List<ReglaComentario> reglas,
-        List<string> empresasValidasNormalizadas,
-        HashSet<string> proyectosActivos) // <--- 1. AÑADIMOS EL 5º PARÁMETRO AQUÍ
+    Solicitud s,
+    ExtraccionResultado? iaResult,
+    List<ReglaComentario> reglas,
+    List<string> empresasValidasNormalizadas,
+    Dictionary<string, bool> estadoProyectos) 
     {
         var errores = new List<ValidationError>();
 
         foreach (var regla in reglas)
         {
             // 2. SE LO PASAMOS HACIA ABAJO A EvaluarReglaComentario
-            bool falla = EvaluarReglaComentario(regla, s, iaResult, empresasValidasNormalizadas, proyectosActivos);
+            bool falla = EvaluarReglaComentario(regla, s, iaResult, empresasValidasNormalizadas, estadoProyectos);
 
             if (falla)
             {
@@ -624,7 +624,7 @@ public class Validador_solicitud
     // EVALUACIÓN DE REGLAS DE COMENTARIO 
     // Cada método retorna true si la regla FALLA seagregar error
     // =========================================================================
-    private bool EvaluarReglaComentario(ReglaComentario regla, Solicitud s, ExtraccionResultado? iaResult, List<string> empresasValidasNormalizadas, HashSet<string> proyectosActivos)
+    private bool EvaluarReglaComentario(ReglaComentario regla, Solicitud s, ExtraccionResultado? iaResult, List<string> empresasValidasNormalizadas, Dictionary<string, bool> estadoProyectos)
     {
         try
         {
@@ -636,8 +636,9 @@ public class Validador_solicitud
                 "COMMENT_DESCRIPCION_REQUERIDA" => EvalCmtDescripcionRequerida(regla, iaResult),
                 "COMMENT_CONTIENE" => EvalCmtContiene(regla, s),
                 "COMMENT_NO_CONTIENE" => EvalCmtNoContiene(regla, s),
-                "CODIGO_ACTIVO" => EvalCmtCodigoACtivo(regla, iaResult, proyectosActivos), 
-                
+                "COMMENT_CODIGO_EXISTE" => EvalCmtCodigoExiste(regla, iaResult, estadoProyectos),
+                "COMMENT_CODIGO_ACTIVO" => EvalCmtCodigoActivo(regla, iaResult, estadoProyectos),
+                _ => false
             };
         }
         catch (Exception ex)
@@ -725,16 +726,29 @@ public class Validador_solicitud
         return texto.Contains(palabraProhibida, StringComparison.OrdinalIgnoreCase);
     }
 
-    private bool EvalCmtCodigoACtivo(ReglaComentario regla, ExtraccionResultado? iaResult, HashSet<string> proyectosActivos)
+    private bool EvalCmtCodigoExiste(ReglaComentario regla, ExtraccionResultado? iaResult, Dictionary<string, bool> estadoProyectos)
     {
         var codigoDetectado = iaResult?.Codigo?.Trim().ToUpperInvariant() ?? string.Empty;
 
-        // Si la IA no detectó ningún código, la regla falla (true) porque se espera un código válido.
         if (string.IsNullOrEmpty(codigoDetectado))
-            return true;
+            return true; // Falla porque ni siquiera detectó un código
 
-        // Falla (true) si el código detectado NO está en la lista de proyectos activos de la BD.
-        return !proyectosActivos.Contains(codigoDetectado);
+        // Falla si el diccionario NO contiene esta clave
+        return !estadoProyectos.ContainsKey(codigoDetectado);
+    }
+
+    private bool EvalCmtCodigoActivo(ReglaComentario regla, ExtraccionResultado? iaResult, Dictionary<string, bool> estadoProyectos)
+    {
+        var codigoDetectado = iaResult?.Codigo?.Trim().ToUpperInvariant() ?? string.Empty;
+
+        // Buscamos el código en el diccionario. 
+        // Si existe, comprobamos su estado.
+        if (estadoProyectos.TryGetValue(codigoDetectado, out bool activo))
+        {
+            return !activo; // Falla (true) si activo es false
+        }
+
+        return false;
     }
 
     // =========================================================================
@@ -780,7 +794,7 @@ public class Validador_solicitud
         var reglasTotales = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
         var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
         var empresasValidasNormalizadas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
-        var proyectosActivos = await ObtenerProyectosActivosAsync();
+        var estadoProyectos = await ObtenerEstadoProyectosAsync();
 
         // 4. Evaluación de cada solicitud
         for (int i = 0; i < solicitudesConComentarioValidable.Count; i++)
@@ -815,7 +829,7 @@ public class Validador_solicitud
 
             // Evaluar
             // Evaluar
-            var erroresCmt = EvaluarListaReglasComentario(s, iaInfo, reglasFiltradas, empresasValidasNormalizadas, proyectosActivos);
+            var erroresCmt = EvaluarListaReglasComentario(s, iaInfo, reglasFiltradas, empresasValidasNormalizadas, estadoProyectos);
             resultados[s.IdSolicitud].AddRange(erroresCmt);
         }
 
@@ -870,7 +884,7 @@ public class Validador_solicitud
         var reglasTotales = await _reglaComentarioDAO.ObtenerReglasActivasAsync();
         var empresasValidas = await _empresaDAO.ObtenerTodasAsync();
         var empresasValidasNormalizadas = empresasValidas.Select(v => v.Replace(" ", "").ToLower()).ToList();
-        var proyectosActivos = await ObtenerProyectosActivosAsync();
+        var estadoProyectos = await ObtenerEstadoProyectosAsync();
 
         // Filtramos igual que en lote
         var reglasAplicables = reglasTotales.Where(r =>
@@ -878,22 +892,21 @@ public class Validador_solicitud
             r.categoria.Equals(categoriaS, StringComparison.OrdinalIgnoreCase)
         ).ToList();
 
-        return EvaluarListaReglasComentario(s, extraccionIA, reglasAplicables, empresasValidasNormalizadas, proyectosActivos);
+        return EvaluarListaReglasComentario(s, extraccionIA, reglasAplicables, empresasValidasNormalizadas, estadoProyectos);
     }
 
-    private async Task<HashSet<string>> ObtenerProyectosActivosAsync()
+    private async Task<Dictionary<string, bool>> ObtenerEstadoProyectosAsync()
     {
-        return await _cache.GetOrCreateAsync("ProyectosActivos", async entry =>
+        return await _cache.GetOrCreateAsync("EstadoProyectos", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
             var todos = await _proyectoDAO.ObtenerTodosAsync();
 
-            // Guardamos solo los códigos de los proyectos activos en mayúsculas para comparar fácil
-            return todos.Where(p => p.Activo)
-                        .Select(p => p.CodigoCompleto.Trim().ToUpperInvariant())
-                        .ToHashSet();
-        }) ?? new HashSet<string>();
+            return todos.GroupBy(p => p.CodigoCompleto.Trim().ToUpperInvariant())
+                        .ToDictionary(g => g.Key, g => g.First().Activo);
+        }) ?? new Dictionary<string, bool>();
     }
+
 
 
 }

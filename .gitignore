@@ -13,3 +13,5 @@ ProyectoExcel.Local.slnx
 
 # Documentacion tecnica local (PDFs, scripts de generacion)
 docs/
+/appsettings.json
+/appsettings.Development.json
