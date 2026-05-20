@@ -2,11 +2,8 @@
 
 using Azure.Extensions.AspNetCore.Configuration.Secrets;
 using Azure.Identity;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Json;
-using Microsoft.Identity.Web;
-using Microsoft.Identity.Web.UI;
 using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Services;
 
@@ -90,8 +87,7 @@ else
 }
 
 // Add services to the container.
-builder.Services.AddControllersWithViews()
-    .AddMicrosoftIdentityUI();
+builder.Services.AddControllersWithViews();
 
 // Permitir que el token antiforgery venga por header cuando el request es JSON
 // (los endpoints de reorder envian application/json, no form-data).
@@ -110,84 +106,6 @@ builder.Services.AddSession(options =>
     options.IdleTimeout = TimeSpan.FromMinutes(60);
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
-});
-
-// Configurar autenticacion con Azure AD (Microsoft Entra ID)
-builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
-    .AddMicrosoftIdentityWebApp(builder.Configuration.GetSection("AzureAd"));
-
-// PostConfigure garantiza que nuestros handlers se registren DESPUES de los de Microsoft Identity Web,
-// permitiendo encadenarlos en lugar de sobrescribirlos.
-builder.Services.PostConfigure<OpenIdConnectOptions>(OpenIdConnectDefaults.AuthenticationScheme, options =>
-{
-    // Guardar los handlers existentes de Microsoft Identity Web para encadenarlos
-    var handlerOriginalRedirect = options.Events.OnRedirectToIdentityProvider;
-    var handlerOriginalTokenValidated = options.Events.OnTokenValidated;
-    var handlerOriginalRemoteFailure = options.Events.OnRemoteFailure;
-
-    // Capturar errores de Azure AD (ej. cuentas personales/externas rechazadas por el tenant)
-    options.Events.OnRemoteFailure = async context =>
-    {
-        if (context.Failure?.Message?.Contains("AADSTS50020") == true
-            || context.Failure?.Message?.Contains("AADSTS50178") == true)
-        {
-            context.Response.Redirect("/Login/AccessDenied?reason=external");
-            context.HandleResponse();
-            return;
-        }
-
-        if (handlerOriginalRemoteFailure != null)
-            await handlerOriginalRemoteFailure(context);
-    };
-
-    options.Events.OnRedirectToIdentityProvider = async context =>
-    {
-        // Ejecutar primero el handler de Microsoft Identity Web (maneja nonce, state, etc.)
-        if (handlerOriginalRedirect != null)
-            await handlerOriginalRedirect(context);
-
-        // Si el Challenge incluye prompt (ej. select_account), forzar selector de cuentas
-        if (context.Properties.Items.TryGetValue("prompt", out var prompt))
-        {
-            context.ProtocolMessage.Prompt = prompt;
-            // Limpiar login_hint para que Microsoft no pre-seleccione la cuenta anterior
-            context.ProtocolMessage.LoginHint = null;
-            context.ProtocolMessage.DomainHint = null;
-        }
-    };
-
-    options.Events.OnTokenValidated = async context =>
-    {
-        // Ejecutar primero el handler de Microsoft Identity Web
-        if (handlerOriginalTokenValidated != null)
-            await handlerOriginalTokenValidated(context);
-
-        var email = context.Principal?.FindFirst("preferred_username")?.Value
-                 ?? context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
-
-        if (string.IsNullOrEmpty(email))
-        {
-            context.Fail("No se encontro el email en el token de Azure AD.");
-            return;
-        }
-
-        var serviceProvider = context.HttpContext.RequestServices;
-        var managerDAO = serviceProvider.GetRequiredService<ManagerDAO>();
-        var manager = await managerDAO.ObtenerPorEmailAsync(email);
-
-        if (manager == null)
-        {
-            // Usuario autenticado en Azure AD pero NO es un manager reconocido
-            var identity = context.Principal?.Identity as System.Security.Claims.ClaimsIdentity;
-            identity?.AddClaim(new System.Security.Claims.Claim("ManagerLookupFailed", "true"));
-        }
-        else
-        {
-            // Popular sesion con los datos del manager
-            context.HttpContext.Session.SetInt32("ManagerID", manager.ManagerID);
-            context.HttpContext.Session.SetString("ManagerName", manager.ManagerName ?? "Manager");
-        }
-    };
 });
 
 // La connection string viene de:
@@ -264,16 +182,8 @@ builder.Services.AddHttpClient<Validador_solicitud>(client =>
     client.Timeout = TimeSpan.FromSeconds(5); // evita que un cuelgue de la API Python bloquee la pantalla
 });
 
-// =========================================================
-// Forwarded Headers — necesario al correr tras Azure Container Apps,
-// App Service, AGW u otros proxies que terminan TLS en el ingress.
-// Sin esto, Request.Scheme dentro del contenedor es "http" porque el
-// ingress llega por HTTP plano. Eso provoca que Microsoft.Identity.Web
-// construya el redirect_uri con http:// en vez de https://, y Entra
-// rechaza la peticion con AADSTS50011 (redirect URI mismatch).
-// KnownNetworks/Proxies vacios = confiar en cualquier proxy intermedio
-// (en ACA estamos detras de Envoy, que ya valida la cadena de confianza).
-// =========================================================
+// Forwarded Headers — para que la app respete el scheme real (https) cuando
+// corre detras de un proxy/ingress que termina TLS (App Service, ACA, etc.).
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -295,8 +205,6 @@ if (!app.Environment.IsDevelopment())
 
 // Aplicar Forwarded Headers ANTES de UseHttpsRedirection para que el
 // schema reportado por el ingress (X-Forwarded-Proto: https) se propague.
-// Esto es lo que hace que el redirect_uri se construya como https://...
-// y Entra ID no rechace el login con AADSTS50011.
 app.UseForwardedHeaders();
 
 app.UseHttpsRedirection();
@@ -304,13 +212,10 @@ app.UseRouting();
 
 // Captura SqlException de "BD pausada" y redirige a una pantalla de espera
 // con auto-recarga, en vez de mostrar un 500. Va DESPUES de UseRouting para
-// tener context.Request.Path resuelto, y ANTES de Session/Auth porque
-// Microsoft Identity Web tambien ataca SQL en OnTokenValidated.
+// tener context.Request.Path resuelto, y ANTES de Session.
 app.UseMiddleware<ProyectoExcel.Filters.DatabasePausedMiddleware>();
 
 app.UseSession();
-app.UseAuthentication();
-app.UseAuthorization();
 
 app.MapStaticAssets();
 

@@ -198,14 +198,6 @@ SQL/AddCheckConstraintsTipoValidacion.sql
 {
   "ConnectionStrings": {
     "DefaultConnection": "Server=TU_SERVIDOR;Database=TU_BD;Trusted_Connection=True;"
-  },
-  "AzureAd": {
-    "Instance": "https://login.microsoftonline.com/",
-    "Domain": "tu-dominio.onmicrosoft.com",
-    "TenantId": "TU_TENANT_ID",
-    "ClientId": "TU_CLIENT_ID",
-    "ClientSecret": "TU_CLIENT_SECRET",
-    "CallbackPath": "/signin-oidc"
   }
 }
 ```
@@ -221,12 +213,10 @@ dotnet run
 
 ## Autenticación
 
-El acceso está protegido mediante **Microsoft Entra ID (Azure AD)**. Al iniciar sesión:
-
-1. El usuario se autentica con su cuenta corporativa.
-2. Se verifica que su email esté registrado como manager en la base de datos.
-3. Si no está registrado, se redirige a una página de acceso denegado.
-4. Las cuentas externas al tenant son rechazadas automáticamente (códigos `AADSTS50020` / `AADSTS50178`).
+Esta rama (`Practicas_DXC_primer_año`) está pensada para alumnos de prácticas y
+**NO usa Microsoft Entra ID**. Al pulsar el botón "Iniciar sesión" la app crea
+una sesión local usando el primer manager existente en la tabla `Managers`
+(o un usuario de pruebas si la tabla está vacía) y redirige al dashboard.
 
 ---
 
