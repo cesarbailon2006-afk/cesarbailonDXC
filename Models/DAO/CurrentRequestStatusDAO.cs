@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -20,7 +20,7 @@ namespace ProyectoExcel.Models.DAO
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
-            using var tx = (SqlTransaction)await conexion.BeginTransactionAsync();
+            using var tx = (MySqlTransaction)await conexion.BeginTransactionAsync();
             try { await InsertarListaAsync(estados, conexion, tx); await tx.CommitAsync(); }
             catch { await tx.RollbackAsync(); throw; }
         }
@@ -29,19 +29,20 @@ namespace ProyectoExcel.Models.DAO
         /// Variante con transaccion externa. Cada estado se inserta solo si no
         /// existe; en cualquier caso se rellena IdCurrentRequestStatus.
         /// </summary>
-        public async Task InsertarListaAsync(List<CurrentRequestStatus> estados, SqlConnection conexion, SqlTransaction transaccion)
+        public async Task InsertarListaAsync(List<CurrentRequestStatus> estados, MySqlConnection conexion, MySqlTransaction transaccion)
         {
             foreach (var est in estados)
             {
                 var sql = @"
-                    IF NOT EXISTS (SELECT 1 FROM CurrentRequestStatus WHERE Nombre = @nombre)
-                        INSERT INTO CurrentRequestStatus (Nombre) VALUES (@nombre);
+                    INSERT INTO CurrentRequestStatus (Nombre)
+                    SELECT @nombre
+                    WHERE NOT EXISTS (SELECT 1 FROM CurrentRequestStatus WHERE Nombre = @nombre);
                     SELECT IdCurrentRequestStatus FROM CurrentRequestStatus WHERE Nombre = @nombre;";
 
-                using var cmd = new SqlCommand(sql, conexion, transaccion);
+                using var cmd = new MySqlCommand(sql, conexion, transaccion);
                 cmd.Parameters.AddWithValue("@nombre", est.Nombre);
 
-                est.IdCurrentRequestStatus = (int)await cmd.ExecuteScalarAsync();
+                est.IdCurrentRequestStatus = System.Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
             }
         }
 
@@ -55,7 +56,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = "SELECT IdCurrentRequestStatus, Nombre FROM CurrentRequestStatus ORDER BY Nombre";
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())

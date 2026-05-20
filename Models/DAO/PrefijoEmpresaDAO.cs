@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Caching.Memory;
 using ProyectoExcel.Services;
 using System;
@@ -31,9 +31,8 @@ namespace ProyectoExcel.Models.DAO
         }
 
         /// <summary>
-        /// Devuelve todos los prefijos. Si la tabla aun no existe (entornos
-        /// que no han corrido CreatePrefijosEmpresa.sql) devuelve lista vacia
-        /// en vez de romper la UI.
+        /// Devuelve todos los prefijos. Si la tabla aun no existe devuelve lista
+        /// vacia en vez de romper la UI.
         /// </summary>
         public async Task<List<PrefijoEmpresa>> ObtenerTodosAsync()
         {
@@ -45,9 +44,10 @@ namespace ProyectoExcel.Models.DAO
                 using var con = _db.GetConnection();
                 await con.OpenAsync();
 
-                // Guarda: si la tabla no existe, devolvemos vacia silenciosamente.
-                using (var check = new SqlCommand(
-                    "SELECT 1 FROM sys.tables WHERE name = 'PrefijosEmpresa'", con))
+                // Guarda: si la tabla no existe devolvemos vacia silenciosamente.
+                // En MySQL usamos information_schema.tables en lugar de sys.tables.
+                using (var check = new MySqlCommand(
+                    "SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'PrefijosEmpresa'", con))
                 {
                     var exists = await check.ExecuteScalarAsync();
                     if (exists == null) return lista;
@@ -57,15 +57,10 @@ namespace ProyectoExcel.Models.DAO
                     SELECT IdPrefijo, Prefijo, Pais, Empresa, Activo, FechaAlta
                     FROM PrefijosEmpresa
                     ORDER BY Empresa, Pais, Prefijo;";
-                using var cmd = new SqlCommand(sql, con);
+                using var cmd = new MySqlCommand(sql, con);
                 using var reader = await cmd.ExecuteReaderAsync();
                 while (await reader.ReadAsync())
                 {
-                    // Defensivo: aunque el schema marca NOT NULL para Prefijo/Pais/
-                    // Empresa/Activo/FechaAlta, hemos visto filas en datos legacy
-                    // (importados a mano antes de aplicar los DEFAULT en SQL) con
-                    // FechaAlta o Activo a NULL. En vez de tumbar todo el arbol
-                    // con SqlNullValueException, devolvemos defaults razonables.
                     lista.Add(new PrefijoEmpresa
                     {
                         IdPrefijo = reader.GetInt32(0),
@@ -81,9 +76,7 @@ namespace ProyectoExcel.Models.DAO
         }
 
         /// <summary>
-        /// Agrupa los prefijos por nombre de empresa. Util para construir el
-        /// arbol Empresa -> Prefijo -> Proyectos sin tener que recorrer la
-        /// lista varias veces en la vista.
+        /// Agrupa los prefijos por nombre de empresa.
         /// </summary>
         public async Task<Dictionary<string, List<PrefijoEmpresa>>> ObtenerAgrupadosPorEmpresaAsync()
         {
@@ -102,7 +95,7 @@ namespace ProyectoExcel.Models.DAO
             if (string.IsNullOrWhiteSpace(prefijo) || string.IsNullOrWhiteSpace(pais)) return false;
             using var con = _db.GetConnection();
             await con.OpenAsync();
-            using var cmd = new SqlCommand(
+            using var cmd = new MySqlCommand(
                 "SELECT 1 FROM PrefijosEmpresa WHERE Prefijo = @P AND Pais = @C", con);
             cmd.Parameters.AddWithValue("@P", prefijo.Trim().ToUpperInvariant());
             cmd.Parameters.AddWithValue("@C", pais.Trim().ToUpperInvariant());
@@ -113,15 +106,16 @@ namespace ProyectoExcel.Models.DAO
         {
             using var con = _db.GetConnection();
             await con.OpenAsync();
+            // MySQL no tiene OUTPUT INSERTED. Equivalente: INSERT + LAST_INSERT_ID().
             const string sql = @"
                 INSERT INTO PrefijosEmpresa (Prefijo, Pais, Empresa)
-                OUTPUT INSERTED.IdPrefijo
-                VALUES (@P, @C, @E);";
-            using var cmd = new SqlCommand(sql, con);
+                VALUES (@P, @C, @E);
+                SELECT LAST_INSERT_ID();";
+            using var cmd = new MySqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@P", prefijo.Trim().ToUpperInvariant());
             cmd.Parameters.AddWithValue("@C", pais.Trim().ToUpperInvariant());
             cmd.Parameters.AddWithValue("@E", empresa.Trim());
-            var id = (int)(await cmd.ExecuteScalarAsync())!;
+            var id = Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
             _cache.Remove(CacheKeyAll);
             _invalidator.InvalidateAll();
             return id;
@@ -131,9 +125,7 @@ namespace ProyectoExcel.Models.DAO
         {
             using var con = _db.GetConnection();
             await con.OpenAsync();
-            // Si hay ProyectosCliente apuntando a este prefijo, la FK lo bloquea.
-            // El controller debe avisar al usuario con un mensaje claro.
-            using var cmd = new SqlCommand(
+            using var cmd = new MySqlCommand(
                 "DELETE FROM PrefijosEmpresa WHERE IdPrefijo = @Id", con);
             cmd.Parameters.AddWithValue("@Id", idPrefijo);
             var filas = await cmd.ExecuteNonQueryAsync();

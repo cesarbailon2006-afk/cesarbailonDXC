@@ -1,35 +1,48 @@
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 
 namespace ProyectoExcel.Filters;
 
 /// <summary>
-/// Captura excepciones de SQL Server cuando la base de datos serverless de
-/// Azure esta despertando de un AutoPause (inactividad prolongada). En lugar
-/// de mostrar un 500 generico, redirige a una pantalla de espera con auto-recarga.
+/// Captura excepciones de conexion a MySQL cuando el servidor no esta
+/// disponible (apagado, reiniciando, sin red). En lugar de mostrar un 500
+/// generico, redirige a una pantalla de espera con auto-recarga.
 ///
-/// Codigos de SqlException relevantes:
-///   -2     Timeout al abrir conexion
-///   40613  Database is not currently available (serverless resuming)
-///   40197  The service has encountered an error (transient)
-///   40501  The service is currently busy
-///   49918, 49919, 49920  Resource limits transitorios
+/// En esta rama (Practicas_DXC_primer_año) la BD es MySQL local, asi que el
+/// caso tipico no es el auto-pause de Azure SQL Serverless, sino:
+///   - MySQL no arrancado todavia
+///   - Reinicio del servicio
+///   - Cambio de red / VPN
 ///
-/// Si los retries automaticos de SqlClient (ConnectRetryCount/Interval) ya
-/// terminaron sin exito, el usuario llega aqui y ve una pagina amigable
-/// que recarga sola cada 8 segundos hasta que la BD esta lista.
+/// Codigos de MySqlException relevantes (MySQL error codes):
+///   1042  Can't get hostname for your address (DNS / red)
+///   1043  Bad handshake
+///   1045  Access denied (creds incorrectas — NO se considera "no disponible")
+///   1053  Server shutdown in progress
+///   1129  Host is blocked because of many connection errors
+///   2002  Can't connect (servidor caido)
+///   2003  Can't connect to MySQL server (servidor caido / firewall)
+///   2006  MySQL server has gone away
+///   2013  Lost connection during query
+///   2055  Connection lost (no reply received)
 /// </summary>
 public class DatabasePausedMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<DatabasePausedMiddleware> _logger;
 
+    // Codigos de MySQL que sugieren "BD no disponible temporalmente"
+    // (NO incluimos 1045 Access denied: eso es config rota, no transitorio).
     private static readonly HashSet<int> CodigosBdNoDisponible = new()
     {
-        -2,     // Timeout
-        40613,  // Database not available (auto-paused)
-        40197,  // Transient service error
-        40501,  // Service busy
-        49918, 49919, 49920  // Resource limits
+        1042,  // Can't get hostname
+        1043,  // Bad handshake
+        1053,  // Server shutdown
+        1129,  // Host blocked
+        2002,  // Can't connect (Unix socket)
+        2003,  // Can't connect (TCP)
+        2006,  // Server has gone away
+        2013,  // Lost connection during query
+        2055,  // Connection lost
     };
 
     public DatabasePausedMiddleware(RequestDelegate next, ILogger<DatabasePausedMiddleware> logger)
@@ -44,25 +57,23 @@ public class DatabasePausedMiddleware
         {
             await _next(context);
         }
-        catch (SqlException ex) when (CodigosBdNoDisponible.Contains(ex.Number))
+        catch (MySqlException ex) when (CodigosBdNoDisponible.Contains(ex.Number))
         {
             _logger.LogWarning(ex,
-                "Azure SQL no disponible (codigo {Numero}). Redirigiendo a pagina de espera.",
+                "MySQL no disponible (codigo {Numero}). Redirigiendo a pagina de espera.",
                 ex.Number);
-            // No marcar response si ya se empezo a escribir
             if (!context.Response.HasStarted)
             {
                 context.Response.Redirect($"/Home/DatabaseWakingUp?from={Uri.EscapeDataString(context.Request.Path + context.Request.QueryString)}");
             }
         }
-        // Caso especial: el wrapper Microsoft.Data.SqlClient envuelve a veces
-        // el SqlException dentro de una InvalidOperationException o AggregateException.
+        // Caso wrapper: a veces MySqlException viene envuelto en otra excepcion
         catch (Exception ex) when (
-            ex.InnerException is SqlException inner && CodigosBdNoDisponible.Contains(inner.Number))
+            ex.InnerException is MySqlException inner && CodigosBdNoDisponible.Contains(inner.Number))
         {
             _logger.LogWarning(ex,
-                "Azure SQL no disponible (codigo interno {Numero}). Redirigiendo a pagina de espera.",
-                ((SqlException)ex.InnerException!).Number);
+                "MySQL no disponible (codigo interno {Numero}). Redirigiendo a pagina de espera.",
+                ((MySqlException)ex.InnerException!).Number);
             if (!context.Response.HasStarted)
             {
                 context.Response.Redirect($"/Home/DatabaseWakingUp?from={Uri.EscapeDataString(context.Request.Path + context.Request.QueryString)}");

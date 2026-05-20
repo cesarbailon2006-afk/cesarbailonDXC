@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using ProyectoExcel.Models;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -26,20 +26,21 @@ namespace ProyectoExcel.Models.DAO
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
-            using var tx = (SqlTransaction)await conexion.BeginTransactionAsync();
+            using var tx = (MySqlTransaction)await conexion.BeginTransactionAsync();
             try { await InsertarListaAsync(empleados, conexion, tx); await tx.CommitAsync(); }
             catch { await tx.RollbackAsync(); throw; }
         }
 
-        public async Task InsertarListaAsync(List<Empleado> empleados, SqlConnection conexion, SqlTransaction transaccion)
+        public async Task InsertarListaAsync(List<Empleado> empleados, MySqlConnection conexion, MySqlTransaction transaccion)
         {
+            // IdEmpleado es la PK, asi que INSERT IGNORE es el patron mas limpio:
+            // si la fila ya existe (mismo IdEmpleado) se ignora silenciosamente.
             foreach (var e in empleados)
             {
-                var sql = @"IF NOT EXISTS (SELECT 1 FROM Empleados WHERE IdEmpleado = @id)
-                    INSERT INTO Empleados
+                var sql = @"INSERT IGNORE INTO Empleados
                     (IdEmpleado, NombreEmpleado, EmployeeEmail, CurrentEmployeePayrule, CurrentEmployeeAccrualProfile)
                     VALUES (@id, @nombre, @email, @payrule, @accrual)";
-                using var cmd = new SqlCommand(sql, conexion, transaccion);
+                using var cmd = new MySqlCommand(sql, conexion, transaccion);
                 cmd.Parameters.AddWithValue("@id", e.IdEmpleado);
                 cmd.Parameters.AddWithValue("@nombre", e.NombreEmpleado);
                 cmd.Parameters.AddWithValue("@email", e.EmployeeEmail);
@@ -49,7 +50,7 @@ namespace ProyectoExcel.Models.DAO
             }
         }
 
-       
+
         public async Task<List<Empleado>> ObtenerTodosAsync()
         {
             var lista = new List<Empleado>();
@@ -57,7 +58,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = "SELECT IdEmpleado, NombreEmpleado, EmployeeEmail, CurrentEmployeePayrule FROM Empleados ORDER BY NombreEmpleado";
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())
@@ -93,7 +94,7 @@ namespace ProyectoExcel.Models.DAO
         )
         ORDER BY e.NombreEmpleado";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())
@@ -116,7 +117,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = "SELECT IdEmpleado, NombreEmpleado, EmployeeEmail, CurrentEmployeePayrule FROM Empleados WHERE IdEmpleado = @id";
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@id", idEmpleado);
             using var reader = await cmd.ExecuteReaderAsync();
 

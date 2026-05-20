@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,6 +11,15 @@ namespace ProyectoExcel.Models.DAO
     /// evolucion mensual, distribuciones por empresa, KPIs de guardias /
     /// intervenciones, etc. Solo lectura, sin cache (los resultados son
     /// muy dependientes del filtro de fechas y dificiles de invalidar).
+    ///
+    /// Equivalencias SQL Server -> MySQL aplicadas:
+    ///   FORMAT(x, 'yyyy-MM')             -> DATE_FORMAT(x, '%Y-%m')
+    ///   ISNULL(x, y)                     -> IFNULL(x, y)
+    ///   CONVERT(VARCHAR(10), x, 120)     -> DATE_FORMAT(x, '%Y-%m-%d')
+    ///   DATEADD(day, N, date)            -> DATE_ADD(date, INTERVAL N DAY)
+    ///   CAST(x AS DATE)                  -> DATE(x)
+    ///   LIKE '%' + @x + '%'              -> LIKE CONCAT('%', @x, '%')
+    ///   LTRIM(RTRIM(x))                  -> TRIM(x)
     /// </summary>
     public class EstadisticasDAO
     {
@@ -33,21 +42,21 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT 
-                    FORMAT(d.FechaInicio, 'yyyy-MM') AS Mes,
+                SELECT
+                    DATE_FORMAT(d.FechaInicio, '%Y-%m') AS Mes,
                     COUNT(*) AS Cantidad
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
-                WHERE s.IdEmpleado = @idEmpleado 
-                  AND d.FechaInicio >= @desde 
+                WHERE s.IdEmpleado = @idEmpleado
+                  AND d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
                   AND sv.Categoria = @categoria
                   AND s.Validada = 1
-                GROUP BY FORMAT(d.FechaInicio, 'yyyy-MM')
-                ORDER BY FORMAT(d.FechaInicio, 'yyyy-MM')";
+                GROUP BY DATE_FORMAT(d.FechaInicio, '%Y-%m')
+                ORDER BY DATE_FORMAT(d.FechaInicio, '%Y-%m')";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
@@ -62,7 +71,6 @@ namespace ProyectoExcel.Models.DAO
             return resultados;
         }
 
-        // Extrae la lista de comentarios
         public async Task<List<string>> ObtenerComentariosPorCategoriaAsync(int idEmpleado, DateTime desde, DateTime hasta, string categoria)
         {
             var comentarios = new List<string>();
@@ -70,17 +78,17 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT ISNULL(d.CommentsNotes, '')
+                SELECT IFNULL(d.CommentsNotes, '')
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
-                WHERE s.IdEmpleado = @idEmpleado 
-                  AND d.FechaInicio >= @desde 
+                WHERE s.IdEmpleado = @idEmpleado
+                  AND d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
                   AND sv.Categoria = @categoria
                   AND s.Validada = 1";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
@@ -95,9 +103,6 @@ namespace ProyectoExcel.Models.DAO
             return comentarios;
         }
 
-        /// <summary>
-        /// Obtiene el total de solicitudes validadas de una categoria
-        /// </summary>
         public async Task<int> ObtenerTotalPorCategoriaAsync(int idEmpleado, DateTime desde, DateTime hasta, string categoria)
         {
             using var conexion = _db.GetConnection();
@@ -114,26 +119,22 @@ namespace ProyectoExcel.Models.DAO
                   AND sv.Categoria = @categoria
                   AND s.Validada = 1";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
             cmd.Parameters.AddWithValue("@categoria", categoria);
 
-            return (int)await cmd.ExecuteScalarAsync();
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
         }
 
-        /// <summary>
-        /// Obtiene la suma total de AmountInHours para solicitudes validadas del trabajador
-        /// en el rango, filtrando opcionalmente por categoria. Si categoria es null, suma todas.
-        /// </summary>
         public async Task<decimal> ObtenerTotalHorasAsync(int idEmpleado, DateTime desde, DateTime hasta)
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT ISNULL(SUM(d.AmountInHours), 0)
+                SELECT IFNULL(SUM(d.AmountInHours), 0)
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
@@ -143,19 +144,15 @@ namespace ProyectoExcel.Models.DAO
                   AND sv.Categoria != 'ON_CALL'
                   AND s.Validada = 1";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
 
             var result = await cmd.ExecuteScalarAsync();
-            return result != DBNull.Value ? Convert.ToDecimal(result) : 0m;
+            return result != null && result != DBNull.Value ? Convert.ToDecimal(result) : 0m;
         }
 
-        /// <summary>
-        /// Obtiene pares (comentario, AmountInHours) para poder asignar horas a empresas
-        /// despues de detectar la empresa en el comentario.
-        /// </summary>
         public async Task<List<(string Comentario, decimal Horas)>> ObtenerComentariosConHorasAsync(
             int idEmpleado, DateTime desde, DateTime hasta, string categoria)
         {
@@ -164,7 +161,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT ISNULL(d.CommentsNotes, ''), ISNULL(d.AmountInHours, 0)
+                SELECT IFNULL(d.CommentsNotes, ''), IFNULL(d.AmountInHours, 0)
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
@@ -174,7 +171,7 @@ namespace ProyectoExcel.Models.DAO
                   AND sv.Categoria = @categoria
                   AND s.Validada = 1";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
@@ -189,15 +186,6 @@ namespace ProyectoExcel.Models.DAO
             return resultado;
         }
 
-        /// <summary>
-        /// Para cada guardia ON_CALL, cuenta las intervenciones del mismo trabajador
-        /// que pertenecen a la misma empresa y cuya fecha cae dentro del rango real de la guardia.
-        /// La empresa se detecta cruzando CommentsNotes con la tabla EmpresasValidas.
-        /// Rangos reales:
-        ///   - Guardia semanal (Codigo contiene WEEK sin WEEKEND): FechaInicio + 6 días.
-        ///   - Guardia de fin de semana (Codigo contiene WEEKEND sin DAY WEEKEND): FechaInicio + 1 día.
-        ///   - Guardia diaria: solo FechaInicio.
-        /// </summary>
         public async Task<Dictionary<string, int>> ObtenerIntervencionesPorGuardiaAsync(
             int idEmpleado, DateTime desde, DateTime hasta)
         {
@@ -207,41 +195,39 @@ namespace ProyectoExcel.Models.DAO
 
             var sql = @"
                 SELECT
-                    CONVERT(VARCHAR(10), g.FechaInicioGuardia, 120) AS FechaGuardia,
+                    DATE_FORMAT(g.FechaInicioGuardia, '%Y-%m-%d') AS FechaGuardia,
                     COUNT(DISTINCT i.IdDetalle) AS NumIntervenciones
                 FROM (
-                    -- Guardias: rango real calculado según subtipo + empresa detectada
                     SELECT
-                        CAST(d.FechaInicio AS DATE) AS FechaInicioGuardia,
+                        DATE(d.FechaInicio) AS FechaInicioGuardia,
                         MAX(CASE
                             WHEN sv.Codigo LIKE '%WEEK%' AND sv.Codigo NOT LIKE '%WEEKEND%'
-                                THEN DATEADD(day, 6, CAST(d.FechaInicio AS DATE))
+                                THEN DATE_ADD(DATE(d.FechaInicio), INTERVAL 6 DAY)
                             WHEN sv.Codigo LIKE '%WEEKEND%' AND sv.Codigo NOT LIKE '%DAY WEEKEND%'
-                                THEN DATEADD(day, 1, CAST(d.FechaInicio AS DATE))
-                            ELSE CAST(d.FechaInicio AS DATE)
+                                THEN DATE_ADD(DATE(d.FechaInicio), INTERVAL 1 DAY)
+                            ELSE DATE(d.FechaInicio)
                         END) AS FechaFinGuardia,
                         ev.NombreEmpresa
                     FROM Solicitudes s
                     INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                     INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
-                    INNER JOIN EmpresasValidas ev ON d.CommentsNotes LIKE '%' + ev.NombreEmpresa + '%'
+                    INNER JOIN EmpresasValidas ev ON d.CommentsNotes LIKE CONCAT('%', ev.NombreEmpresa, '%')
                     WHERE s.IdEmpleado = @idEmpleado
                       AND d.FechaInicio >= @desde
                       AND d.FechaInicio <= @hasta
                       AND sv.Categoria = 'ON_CALL'
                       AND s.Validada = 1
-                    GROUP BY CAST(d.FechaInicio AS DATE), ev.NombreEmpresa
+                    GROUP BY DATE(d.FechaInicio), ev.NombreEmpresa
                 ) g
                 LEFT JOIN (
-                    -- Intervenciones con empresa detectada
                     SELECT
                         d.IdDetalle,
-                        CAST(d.FechaInicio AS DATE) AS FechaInterv,
+                        DATE(d.FechaInicio) AS FechaInterv,
                         ev.NombreEmpresa
                     FROM Solicitudes s
                     INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                     INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
-                    INNER JOIN EmpresasValidas ev ON d.CommentsNotes LIKE '%' + ev.NombreEmpresa + '%'
+                    INNER JOIN EmpresasValidas ev ON d.CommentsNotes LIKE CONCAT('%', ev.NombreEmpresa, '%')
                     WHERE s.IdEmpleado = @idEmpleado
                       AND d.FechaInicio >= @desde
                       AND d.FechaInicio <= @hasta
@@ -252,7 +238,7 @@ namespace ProyectoExcel.Models.DAO
                 GROUP BY g.FechaInicioGuardia
                 ORDER BY g.FechaInicioGuardia";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
@@ -264,10 +250,6 @@ namespace ProyectoExcel.Models.DAO
             return resultado;
         }
 
-        /// <summary>
-        /// Extrae comentarios de solicitudes que NO son guardias (Categoria != ON_CALL).
-        /// Fuente unificada para detectar empresas en intervenciones.
-        /// </summary>
         public async Task<List<string>> ObtenerComentariosNoGuardiasAsync(int idEmpleado, DateTime desde, DateTime hasta)
         {
             var comentarios = new List<string>();
@@ -275,7 +257,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT ISNULL(d.CommentsNotes, '')
+                SELECT IFNULL(d.CommentsNotes, '')
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
@@ -285,7 +267,7 @@ namespace ProyectoExcel.Models.DAO
                   AND sv.Categoria != 'ON_CALL'
                   AND s.Validada = 1";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
@@ -297,10 +279,6 @@ namespace ProyectoExcel.Models.DAO
             return comentarios;
         }
 
-        /// <summary>
-        /// Extrae todos los comentarios de solicitudes validadas del trabajador, sin filtrar por categoría.
-        /// Usado para detectar empresas en CUALQUIER tipo de solicitud.
-        /// </summary>
         public async Task<List<string>> ObtenerTodosComentariosAsync(int idEmpleado, DateTime desde, DateTime hasta)
         {
             var comentarios = new List<string>();
@@ -308,7 +286,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT ISNULL(d.CommentsNotes, '')
+                SELECT IFNULL(d.CommentsNotes, '')
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 WHERE s.IdEmpleado = @idEmpleado
@@ -316,7 +294,7 @@ namespace ProyectoExcel.Models.DAO
                   AND d.FechaInicio <= @hasta
                   AND s.Validada = 1";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
@@ -328,9 +306,6 @@ namespace ProyectoExcel.Models.DAO
             return comentarios;
         }
 
-        /// <summary>
-        /// Extrae todos los pares (comentario, horas) de solicitudes validadas, sin filtrar por categoría.
-        /// </summary>
         public async Task<List<(string Comentario, decimal Horas)>> ObtenerTodosComentariosConHorasAsync(
             int idEmpleado, DateTime desde, DateTime hasta)
         {
@@ -339,7 +314,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT ISNULL(d.CommentsNotes, ''), ISNULL(d.AmountInHours, 0)
+                SELECT IFNULL(d.CommentsNotes, ''), IFNULL(d.AmountInHours, 0)
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
@@ -349,7 +324,7 @@ namespace ProyectoExcel.Models.DAO
                   AND sv.Categoria != 'ON_CALL'
                   AND s.Validada = 1";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
@@ -361,10 +336,6 @@ namespace ProyectoExcel.Models.DAO
             return resultado;
         }
 
-        /// <summary>
-        /// Total de solicitudes validadas del trabajador que NO son guardias
-        /// Representa el total real de intervenciones/trabajos realizados.
-        /// </summary>
         public async Task<int> ObtenerTotalNoGuardiasAsync(int idEmpleado, DateTime desde, DateTime hasta)
         {
             using var conexion = _db.GetConnection();
@@ -381,17 +352,14 @@ namespace ProyectoExcel.Models.DAO
                   AND sv.Categoria != 'ON_CALL'
                   AND s.Validada = 1";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
 
-            return (int)await cmd.ExecuteScalarAsync();
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
         }
 
-        /// <summary>
-        /// Evolución mensual de todas las solicitudes validadas que NO son guardias.
-        /// </summary>
         public async Task<Dictionary<string, int>> ObtenerEvolucionMensualNoGuardiasAsync(
             int idEmpleado, DateTime desde, DateTime hasta)
         {
@@ -400,7 +368,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT FORMAT(d.FechaInicio, 'yyyy-MM') AS Mes, COUNT(*) AS Cantidad
+                SELECT DATE_FORMAT(d.FechaInicio, '%Y-%m') AS Mes, COUNT(*) AS Cantidad
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
@@ -409,10 +377,10 @@ namespace ProyectoExcel.Models.DAO
                   AND d.FechaInicio <= @hasta
                   AND sv.Categoria != 'ON_CALL'
                   AND s.Validada = 1
-                GROUP BY FORMAT(d.FechaInicio, 'yyyy-MM')
-                ORDER BY FORMAT(d.FechaInicio, 'yyyy-MM')";
+                GROUP BY DATE_FORMAT(d.FechaInicio, '%Y-%m')
+                ORDER BY DATE_FORMAT(d.FechaInicio, '%Y-%m')";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
@@ -432,34 +400,15 @@ namespace ProyectoExcel.Models.DAO
 
             var sql = @"
                 SELECT
-                    s.IdSolicitud,
-                    s.IdEmpleado,
-                    s.ManagerID,
-                    s.RequestType,
-                    s.IdSubtipo,
-                    sv.Codigo AS CodigoSubtipo,
-                    s.DateCreated,
-                    s.DateFirstSubmitted,
-                    s.DaysSinceFirstSubmission,
-                    s.IdCurrentRequestStatus,
-                    cre.Nombre AS CurrentRequestStatus,
-                    s.CurrentRequestStatusDate,
-                    s.CurrentRequestStatusDesc,
-                    s.Validada,
-                    e.NombreEmpleado,
-                    e.EmployeeEmail,
-                    e.CurrentEmployeePayrule,
-                    e.CurrentEmployeeAccrualProfile,
-                    m.ManagerName,
-                    m.ManagerEmail,
-                    d.IdDetalle,
-                    d.FechaInicio,
-                    d.FechaFin,
-                    d.HoraInicio,
-                    d.IdCodigoDePago,
-                    cp.Codigo AS CodigoDePago,
-                    d.AmountInHours,
-                    d.CommentsNotes
+                    s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.IdSubtipo,
+                    sv.Codigo AS CodigoSubtipo, s.DateCreated, s.DateFirstSubmitted,
+                    s.DaysSinceFirstSubmission, s.IdCurrentRequestStatus,
+                    cre.Nombre AS CurrentRequestStatus, s.CurrentRequestStatusDate,
+                    s.CurrentRequestStatusDesc, s.Validada,
+                    e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
+                    m.ManagerName, m.ManagerEmail,
+                    d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.IdCodigoDePago,
+                    cp.Codigo AS CodigoDePago, d.AmountInHours, d.CommentsNotes
                 FROM Solicitudes s
                 INNER JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
                 LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
@@ -471,7 +420,7 @@ namespace ProyectoExcel.Models.DAO
                   AND sv.Codigo = @subtipoVacaciones
                 ORDER BY e.NombreEmpleado, d.FechaInicio DESC, s.IdSolicitud DESC";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@subtipoVacaciones", subtipoVacaciones);
 
             using var reader = await cmd.ExecuteReaderAsync();
@@ -509,10 +458,10 @@ namespace ProyectoExcel.Models.DAO
                 INNER JOIN Managers m ON s.ManagerID = m.ManagerID
                 WHERE s.Validada = 1
                   AND m.ManagerName IS NOT NULL
-                  AND LTRIM(RTRIM(m.ManagerName)) <> ''
+                  AND TRIM(m.ManagerName) <> ''
                 ORDER BY s.IdEmpleado, m.ManagerName";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
@@ -540,34 +489,15 @@ namespace ProyectoExcel.Models.DAO
 
             var sql = @"
                 SELECT
-                    s.IdSolicitud,
-                    s.IdEmpleado,
-                    s.ManagerID,
-                    s.RequestType,
-                    s.IdSubtipo,
-                    sv.Codigo AS CodigoSubtipo,
-                    s.DateCreated,
-                    s.DateFirstSubmitted,
-                    s.DaysSinceFirstSubmission,
-                    s.IdCurrentRequestStatus,
-                    cre.Nombre AS CurrentRequestStatus,
-                    s.CurrentRequestStatusDate,
-                    s.CurrentRequestStatusDesc,
-                    s.Validada,
-                    e.NombreEmpleado,
-                    e.EmployeeEmail,
-                    e.CurrentEmployeePayrule,
-                    e.CurrentEmployeeAccrualProfile,
-                    m.ManagerName,
-                    m.ManagerEmail,
-                    d.IdDetalle,
-                    d.FechaInicio,
-                    d.FechaFin,
-                    d.HoraInicio,
-                    d.IdCodigoDePago,
-                    cp.Codigo AS CodigoDePago,
-                    d.AmountInHours,
-                    d.CommentsNotes
+                    s.IdSolicitud, s.IdEmpleado, s.ManagerID, s.RequestType, s.IdSubtipo,
+                    sv.Codigo AS CodigoSubtipo, s.DateCreated, s.DateFirstSubmitted,
+                    s.DaysSinceFirstSubmission, s.IdCurrentRequestStatus,
+                    cre.Nombre AS CurrentRequestStatus, s.CurrentRequestStatusDate,
+                    s.CurrentRequestStatusDesc, s.Validada,
+                    e.NombreEmpleado, e.EmployeeEmail, e.CurrentEmployeePayrule, e.CurrentEmployeeAccrualProfile,
+                    m.ManagerName, m.ManagerEmail,
+                    d.IdDetalle, d.FechaInicio, d.FechaFin, d.HoraInicio, d.IdCodigoDePago,
+                    cp.Codigo AS CodigoDePago, d.AmountInHours, d.CommentsNotes
                 FROM Solicitudes s
                 INNER JOIN Empleados e ON s.IdEmpleado = e.IdEmpleado
                 LEFT JOIN Managers m ON s.ManagerID = m.ManagerID
@@ -579,7 +509,7 @@ namespace ProyectoExcel.Models.DAO
                   AND s.IdEmpleado = @idEmpleado
                   AND sv.Codigo = @subtipoVacaciones";
 
-            using var cmd = new SqlCommand();
+            using var cmd = new MySqlCommand();
             cmd.Connection = conexion;
             cmd.Parameters.AddWithValue("@idEmpleado", idEmpleado);
             cmd.Parameters.AddWithValue("@subtipoVacaciones", subtipoVacaciones);
@@ -608,7 +538,7 @@ namespace ProyectoExcel.Models.DAO
             return solicitudes;
         }
 
-        private static Solicitud MapearSolicitudVacaciones(SqlDataReader reader)
+        private static Solicitud MapearSolicitudVacaciones(MySqlDataReader reader)
         {
             var ordIdSolicitud = reader.GetOrdinal("IdSolicitud");
             var ordIdEmpleado = reader.GetOrdinal("IdEmpleado");
@@ -697,13 +627,9 @@ namespace ProyectoExcel.Models.DAO
         }
 
         // =========================================================================
-        // REGION: Estadísticas por Empresa
+        // REGION: Estadisticas por Empresa
         // =========================================================================
 
-        /// <summary>
-        /// Total real de intervenciones (cualquier categoría != ON_CALL) que mencionan la empresa.
-        /// Equivalente a la lógica usada en la tabla de empleados asignados.
-        /// </summary>
         public async Task<int> ObtenerTotalIntervencionesEmpresaAsync(string empresa, DateTime desde, DateTime hasta)
         {
             using var conexion = _db.GetConnection();
@@ -718,20 +644,16 @@ namespace ProyectoExcel.Models.DAO
                   AND d.FechaInicio <= @hasta
                   AND sv.Categoria != 'ON_CALL'
                   AND s.Validada = 1
-                  AND d.CommentsNotes LIKE '%' + @empresa + '%'";
+                  AND d.CommentsNotes LIKE CONCAT('%', @empresa, '%')";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
             cmd.Parameters.AddWithValue("@empresa", empresa);
 
-            return (int)await cmd.ExecuteScalarAsync();
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
         }
 
-        /// <summary>
-        /// Evolución mensual de intervenciones reales (cualquier categoría != ON_CALL) que mencionan la empresa.
-        /// Equivalente a la lógica usada en la tabla de empleados asignados.
-        /// </summary>
         public async Task<Dictionary<string, int>> ObtenerEvolucionMensualIntervencionesEmpresaAsync(string empresa, DateTime desde, DateTime hasta)
         {
             var resultados = new Dictionary<string, int>();
@@ -739,7 +661,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT FORMAT(d.FechaInicio, 'yyyy-MM') AS Mes, COUNT(*) AS Cantidad
+                SELECT DATE_FORMAT(d.FechaInicio, '%Y-%m') AS Mes, COUNT(*) AS Cantidad
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
@@ -747,11 +669,11 @@ namespace ProyectoExcel.Models.DAO
                   AND d.FechaInicio <= @hasta
                   AND sv.Categoria != 'ON_CALL'
                   AND s.Validada = 1
-                  AND d.CommentsNotes LIKE '%' + @empresa + '%'
-                GROUP BY FORMAT(d.FechaInicio, 'yyyy-MM')
-                ORDER BY FORMAT(d.FechaInicio, 'yyyy-MM')";
+                  AND d.CommentsNotes LIKE CONCAT('%', @empresa, '%')
+                GROUP BY DATE_FORMAT(d.FechaInicio, '%Y-%m')
+                ORDER BY DATE_FORMAT(d.FechaInicio, '%Y-%m')";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
             cmd.Parameters.AddWithValue("@empresa", empresa);
@@ -763,9 +685,6 @@ namespace ProyectoExcel.Models.DAO
             return resultados;
         }
 
-        /// <summary>
-        /// Total de solicitudes validadas de una categoría cuyo comentario contiene el nombre de empresa.
-        /// </summary>
         public async Task<int> ObtenerTotalPorEmpresaYCategoriaAsync(string empresa, DateTime desde, DateTime hasta, string categoria)
         {
             using var conexion = _db.GetConnection();
@@ -780,15 +699,15 @@ namespace ProyectoExcel.Models.DAO
                   AND d.FechaInicio <= @hasta
                   AND sv.Categoria = @categoria
                   AND s.Validada = 1
-                  AND d.CommentsNotes LIKE '%' + @empresa + '%'";
+                  AND d.CommentsNotes LIKE CONCAT('%', @empresa, '%')";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
             cmd.Parameters.AddWithValue("@categoria", categoria);
             cmd.Parameters.AddWithValue("@empresa", empresa);
 
-            return (int)await cmd.ExecuteScalarAsync();
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
         }
 
         public async Task<decimal> ObtenerTotalHorasEmpresaAsync(string empresa, DateTime desde, DateTime hasta)
@@ -797,22 +716,22 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT ISNULL(SUM(d.AmountInHours), 0)
+                SELECT IFNULL(SUM(d.AmountInHours), 0)
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
                 WHERE d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
                   AND s.Validada = 1
-                  AND d.CommentsNotes LIKE '%' + @empresa + '%'";
+                  AND d.CommentsNotes LIKE CONCAT('%', @empresa, '%')";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
             cmd.Parameters.AddWithValue("@empresa", empresa);
 
             var result = await cmd.ExecuteScalarAsync();
-            return result != DBNull.Value ? Convert.ToDecimal(result) : 0m;
+            return result != null && result != DBNull.Value ? Convert.ToDecimal(result) : 0m;
         }
 
         public async Task<Dictionary<string, int>> ObtenerEvolucionMensualEmpresaAsync(string empresa, DateTime desde, DateTime hasta, string categoria)
@@ -822,7 +741,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT FORMAT(d.FechaInicio, 'yyyy-MM') AS Mes, COUNT(*) AS Cantidad
+                SELECT DATE_FORMAT(d.FechaInicio, '%Y-%m') AS Mes, COUNT(*) AS Cantidad
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
@@ -830,11 +749,11 @@ namespace ProyectoExcel.Models.DAO
                   AND d.FechaInicio <= @hasta
                   AND sv.Categoria = @categoria
                   AND s.Validada = 1
-                  AND d.CommentsNotes LIKE '%' + @empresa + '%'
-                GROUP BY FORMAT(d.FechaInicio, 'yyyy-MM')
-                ORDER BY FORMAT(d.FechaInicio, 'yyyy-MM')";
+                  AND d.CommentsNotes LIKE CONCAT('%', @empresa, '%')
+                GROUP BY DATE_FORMAT(d.FechaInicio, '%Y-%m')
+                ORDER BY DATE_FORMAT(d.FechaInicio, '%Y-%m')";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
             cmd.Parameters.AddWithValue("@categoria", categoria);
@@ -848,23 +767,19 @@ namespace ProyectoExcel.Models.DAO
             return resultados;
         }
 
-        /// <summary>
-        /// Trabajadores distintos que tienen solicitudes validadas mencionando la empresa.
-        /// </summary>
         public async Task<List<(int IdEmpleado, string Nombre, int Guardias, int Intervenciones, decimal Horas)>> ObtenerTrabajadoresPorEmpresaAsync(
             string empresa, DateTime desde, DateTime hasta)
         {
-            var resultado = new List<(int, string, int, decimal)>();
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
             var sql = @"
-                SELECT 
+                SELECT
                     e.IdEmpleado,
                     e.NombreEmpleado,
                     SUM(CASE WHEN sv.Categoria = 'ON_CALL' THEN 1 ELSE 0 END) AS Guardias,
                     SUM(CASE WHEN sv.Categoria != 'ON_CALL' THEN 1 ELSE 0 END) AS Intervenciones,
-                    ISNULL(SUM(d.AmountInHours), 0) AS Horas
+                    IFNULL(SUM(d.AmountInHours), 0) AS Horas
                 FROM Solicitudes s
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 INNER JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
@@ -872,11 +787,11 @@ namespace ProyectoExcel.Models.DAO
                 WHERE d.FechaInicio >= @desde
                   AND d.FechaInicio <= @hasta
                   AND s.Validada = 1
-                  AND d.CommentsNotes LIKE '%' + @empresa + '%'
+                  AND d.CommentsNotes LIKE CONCAT('%', @empresa, '%')
                 GROUP BY e.IdEmpleado, e.NombreEmpleado
                 ORDER BY e.NombreEmpleado";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@desde", desde);
             cmd.Parameters.AddWithValue("@hasta", hasta);
             cmd.Parameters.AddWithValue("@empresa", empresa);

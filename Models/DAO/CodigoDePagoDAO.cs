@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -21,7 +21,7 @@ namespace ProyectoExcel.Models.DAO
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
-            using var tx = (SqlTransaction)await conexion.BeginTransactionAsync();
+            using var tx = (MySqlTransaction)await conexion.BeginTransactionAsync();
             try { await InsertarListaAsync(codigos, conexion, tx); await tx.CommitAsync(); }
             catch { await tx.RollbackAsync(); throw; }
         }
@@ -31,19 +31,22 @@ namespace ProyectoExcel.Models.DAO
         /// que abarca varios DAO). Cada codigo se inserta solo si no existe; en
         /// ambos casos se devuelve el IdCodigoDePago al modelo.
         /// </summary>
-        public async Task InsertarListaAsync(List<CodigoDePago> codigos, SqlConnection conexion, SqlTransaction transaccion)
+        public async Task InsertarListaAsync(List<CodigoDePago> codigos, MySqlConnection conexion, MySqlTransaction transaccion)
         {
             foreach (var cp in codigos)
             {
+                // MySQL no tiene "IF NOT EXISTS ... INSERT". Patron equivalente:
+                // INSERT ... SELECT ... WHERE NOT EXISTS, luego SELECT por clave natural.
                 var sql = @"
-                    IF NOT EXISTS (SELECT 1 FROM CodigosDePago WHERE Codigo = @codigo)
-                        INSERT INTO CodigosDePago (Codigo) VALUES (@codigo);
+                    INSERT INTO CodigosDePago (Codigo)
+                    SELECT @codigo
+                    WHERE NOT EXISTS (SELECT 1 FROM CodigosDePago WHERE Codigo = @codigo);
                     SELECT IdCodigoDePago FROM CodigosDePago WHERE Codigo = @codigo;";
 
-                using var cmd = new SqlCommand(sql, conexion, transaccion);
+                using var cmd = new MySqlCommand(sql, conexion, transaccion);
                 cmd.Parameters.AddWithValue("@codigo", cp.Codigo);
 
-                cp.IdCodigoDePago = (int)await cmd.ExecuteScalarAsync();
+                cp.IdCodigoDePago = System.Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
             }
         }
 
@@ -57,7 +60,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = "SELECT IdCodigoDePago, Codigo FROM CodigosDePago ORDER BY Codigo";
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())

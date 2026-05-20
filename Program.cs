@@ -1,7 +1,3 @@
-
-
-using Azure.Extensions.AspNetCore.Configuration.Secrets;
-using Azure.Identity;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration.Json;
 using ProyectoExcel.Models.DAO;
@@ -12,12 +8,11 @@ var builder = WebApplication.CreateBuilder(args);
 // =========================================================
 // Forzar que appsettings.json sea la fuente unica de config local
 // =========================================================
-// Quitamos el provider de appsettings.Development.json para que la
-// connection string venga SIEMPRE de appsettings.json (committed),
-// independientemente de si hay o no un appsettings.Development.json
-// en el portatil del dev. Esto evita la situacion clasica "a mi me
-// funciona porque tengo la cadena en Development.json y no la del
-// resto del equipo".
+// En esta rama (Practicas_DXC_primer_año) usamos MySQL local, asi que NO
+// hay Key Vault ni Managed Identity. Toda la config viene del appsettings.json
+// committeado. Quitamos appsettings.Development.json del chain para que todos
+// los devs lean exactamente la misma connection string (evita el clasico
+// "a mi me funciona porque tengo otra cadena en Development.json").
 var devJsonSource = builder.Configuration.Sources
     .OfType<JsonConfigurationSource>()
     .FirstOrDefault(s => string.Equals(s.Path, "appsettings.Development.json",
@@ -26,64 +21,6 @@ if (devJsonSource != null)
 {
     builder.Configuration.Sources.Remove(devJsonSource);
     Console.WriteLine("[Config] Provider 'appsettings.Development.json' eliminado del chain. La connection string se lee de appsettings.json.");
-}
-
-// =========================================================
-// Azure Key Vault — OPCIONAL
-// =========================================================
-// Si KeyVault:Uri esta configurado se intenta cargar el Vault y los
-// secretos del Vault TIENEN PRIORIDAD sobre appsettings.json (porque
-// el provider del Vault se anade despues en el chain). Si esta vacio,
-// o si la autenticacion contra el Vault falla por cualquier motivo,
-// la app sigue arrancando con la connection string de appsettings.json.
-//
-// Esto da una matriz simple:
-//   - Dev local (KeyVault:Uri = "" en appsettings.json) -> usa appsettings.json
-//   - App Service prod con MI + rol "Key Vault Secrets User" -> usa Vault
-//   - App Service prod sin MI -> usa appsettings.json (se loguea warning)
-var keyVaultUri = builder.Configuration["KeyVault:Uri"];
-if (!string.IsNullOrWhiteSpace(keyVaultUri))
-{
-    try
-    {
-        // ClientSecretCredential si tenemos los 3 valores del App Registration,
-        // si no DefaultAzureCredential (Managed Identity / az login / etc.).
-        var kvTenantId     = builder.Configuration["KeyVault:TenantId"];
-        var kvClientId     = builder.Configuration["KeyVault:ClientId"];
-        var kvClientSecret = builder.Configuration["KeyVault:ClientSecret"];
-
-        Azure.Core.TokenCredential vaultCredential;
-        if (!string.IsNullOrWhiteSpace(kvTenantId)
-            && !string.IsNullOrWhiteSpace(kvClientId)
-            && !string.IsNullOrWhiteSpace(kvClientSecret))
-        {
-            vaultCredential = new ClientSecretCredential(kvTenantId, kvClientId, kvClientSecret);
-            Console.WriteLine($"[KeyVault] Auth: ClientSecretCredential (App Registration {kvClientId}).");
-        }
-        else
-        {
-            vaultCredential = new DefaultAzureCredential();
-            Console.WriteLine("[KeyVault] Auth: DefaultAzureCredential (Managed Identity / az login).");
-        }
-
-        builder.Configuration.AddAzureKeyVault(
-            new Uri(keyVaultUri),
-            vaultCredential,
-            new AzureKeyVaultConfigurationOptions
-            {
-                ReloadInterval = TimeSpan.FromMinutes(30)
-            });
-        Console.WriteLine($"[KeyVault] Secretos cargados desde '{keyVaultUri}'. Sobrescriben los de appsettings.json si coinciden.");
-    }
-    catch (Exception ex)
-    {
-        // Fallo del Vault NO debe tumbar la app: se sigue con appsettings.json.
-        Console.WriteLine($"[KeyVault] No se pudo cargar '{keyVaultUri}': {ex.GetType().Name}: {ex.Message}. La app continua con appsettings.json.");
-    }
-}
-else
-{
-    Console.WriteLine("[KeyVault] KeyVault:Uri vacio. La app usa solo la config de appsettings.json.");
 }
 
 // Add services to the container.
@@ -108,16 +45,15 @@ builder.Services.AddSession(options =>
     options.Cookie.IsEssential = true;
 });
 
-// La connection string viene de:
-//   1. Key Vault (si KeyVault:Uri esta configurado y la auth funciona)
-//   2. appsettings.json -> ConnectionStrings:DefaultConnection
-// El provider de appsettings.Development.json se elimino arriba para
-// garantizar que todos los devs lean la misma cadena committeada.
+// La connection string apunta a MySQL local (127.0.0.1:3306, BD validador_solicitud_db).
+// Se lee del appsettings.json committeado. Si quieres usar otra cadena en local
+// sin tocar el repo, exporta la env var:
+//   ConnectionStrings__DefaultConnection="Server=...;User Id=...;Password=...;Database=..."
+// y el sistema de Configuration de .NET la pisara automaticamente.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException(
         "ConnectionStrings:DefaultConnection no se encontro. " +
-        "Anadelo en appsettings.json o configura KeyVault:Uri con un Vault que " +
-        "contenga el secreto 'ConnectionStrings--DefaultConnection'.");
+        "Anadelo en appsettings.json o exporta la env var ConnectionStrings__DefaultConnection.");
 
 // Registrar la base de datos
 builder.Services.AddSingleton(new ProyectoExcel.Models.DAO.DbConnection(connectionString));

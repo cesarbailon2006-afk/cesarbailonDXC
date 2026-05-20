@@ -1,13 +1,14 @@
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Caching.Memory;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace ProyectoExcel.Models.DAO
 {
     /// <summary>
-    /// DAO para leer los Request Subtypes validos desde la tabla SubtiposValidos en Azure SQL.
+    /// DAO para leer los Request Subtypes validos desde la tabla SubtiposValidos en MySQL.
     /// Los datos se cachean en memoria durante 10 minutos para evitar roundtrips repetitivos.
     /// </summary>
     public class SubtipoValidoDAO
@@ -23,7 +24,6 @@ namespace ProyectoExcel.Models.DAO
         }
 
         // Obtiene todos los subtipos activos para mostrarlos en listas desplegables.
-
         public async Task<List<SubtipoValido>> ObtenerTodosAsync()
         {
             return await _cache.GetOrCreateAsync(CacheKeyTodos, async entry =>
@@ -35,7 +35,7 @@ namespace ProyectoExcel.Models.DAO
 
                 using var conexion = _db.GetConnection();
                 await conexion.OpenAsync();
-                using var cmd = new SqlCommand(sql, conexion);
+                using var cmd = new MySqlCommand(sql, conexion);
                 using var reader = await cmd.ExecuteReaderAsync();
 
                 while (await reader.ReadAsync())
@@ -58,31 +58,32 @@ namespace ProyectoExcel.Models.DAO
 
         // Inserta una lista de subtipos nuevos en la base de datos si no existen.
         // Retorna la lista actualizada con sus Ids generados por la BD.
-
         public async Task InsertarListaAsync(List<SubtipoValido> subtipos)
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
-            using var tx = (SqlTransaction)await conexion.BeginTransactionAsync();
+            using var tx = (MySqlTransaction)await conexion.BeginTransactionAsync();
             try { await InsertarListaAsync(subtipos, conexion, tx); await tx.CommitAsync(); }
             catch { await tx.RollbackAsync(); throw; }
         }
 
-        public async Task InsertarListaAsync(List<SubtipoValido> subtipos, SqlConnection conexion, SqlTransaction transaccion)
+        public async Task InsertarListaAsync(List<SubtipoValido> subtipos, MySqlConnection conexion, MySqlTransaction transaccion)
         {
             foreach (var subtipo in subtipos)
             {
+                // Patron MySQL: INSERT...SELECT WHERE NOT EXISTS, luego SELECT por Codigo
+                // para devolver el IdSubtipo (sea generado nuevo o pre-existente).
                 var sql = @"
-            IF NOT EXISTS (SELECT 1 FROM SubtiposValidos WHERE Codigo = @codigo)
-                INSERT INTO SubtiposValidos (Codigo, Activo, EsFestivo, EsFinDeSemana)
-                VALUES (@codigo, 1, 0, 0);
+            INSERT INTO SubtiposValidos (Codigo, Activo, EsFestivo, EsFinDeSemana)
+            SELECT @codigo, 1, 0, 0
+            WHERE NOT EXISTS (SELECT 1 FROM SubtiposValidos WHERE Codigo = @codigo);
 
             SELECT IdSubtipo FROM SubtiposValidos WHERE Codigo = @codigo;";
 
-                using var cmd = new SqlCommand(sql, conexion, transaccion);
+                using var cmd = new MySqlCommand(sql, conexion, transaccion);
                 cmd.Parameters.AddWithValue("@codigo", subtipo.Codigo);
 
-                subtipo.IdSubtipo = (int)await cmd.ExecuteScalarAsync();
+                subtipo.IdSubtipo = System.Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
             }
 
             // Invalidar cache tras insertar nuevos subtipos

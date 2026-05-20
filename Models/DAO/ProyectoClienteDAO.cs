@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Caching.Memory;
 using ProyectoExcel.Services;
 using System;
@@ -20,14 +20,14 @@ namespace ProyectoExcel.Models.DAO
 
     /// <summary>
     /// DAO de ProyectosCliente. Soporta lectura, alta/baja, edicion de nombre
-    /// y toggle de Activo. Pensado para la UI del arbol en Estadisticas >
-    /// Por Cliente.
+    /// y toggle de Activo.
     ///
-    /// Activo NO se usa todavia como gate de validacion (no hay evaluador
-    /// CMT-009 activo). Se persiste para cuando se quiera activar el
-    /// cross-check sin tener que volver a poblar la tabla.
-    ///
-    /// Cache: lista completa 10 min, invalidada en cualquier escritura.
+    /// Equivalencias SQL Server -> MySQL aplicadas:
+    ///   sys.tables                       -> information_schema.tables
+    ///   COL_LENGTH('dbo.X', 'col')       -> information_schema.columns
+    ///   OUTPUT INSERTED.X (en INSERT)    -> INSERT + SELECT LAST_INSERT_ID()
+    ///   OUTPUT INSERTED.X (en UPDATE)    -> UPDATE + SELECT separado
+    ///   CAST(NULL AS NVARCHAR(200))      -> CAST(NULL AS CHAR)
     /// </summary>
     public class ProyectoClienteDAO
     {
@@ -54,29 +54,26 @@ namespace ProyectoExcel.Models.DAO
                 await con.OpenAsync();
 
                 // Tabla puede no existir en entornos viejos.
-                using (var check = new SqlCommand(
-                    "SELECT 1 FROM sys.tables WHERE name = 'ProyectosCliente'", con))
+                using (var check = new MySqlCommand(
+                    "SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'ProyectosCliente'", con))
                 {
                     if (await check.ExecuteScalarAsync() == null) return lista;
                 }
 
                 var tieneIdEmpresa = await TieneColumnaIdEmpresaAsync(con);
-                var campoIdEmpresa = tieneIdEmpresa ? "pc.IdEmpresa" : "CAST(NULL AS INT) AS IdEmpresa";
-                var campoNombreEmpresa = tieneIdEmpresa ? "ev.NombreEmpresa" : "CAST(NULL AS NVARCHAR(200)) AS NombreEmpresa";
-                var joinEmpresa = tieneIdEmpresa ? "LEFT JOIN dbo.EmpresasValidas ev ON ev.IdEmpresa = pc.IdEmpresa" : string.Empty;
+                var campoIdEmpresa = tieneIdEmpresa ? "pc.IdEmpresa" : "CAST(NULL AS SIGNED) AS IdEmpresa";
+                var campoNombreEmpresa = tieneIdEmpresa ? "ev.NombreEmpresa" : "CAST(NULL AS CHAR) AS NombreEmpresa";
+                var joinEmpresa = tieneIdEmpresa ? "LEFT JOIN EmpresasValidas ev ON ev.IdEmpresa = pc.IdEmpresa" : string.Empty;
                 var sql = $@"
                     SELECT pc.IdProyecto, pc.CodigoCompleto, pc.IdPrefijo, {campoIdEmpresa}, {campoNombreEmpresa},
                            pc.NombreProyecto, pc.Activo, pc.FechaAlta
                     FROM ProyectosCliente pc
                     {joinEmpresa}
                     ORDER BY pc.CodigoCompleto;";
-                using var cmd = new SqlCommand(sql, con);
+                using var cmd = new MySqlCommand(sql, con);
                 using var reader = await cmd.ExecuteReaderAsync();
                 while (await reader.ReadAsync())
                 {
-                    // Defensivo: aunque el schema marca NOT NULL para CodigoCompleto/
-                    // Activo/FechaAlta, datos importados o restaurados de backup pueden
-                    // tener NULL. Evitamos SqlNullValueException con defaults sanos.
                     lista.Add(new ProyectoCliente
                     {
                         IdProyecto     = reader.GetInt32(0),
@@ -99,16 +96,16 @@ namespace ProyectoExcel.Models.DAO
             await con.OpenAsync();
 
             var tieneIdEmpresa = await TieneColumnaIdEmpresaAsync(con);
-            var campoIdEmpresa = tieneIdEmpresa ? "pc.IdEmpresa" : "CAST(NULL AS INT) AS IdEmpresa";
-            var campoNombreEmpresa = tieneIdEmpresa ? "ev.NombreEmpresa" : "CAST(NULL AS NVARCHAR(200)) AS NombreEmpresa";
-            var joinEmpresa = tieneIdEmpresa ? "LEFT JOIN dbo.EmpresasValidas ev ON ev.IdEmpresa = pc.IdEmpresa" : string.Empty;
+            var campoIdEmpresa = tieneIdEmpresa ? "pc.IdEmpresa" : "CAST(NULL AS SIGNED) AS IdEmpresa";
+            var campoNombreEmpresa = tieneIdEmpresa ? "ev.NombreEmpresa" : "CAST(NULL AS CHAR) AS NombreEmpresa";
+            var joinEmpresa = tieneIdEmpresa ? "LEFT JOIN EmpresasValidas ev ON ev.IdEmpresa = pc.IdEmpresa" : string.Empty;
             var sql = $@"
                 SELECT pc.IdProyecto, pc.CodigoCompleto, pc.IdPrefijo, {campoIdEmpresa}, {campoNombreEmpresa},
                        pc.NombreProyecto, pc.Activo, pc.FechaAlta
                 FROM ProyectosCliente pc
                 {joinEmpresa}
                 WHERE pc.IdProyecto = @Id;";
-            using var cmd = new SqlCommand(sql, con);
+            using var cmd = new MySqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@Id", id);
             using var reader = await cmd.ExecuteReaderAsync();
             if (!await reader.ReadAsync()) return null;
@@ -130,7 +127,7 @@ namespace ProyectoExcel.Models.DAO
             if (string.IsNullOrWhiteSpace(codigo)) return false;
             using var con = _db.GetConnection();
             await con.OpenAsync();
-            using var cmd = new SqlCommand(
+            using var cmd = new MySqlCommand(
                 "SELECT 1 FROM ProyectosCliente WHERE CodigoCompleto = @C", con);
             cmd.Parameters.AddWithValue("@C", codigo.Trim());
             return (await cmd.ExecuteScalarAsync()) != null;
@@ -144,16 +141,17 @@ namespace ProyectoExcel.Models.DAO
             using var con = _db.GetConnection();
             await con.OpenAsync();
             var tieneIdEmpresa = await TieneColumnaIdEmpresaAsync(con);
+            // MySQL: INSERT seguido de SELECT LAST_INSERT_ID() (no hay OUTPUT INSERTED).
             var sql = tieneIdEmpresa
                 ? @"
                 INSERT INTO ProyectosCliente (CodigoCompleto, IdPrefijo, IdEmpresa, NombreProyecto)
-                OUTPUT INSERTED.IdProyecto
-                VALUES (@C, @P, @E, @N);"
+                VALUES (@C, @P, @E, @N);
+                SELECT LAST_INSERT_ID();"
                 : @"
                 INSERT INTO ProyectosCliente (CodigoCompleto, IdPrefijo, NombreProyecto)
-                OUTPUT INSERTED.IdProyecto
-                VALUES (@C, @P, @N);";
-            using var cmd = new SqlCommand(sql, con);
+                VALUES (@C, @P, @N);
+                SELECT LAST_INSERT_ID();";
+            using var cmd = new MySqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@C", codigo.Trim());
             cmd.Parameters.AddWithValue("@P", (object?)idPrefijo ?? DBNull.Value);
             if (tieneIdEmpresa)
@@ -161,7 +159,7 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@N",
                 (object?)(string.IsNullOrWhiteSpace(nombreProyecto) ? null : nombreProyecto.Trim())
                 ?? DBNull.Value);
-            var nuevoId = (int)(await cmd.ExecuteScalarAsync())!;
+            var nuevoId = Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
             _cache.Remove(CacheKeyAll);
             _invalidator.InvalidateAll();
             return nuevoId;
@@ -171,7 +169,7 @@ namespace ProyectoExcel.Models.DAO
         {
             using var con = _db.GetConnection();
             await con.OpenAsync();
-            using var cmd = new SqlCommand(
+            using var cmd = new MySqlCommand(
                 "UPDATE ProyectosCliente SET NombreProyecto = @N WHERE IdProyecto = @Id", con);
             cmd.Parameters.AddWithValue("@N",
                 (object?)(string.IsNullOrWhiteSpace(nombreProyecto) ? null : nombreProyecto.Trim())
@@ -184,6 +182,7 @@ namespace ProyectoExcel.Models.DAO
 
         /// <summary>
         /// Alterna el flag Activo del proyecto. Devuelve el nuevo valor.
+        /// MySQL no tiene OUTPUT INSERTED en UPDATE; hacemos UPDATE seguido de SELECT.
         /// </summary>
         public async Task<bool> ToggleActivoAsync(int idProyecto)
         {
@@ -192,21 +191,22 @@ namespace ProyectoExcel.Models.DAO
             const string sql = @"
                 UPDATE ProyectosCliente
                 SET Activo = CASE WHEN Activo = 1 THEN 0 ELSE 1 END
-                OUTPUT INSERTED.Activo
-                WHERE IdProyecto = @Id;";
-            using var cmd = new SqlCommand(sql, con);
+                WHERE IdProyecto = @Id;
+                SELECT Activo FROM ProyectosCliente WHERE IdProyecto = @Id;";
+            using var cmd = new MySqlCommand(sql, con);
             cmd.Parameters.AddWithValue("@Id", idProyecto);
             var nuevo = await cmd.ExecuteScalarAsync();
             _cache.Remove(CacheKeyAll);
             _invalidator.InvalidateAll();
-            return nuevo is bool b ? b : Convert.ToBoolean(nuevo);
+            if (nuevo == null || nuevo == DBNull.Value) return false;
+            return Convert.ToBoolean(nuevo);
         }
 
         public async Task EliminarAsync(int idProyecto)
         {
             using var con = _db.GetConnection();
             await con.OpenAsync();
-            using var cmd = new SqlCommand(
+            using var cmd = new MySqlCommand(
                 "DELETE FROM ProyectosCliente WHERE IdProyecto = @Id", con);
             cmd.Parameters.AddWithValue("@Id", idProyecto);
             var filas = await cmd.ExecuteNonQueryAsync();
@@ -214,42 +214,15 @@ namespace ProyectoExcel.Models.DAO
             if (filas > 0) _invalidator.InvalidateAll();
         }
 
-        // Regex de codigo WBS. Captura:
-        //   1) pais letras  (ES / PT)        2) pais digit          (1)
-        //   3) rol digit    (1/7/8...)       4) prefijo alfa        (MAP/AC/BB...)
-        //   5) digito de proyecto opcional   (6/18/31...)
-        //   6) sufijo dotted                 (.01.04 / .01.07.01)
-        //
-        // El "-?" tras el rol digit absorbe la errata vista en el corpus:
-        // "ES1-1-MAP6.01.04" -> se normaliza a "ES1-1MAP6.01.04".
         private static readonly Regex RxCodigoWbs = new(
             @"\b([A-Z]{2})(\d)-(\d)-?([A-Z]+)(\d*)((?:\.\d+){1,4})\b",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        /// <summary>
-        /// Escanea una lista de comentarios (los CommentsNotes de DetalleSolicitud
-        /// para solicitudes validadas) y crea filas en ProyectosCliente para todos
-        /// los codigos WBS detectados cuyo prefijo alfa exista en PrefijosEmpresa.
-        ///
-        /// Comportamiento:
-        ///  - Codigos ya presentes se cuentan como YaExisten (no se sobreescribe).
-        ///  - Codigos cuyo prefijo alfa no esta en PrefijosEmpresa se devuelven en
-        ///    CodigosSinPrefijo (lista deduplicada) para que el admin decida si
-        ///    anadirlos manualmente o seedear el prefijo.
-        ///  - Normaliza la errata "ES1-1-MAP6..." -> "ES1-1MAP6...".
-        ///  - NombreProyecto siempre se inserta como NULL: el texto que rodea al
-        ///    codigo es muy variable y parsearlo daria mas falsos positivos que
-        ///    valor. El admin lo rellena despues por la UI.
-        ///
-        /// NO usa transaccion: cada INSERT es independiente para que un fallo
-        /// puntual (constraint, conexion) no haga rollback de los aciertos.
-        /// </summary>
         public async Task<ImportProyectosResultado> ImportarDesdeHistoricoAsync(
             IEnumerable<string> comentarios,
             IEnumerable<PrefijoEmpresa> prefijos,
             IReadOnlyDictionary<string, int>? idsEmpresaPorNombre = null)
         {
-            // Lookup (alpha+pais) -> IdPrefijo/IdEmpresa. Case-insensitive en ambas dimensiones.
             var lookup = new Dictionary<(string Alpha, string Pais), (int IdPrefijo, int? IdEmpresa)>();
             foreach (var p in prefijos)
             {
@@ -269,8 +242,7 @@ namespace ProyectoExcel.Models.DAO
                 }
             }
 
-            // Pasada 1: extraer codigos unicos y separar match-prefijo vs sin-prefijo.
-            var candidatos = new Dictionary<string, (int IdPrefijo, int? IdEmpresa)>(StringComparer.OrdinalIgnoreCase); // codigoNorm -> ids
+            var candidatos = new Dictionary<string, (int IdPrefijo, int? IdEmpresa)>(StringComparer.OrdinalIgnoreCase);
             var sinPrefijo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var raw in comentarios)
@@ -278,20 +250,17 @@ namespace ProyectoExcel.Models.DAO
                 if (string.IsNullOrWhiteSpace(raw)) continue;
                 foreach (Match m in RxCodigoWbs.Matches(raw))
                 {
-                    var pais       = m.Groups[1].Value.ToUpperInvariant(); // "ES"
-                    var paisDigit  = m.Groups[2].Value;                     // "1"
-                    var rolDigit   = m.Groups[3].Value;                     // "8"
-                    var alpha      = m.Groups[4].Value.ToUpperInvariant(); // "MAP"
-                    var projDigit  = m.Groups[5].Value;                     // "6" o ""
-                    var suffix     = m.Groups[6].Value;                     // ".01.04"
+                    var pais       = m.Groups[1].Value.ToUpperInvariant();
+                    var paisDigit  = m.Groups[2].Value;
+                    var rolDigit   = m.Groups[3].Value;
+                    var alpha      = m.Groups[4].Value.ToUpperInvariant();
+                    var projDigit  = m.Groups[5].Value;
+                    var suffix     = m.Groups[6].Value;
 
-                    // Reconstrucion normalizada (sin dash extra entre rolDigit y alpha).
                     var codigoNorm = $"{pais}{paisDigit}-{rolDigit}{alpha}{projDigit}{suffix}";
 
                     if (lookup.TryGetValue((alpha, pais), out var ids))
                     {
-                        // Si aparece dos veces con prefijos distintos (improbable),
-                        // se queda con el primero. Caso real no observado en el corpus.
                         if (!candidatos.ContainsKey(codigoNorm))
                             candidatos[codigoNorm] = ids;
                     }
@@ -302,7 +271,6 @@ namespace ProyectoExcel.Models.DAO
                 }
             }
 
-            // Pasada 2: insertar los nuevos.
             int importados = 0, yaExisten = 0;
             if (candidatos.Count > 0)
             {
@@ -312,7 +280,7 @@ namespace ProyectoExcel.Models.DAO
 
                 foreach (var (codigo, ids) in candidatos)
                 {
-                    using (var check = new SqlCommand(
+                    using (var check = new MySqlCommand(
                         "SELECT 1 FROM ProyectosCliente WHERE CodigoCompleto = @C", con))
                     {
                         check.Parameters.AddWithValue("@C", codigo);
@@ -322,7 +290,7 @@ namespace ProyectoExcel.Models.DAO
                     var insertSql = tieneIdEmpresa
                         ? "INSERT INTO ProyectosCliente (CodigoCompleto, IdPrefijo, IdEmpresa) VALUES (@C, @P, @E);"
                         : "INSERT INTO ProyectosCliente (CodigoCompleto, IdPrefijo) VALUES (@C, @P);";
-                    using var ins = new SqlCommand(insertSql, con);
+                    using var ins = new MySqlCommand(insertSql, con);
                     ins.Parameters.AddWithValue("@C", codigo);
                     ins.Parameters.AddWithValue("@P", ids.IdPrefijo);
                     if (tieneIdEmpresa)
@@ -344,10 +312,17 @@ namespace ProyectoExcel.Models.DAO
                 sinPrefijo.OrderBy(s => s).ToList());
         }
 
-        private static async Task<bool> TieneColumnaIdEmpresaAsync(SqlConnection con)
+        /// <summary>
+        /// Comprueba si la tabla ProyectosCliente tiene la columna IdEmpresa.
+        /// MySQL equivalente: information_schema.columns.
+        /// </summary>
+        private static async Task<bool> TieneColumnaIdEmpresaAsync(MySqlConnection con)
         {
-            using var cmd = new SqlCommand(
-                "SELECT COL_LENGTH('dbo.ProyectosCliente', 'IdEmpresa')", con);
+            using var cmd = new MySqlCommand(
+                @"SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = DATABASE()
+                    AND table_name = 'ProyectosCliente'
+                    AND column_name = 'IdEmpresa'", con);
             var result = await cmd.ExecuteScalarAsync();
             return result != null && result != DBNull.Value;
         }

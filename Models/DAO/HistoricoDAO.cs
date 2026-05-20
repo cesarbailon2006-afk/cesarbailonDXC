@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using ProyectoExcel.Models;
 using System;
 using System.Collections.Generic;
@@ -24,6 +24,7 @@ namespace ProyectoExcel.Models.DAO
         /// Devuelve todos los CommentsNotes DISTINTOS de solicitudes validadas
         /// (Validada = 1). Usado por el import de ProyectosCliente para escanear
         /// el corpus historico en busca de codigos WBS.
+        /// MySQL: LEN() -> CHAR_LENGTH().
         /// </summary>
         public async Task<List<string>> ObtenerComentariosValidadosDistintosAsync()
         {
@@ -36,8 +37,8 @@ namespace ProyectoExcel.Models.DAO
                 INNER JOIN DetalleSolicitud d ON s.IdSolicitud = d.IdSolicitud
                 WHERE s.Validada = 1
                   AND d.CommentsNotes IS NOT NULL
-                  AND LEN(d.CommentsNotes) > 0;";
-            using var cmd = new SqlCommand(sql, con);
+                  AND CHAR_LENGTH(d.CommentsNotes) > 0;";
+            using var cmd = new MySqlCommand(sql, con);
             using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
@@ -52,7 +53,7 @@ namespace ProyectoExcel.Models.DAO
 
         public async Task<List<HistoricoViewModel>> ObtenerHistoricoFiltradoAsync(
             string fecha_desde, string fecha_hasta, string trabajador,
-            string empresa, string manager, string request_subtype, // Parámetro actualizado
+            string empresa, string manager, string request_subtype,
             string horas_minimas, string horas_maximas)
         {
             var lista = new List<HistoricoViewModel>();
@@ -60,9 +61,8 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            // Consulta de SQL general adaptada a la normalización (Añadido SubtiposValidos)
             var sql = @"
-                SELECT 
+                SELECT
                     e.IdEmpleado,
                     e.NombreEmpleado,
                     e.EmployeeEmail,
@@ -71,15 +71,15 @@ namespace ProyectoExcel.Models.DAO
                     m.ManagerName,
                     m.ManagerEmail,
                     s.IdSolicitud,
-                    sv.Codigo AS RequestSubtype, -- Traemos el texto real del subtipo
+                    sv.Codigo AS RequestSubtype,
                     s.DateCreated,
                     s.DateFirstSubmitted,
-                    cre.Nombre AS CurrentRequestStatus, -- Traemos el texto real
+                    cre.Nombre AS CurrentRequestStatus,
                     s.CurrentRequestStatusDate,
                     s.Validada,
                     d.FechaInicio,
                     d.FechaFin,
-                    cp.Codigo AS CodigoDePago, -- Traemos el texto real
+                    cp.Codigo AS CodigoDePago,
                     d.AmountInHours,
                     d.CommentsNotes
                 FROM Solicitudes s
@@ -91,9 +91,8 @@ namespace ProyectoExcel.Models.DAO
                 LEFT JOIN SubtiposValidos sv ON s.IdSubtipo = sv.IdSubtipo
                 WHERE s.Validada = 1 ";
 
-            using var cmd = new SqlCommand();
+            using var cmd = new MySqlCommand();
 
-            // añadimos filtros
             if (!string.IsNullOrWhiteSpace(fecha_desde) && DateTime.TryParse(fecha_desde, out DateTime fDesde))
             {
                 sql += " AND d.FechaInicio >= @FechaDesde";
@@ -106,7 +105,6 @@ namespace ProyectoExcel.Models.DAO
             }
             if (!string.IsNullOrWhiteSpace(trabajador))
             {
-                // Como ahora es un desplegable con el nombre exacto, usamos "=" en lugar de "LIKE"
                 sql += " AND e.NombreEmpleado = @Trabajador";
                 cmd.Parameters.AddWithValue("@Trabajador", trabajador);
             }
@@ -117,14 +115,13 @@ namespace ProyectoExcel.Models.DAO
             }
             if (!string.IsNullOrWhiteSpace(manager))
             {
-                // El manager también viene de un desplegable, podrías usar "=" en lugar de "LIKE" también
                 sql += " AND m.ManagerName = @Manager";
                 cmd.Parameters.AddWithValue("@Manager", manager);
             }
-            if (!string.IsNullOrWhiteSpace(request_subtype)) // CORREGIDO: Usamos request_subtype
+            if (!string.IsNullOrWhiteSpace(request_subtype))
             {
-                sql += " AND sv.Codigo = @RequestSubtype"; // CORREGIDO: Nombre del parámetro adaptado (opcional, pero más limpio)
-                cmd.Parameters.AddWithValue("@RequestSubtype", request_subtype); // CORREGIDO: Variable correcta
+                sql += " AND sv.Codigo = @RequestSubtype";
+                cmd.Parameters.AddWithValue("@RequestSubtype", request_subtype);
             }
             if (!string.IsNullOrWhiteSpace(horas_minimas) && decimal.TryParse(horas_minimas, out decimal hMin))
             {
@@ -170,9 +167,6 @@ namespace ProyectoExcel.Models.DAO
 
                 lista.Add(new HistoricoViewModel
                 {
-                    // IDs y booleanos: protegidos con IsDBNull aunque deberian ser
-                    // NOT NULL en BD, por si la query los trae de un LEFT JOIN o
-                    // por filas viejas con datos sucios.
                     IdEmpleado = reader.IsDBNull(ordIdEmpleado) ? 0 : reader.GetInt32(ordIdEmpleado),
                     NombreEmpleado = reader.IsDBNull(ordNombreEmpleado) ? "" : reader.GetString(ordNombreEmpleado),
                     EmployeeEmail = reader.IsDBNull(ordEmployeeEmail) ? "" : reader.GetString(ordEmployeeEmail),
@@ -186,8 +180,6 @@ namespace ProyectoExcel.Models.DAO
 
                     Validada = !reader.IsDBNull(ordValidada) && reader.GetBoolean(ordValidada),
                     DateCreated = reader.IsDBNull(ordDateCreated) ? null : reader.GetDateTime(ordDateCreated),
-                    // Fechas no-nullables en el modelo: fallback a DateTime.MinValue (default)
-                    // si en BD vienen NULL. Evita SqlNullValueException en GetDateTime.
                     DateFirstSubmitted = reader.IsDBNull(ordDateFirstSubmitted) ? default : reader.GetDateTime(ordDateFirstSubmitted),
 
                     CurrentRequestStatus = reader.IsDBNull(ordCurrentRequestStatus) ? "" : reader.GetString(ordCurrentRequestStatus),

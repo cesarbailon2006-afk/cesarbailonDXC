@@ -1,5 +1,5 @@
 ﻿using ClosedXML.Excel;
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using ProyectoExcel.Models.DAO;
 using System;
 using System.Collections.Generic;
@@ -54,7 +54,7 @@ namespace ProyectoExcel.Services
         }
 
         //añade los datos a la tabla
-        private async Task LlenarFilasAsync(IXLWorksheet worksheet, SqlDataReader reader)
+        private async Task LlenarFilasAsync(IXLWorksheet worksheet, MySqlDataReader reader)
         {
             int fila = 2;
             while (await reader.ReadAsync())
@@ -155,7 +155,7 @@ namespace ProyectoExcel.Services
             //coge el sql del auxiliar + el where
             var sql = GetSqlBase() + $" WHERE s.IdSolicitud IN ({idsString}) ORDER BY s.IdSolicitud";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             await LlenarFilasAsync(worksheet, reader);
@@ -173,7 +173,7 @@ namespace ProyectoExcel.Services
 
             // Exporta TODO sin filtros
             var sql = GetSqlBase() + " ORDER BY s.IdSolicitud";
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             using var workbook = new XLWorkbook();
@@ -212,7 +212,7 @@ namespace ProyectoExcel.Services
             var idsString = string.Join(",", idsValidas);
             var sql = GetSqlBase() + $" WHERE s.IdSolicitud IN ({idsString}) ORDER BY s.IdSolicitud";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             await LlenarFilasAsync(worksheet, reader);
@@ -246,7 +246,7 @@ namespace ProyectoExcel.Services
             var idsString = string.Join(",", idsConErrores);
             var sql = GetSqlBase() + $" WHERE s.IdSolicitud IN ({idsString}) ORDER BY s.IdSolicitud";
 
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
 
             await LlenarFilasAsync(worksheet, reader);

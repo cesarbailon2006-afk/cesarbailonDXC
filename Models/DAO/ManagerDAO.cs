@@ -1,4 +1,4 @@
-﻿using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using ProyectoExcel.Models;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -6,9 +6,9 @@ using System.Threading.Tasks;
 namespace ProyectoExcel.Models.DAO
 {
     /// <summary>
-    /// DAO de la tabla Managers. Lecturas por id/email (clave para resolver
-    /// la identidad del usuario logueado en el flujo OIDC) y carga masiva
-    /// idempotente desde Excel/import.
+    /// DAO de la tabla Managers. Lecturas por id/email + carga masiva idempotente
+    /// desde Excel/import. En esta rama (Practicas_DXC_primer_año) no se usa el
+    /// flujo OIDC, asi que ObtenerPorEmailAsync sirve para resolucion manual.
     /// </summary>
     public class ManagerDAO
     {
@@ -29,7 +29,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = "SELECT ManagerID, ManagerName, ManagerEmail FROM Managers ORDER BY ManagerName";
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
@@ -52,7 +52,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = "SELECT ManagerID, ManagerName, ManagerEmail FROM Managers WHERE ManagerID = @id";
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@id", id);
             using var reader = await cmd.ExecuteReaderAsync();
             if (await reader.ReadAsync())
@@ -68,10 +68,7 @@ namespace ProyectoExcel.Models.DAO
         }
 
         /// <summary>
-        /// Busca un manager por su email corporativo. Lo usa Program.cs en
-        /// OnTokenValidated para resolver la identidad del usuario tras el
-        /// login OIDC con Azure AD. Devuelve null si el email no esta dado
-        /// de alta como manager.
+        /// Busca un manager por su email corporativo. Devuelve null si no existe.
         /// </summary>
         public async Task<Manager?> ObtenerPorEmailAsync(string email)
         {
@@ -79,7 +76,7 @@ namespace ProyectoExcel.Models.DAO
             await conexion.OpenAsync();
 
             var sql = "SELECT ManagerID, ManagerName, ManagerEmail FROM Managers WHERE ManagerEmail = @email";
-            using var cmd = new SqlCommand(sql, conexion);
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@email", email);
             using var reader = await cmd.ExecuteReaderAsync();
             if (await reader.ReadAsync())
@@ -102,7 +99,7 @@ namespace ProyectoExcel.Models.DAO
         {
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
-            using var tx = (SqlTransaction)await conexion.BeginTransactionAsync();
+            using var tx = (MySqlTransaction)await conexion.BeginTransactionAsync();
             try { await InsertarListaAsync(managers, conexion, tx); await tx.CommitAsync(); }
             catch { await tx.RollbackAsync(); throw; }
         }
@@ -110,13 +107,14 @@ namespace ProyectoExcel.Models.DAO
         /// <summary>
         /// Variante que se enrola en una transaccion externa, para usar dentro
         /// del flujo de carga masiva desde Excel (varios DAO compartiendo tx).
+        /// ManagerID es la PK, asi que INSERT IGNORE descarta duplicados.
         /// </summary>
-        public async Task InsertarListaAsync(List<Manager> managers, SqlConnection conexion, SqlTransaction transaccion)
+        public async Task InsertarListaAsync(List<Manager> managers, MySqlConnection conexion, MySqlTransaction transaccion)
         {
             foreach (var m in managers)
             {
-                var sql = "IF NOT EXISTS (SELECT 1 FROM Managers WHERE ManagerID = @id) INSERT INTO Managers (ManagerID, ManagerName, ManagerEmail) VALUES (@id, @nombre, @email)";
-                using var cmd = new SqlCommand(sql, conexion, transaccion);
+                var sql = "INSERT IGNORE INTO Managers (ManagerID, ManagerName, ManagerEmail) VALUES (@id, @nombre, @email)";
+                using var cmd = new MySqlCommand(sql, conexion, transaccion);
                 cmd.Parameters.AddWithValue("@id", m.ManagerID);
                 cmd.Parameters.AddWithValue("@nombre", m.ManagerName);
                 cmd.Parameters.AddWithValue("@email", m.ManagerEmail);

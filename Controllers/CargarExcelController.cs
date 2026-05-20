@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using ProyectoExcel.Models.DAO;
 using ProyectoExcel.Filters;
 using ProyectoExcel.Services;
@@ -84,7 +84,7 @@ namespace ProyectoExcel.Controllers
                 // Guardar todo en una sola transaccion para consistencia y rendimiento
                 using var conexion = _db.GetConnection();
                 await conexion.OpenAsync();
-                using var transaccion = (SqlTransaction)await conexion.BeginTransactionAsync();
+                using var transaccion = (MySqlTransaction)await conexion.BeginTransactionAsync();
 
                 try
                 {

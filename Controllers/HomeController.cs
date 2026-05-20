@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using ProyectoExcel.Filters;
 using ProyectoExcel.Models;
 using ProyectoExcel.Models.DAO;
@@ -54,15 +54,16 @@ namespace ProyectoExcel.Controllers
                 await conn.OpenAsync();
 
                 // Una sola query agrupada para evitar latencia de ida y vuelta.
+                // MySQL: DATEADD(HOUR, -24, SYSUTCDATETIME()) -> DATE_SUB(UTC_TIMESTAMP(), INTERVAL 24 HOUR).
                 const string sql = @"
                     SELECT
                         (SELECT COUNT(*) FROM Solicitudes) AS TotalSolicitudes,
                         (SELECT COUNT(*) FROM Solicitudes WHERE Validada = 1) AS SolicitudesValidadas,
                         (SELECT COUNT(*) FROM Empleados) AS TotalEmpleados,
                         (SELECT COUNT(*) FROM Managers) AS TotalManagers,
-                        (SELECT COUNT(*) FROM ReglasAuditoria WHERE FechaAccion >= DATEADD(HOUR, -24, SYSUTCDATETIME())) AS AuditoriaUltimas24h";
+                        (SELECT COUNT(*) FROM ReglasAuditoria WHERE FechaAccion >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 24 HOUR)) AS AuditoriaUltimas24h";
 
-                using var cmd = new SqlCommand(sql, conn);
+                using var cmd = new MySqlCommand(sql, conn);
                 using var reader = await cmd.ExecuteReaderAsync();
                 if (await reader.ReadAsync())
                 {

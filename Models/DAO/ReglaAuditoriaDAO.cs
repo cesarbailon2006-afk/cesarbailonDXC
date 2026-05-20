@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 
 namespace ProyectoExcel.Models.DAO;
 
@@ -37,7 +37,7 @@ public class ReglaAuditoriaDAO
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
 
-        using var cmd = new SqlCommand(sql, connection);
+        using var cmd = new MySqlCommand(sql, connection);
         cmd.Parameters.AddWithValue("@TablaRegla", tablaRegla);
         cmd.Parameters.AddWithValue("@IdReglaOrigen", (object?)idReglaOrigen ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@Codigo", (object?)codigo ?? DBNull.Value);
@@ -54,14 +54,14 @@ public class ReglaAuditoriaDAO
     /// <summary>
     /// Devuelve las ultimas N entradas de auditoria, opcionalmente filtradas
     /// por tabla. Se usa para mostrar un historial en la UI.
+    /// MySQL usa LIMIT en lugar del TOP (N) de SQL Server.
     /// </summary>
     public async Task<List<ReglaAuditoria>> ObtenerRecientesAsync(int limite = 100, string? tablaRegla = null)
     {
         var lista = new List<ReglaAuditoria>();
 
         var sql = @"
-            SELECT TOP (@Limite)
-                   IdAuditoria, TablaRegla, IdReglaOrigen, Codigo, Accion,
+            SELECT IdAuditoria, TablaRegla, IdReglaOrigen, Codigo, Accion,
                    ManagerID, ManagerName, ValoresAntes, ValoresDespues, FechaAccion,
                    RazonCambio
             FROM ReglasAuditoria";
@@ -69,12 +69,12 @@ public class ReglaAuditoriaDAO
         if (!string.IsNullOrWhiteSpace(tablaRegla))
             sql += " WHERE TablaRegla = @TablaRegla";
 
-        sql += " ORDER BY FechaAccion DESC";
+        sql += " ORDER BY FechaAccion DESC LIMIT @Limite";
 
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
 
-        using var cmd = new SqlCommand(sql, connection);
+        using var cmd = new MySqlCommand(sql, connection);
         cmd.Parameters.AddWithValue("@Limite", limite);
         if (!string.IsNullOrWhiteSpace(tablaRegla))
             cmd.Parameters.AddWithValue("@TablaRegla", tablaRegla);

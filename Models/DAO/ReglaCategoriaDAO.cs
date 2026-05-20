@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using ProyectoExcel.Services;
@@ -15,8 +15,6 @@ public class ReglaCategoriaDAO
     private readonly ILogger<ReglaCategoriaDAO> _logger;
     private readonly CacheInvalidator _invalidator;
     private const string CacheKey = "reglas_categoria_all";
-
-    // Prefijo usado por Validador_solicitud para el cache por categoria.
     private const string CacheKeyValidadorPrefijo = "ReglasCat_";
 
     public ReglaCategoriaDAO(DbConnection db, IMemoryCache cache, ILogger<ReglaCategoriaDAO> logger, CacheInvalidator invalidator)
@@ -27,10 +25,6 @@ public class ReglaCategoriaDAO
         _invalidator = invalidator;
     }
 
-    /// <summary>
-    /// Devuelve las reglas activas para una categoria concreta, cacheadas.
-    /// Es la entrada caliente del validador para reglas de tipo CATEGORIA.
-    /// </summary>
     public async Task<List<ReglaCategoria>> ObtenerReglasPorCategoriaAsync(string categoria)
     {
         var todas = await ObtenerTodasActivasAsync();
@@ -52,7 +46,7 @@ public class ReglaCategoriaDAO
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
 
-        using var cmd = new SqlCommand(query, connection);
+        using var cmd = new MySqlCommand(query, connection);
         using var reader = await cmd.ExecuteReaderAsync();
 
         while (await reader.ReadAsync())
@@ -72,7 +66,7 @@ public class ReglaCategoriaDAO
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
 
-        using var cmd = new SqlCommand(query, connection);
+        using var cmd = new MySqlCommand(query, connection);
         cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
         using var reader = await cmd.ExecuteReaderAsync();
@@ -81,25 +75,26 @@ public class ReglaCategoriaDAO
 
     public async Task<int> CrearAsync(ReglaCategoria regla)
     {
+        // MySQL: OUTPUT INSERTED.X -> SELECT LAST_INSERT_ID(); ISNULL -> IFNULL.
         const string sql = AuditContextMarker.SetSql + @"
             INSERT INTO ReglasCategoria
                 (Codigo, Categoria, TipoValidacion, Severidad, Descripcion,
                  Parametro1, Parametro2, AplicaATurno, Activa, Orden)
-            OUTPUT INSERTED.IdReglaCategoria
             VALUES
                 (@Codigo, @Categoria, @TipoValidacion, @Severidad, @Descripcion,
                  @Parametro1, @Parametro2, @AplicaATurno, @Activa,
                  CASE WHEN @Orden = 0
-                      THEN ISNULL((SELECT MAX(Orden) FROM ReglasCategoria WHERE Categoria = @Categoria), 0) + 1
-                      ELSE @Orden END);";
+                      THEN IFNULL((SELECT MAX(Orden) FROM (SELECT Orden FROM ReglasCategoria WHERE Categoria = @Categoria) AS t), 0) + 1
+                      ELSE @Orden END);
+            SELECT LAST_INSERT_ID();";
 
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
 
-        using var cmd = new SqlCommand(sql, connection);
+        using var cmd = new MySqlCommand(sql, connection);
         AnadirParametros(cmd, regla);
 
-        var idGenerado = (int)(await cmd.ExecuteScalarAsync() ?? 0);
+        var idGenerado = Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
         InvalidarCache(regla.Categoria);
         return idGenerado;
     }
@@ -114,7 +109,7 @@ public class ReglaCategoriaDAO
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
 
-        using var cmd = new SqlCommand(sql, connection);
+        using var cmd = new MySqlCommand(sql, connection);
         cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
         var filas = await cmd.ExecuteNonQueryAsync();
@@ -138,11 +133,6 @@ public class ReglaCategoriaDAO
             idRegla, categoria);
     }
 
-    /// <summary>
-    /// Actualiza la descripcion de una regla por categoria. Tras el UPDATE,
-    /// invalida los caches para que las siguientes validaciones de solicitud
-    /// muestren el texto nuevo en sus <c>ValidationError</c>.
-    /// </summary>
     public async Task<bool> ActualizarDescripcionAsync(int idRegla, string descripcion, string categoria)
     {
         return await EjecutarActualizacionAsync(
@@ -161,7 +151,7 @@ public class ReglaCategoriaDAO
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
 
-        using var cmd = new SqlCommand(query, connection);
+        using var cmd = new MySqlCommand(query, connection);
         cmd.Parameters.AddWithValue("@P1",
             string.IsNullOrWhiteSpace(parametro1) ? DBNull.Value : parametro1);
         cmd.Parameters.AddWithValue("@P2",
@@ -179,7 +169,7 @@ public class ReglaCategoriaDAO
 
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
-        using var tx = (SqlTransaction)await connection.BeginTransactionAsync();
+        using var tx = (MySqlTransaction)await connection.BeginTransactionAsync();
 
         var filas = 0;
         try
@@ -187,7 +177,7 @@ public class ReglaCategoriaDAO
             const string sql = AuditContextMarker.SetSql + "UPDATE ReglasCategoria SET Orden = @Orden WHERE IdReglaCategoria = @IdRegla";
             foreach (var (id, orden) in nuevosOrdenes)
             {
-                using var cmd = new SqlCommand(sql, connection, tx);
+                using var cmd = new MySqlCommand(sql, connection, tx);
                 cmd.Parameters.AddWithValue("@Orden", orden);
                 cmd.Parameters.AddWithValue("@IdRegla", id);
                 filas += await cmd.ExecuteNonQueryAsync();
@@ -213,7 +203,7 @@ public class ReglaCategoriaDAO
         using var connection = _db.GetConnection();
         await connection.OpenAsync();
 
-        using var cmd = new SqlCommand(sql, connection);
+        using var cmd = new MySqlCommand(sql, connection);
         foreach (var (nombre, valor) in parametros)
             cmd.Parameters.AddWithValue(nombre, valor);
         cmd.Parameters.AddWithValue("@IdRegla", idRegla);
@@ -228,8 +218,6 @@ public class ReglaCategoriaDAO
         _cache.Remove(CacheKey);
         if (!string.IsNullOrWhiteSpace(categoria))
             _cache.Remove($"{CacheKeyValidadorPrefijo}{categoria}");
-        // Token global por si hay otras categorias cacheadas en paralelo o
-        // si el evento dispara invalidacion en cascada (descripcion comun).
         _invalidator.InvalidateAll();
     }
 
@@ -252,7 +240,7 @@ public class ReglaCategoriaDAO
             using var connection = _db.GetConnection();
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(query, connection);
+            using var cmd = new MySqlCommand(query, connection);
             using var reader = await cmd.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())
@@ -262,7 +250,7 @@ public class ReglaCategoriaDAO
         }) ?? new List<ReglaCategoria>();
     }
 
-    private static void AnadirParametros(SqlCommand cmd, ReglaCategoria r)
+    private static void AnadirParametros(MySqlCommand cmd, ReglaCategoria r)
     {
         cmd.Parameters.AddWithValue("@Codigo", r.Codigo ?? string.Empty);
         cmd.Parameters.AddWithValue("@Categoria", r.Categoria ?? string.Empty);
@@ -279,7 +267,7 @@ public class ReglaCategoriaDAO
         cmd.Parameters.AddWithValue("@Orden", r.Orden);
     }
 
-    private static ReglaCategoria Mapear(SqlDataReader reader)
+    private static ReglaCategoria Mapear(MySqlDataReader reader)
     {
         return new ReglaCategoria
         {

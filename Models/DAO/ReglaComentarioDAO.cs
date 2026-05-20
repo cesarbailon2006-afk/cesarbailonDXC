@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using ProyectoExcel.Models;
@@ -43,12 +43,11 @@ namespace ProyectoExcel.Models.DAO
                 using var conexion = _db.GetConnection();
                 await conexion.OpenAsync();
 
-                // Añadida columna categoria
                 var sql = @"SELECT IdReglaComentario, Codigo, Campo, Tabla, Severidad,
                                    Descripcion, TipoValidacion, Parametro1, Parametro2, Activa, Orden, categoria
                             FROM ReglasComentario WHERE Activa = 1 ORDER BY Orden";
 
-                using var cmd = new SqlCommand(sql, conexion);
+                using var cmd = new MySqlCommand(sql, conexion);
                 using var reader = await cmd.ExecuteReaderAsync();
 
                 while (await reader.ReadAsync())
@@ -62,7 +61,6 @@ namespace ProyectoExcel.Models.DAO
         {
             var reglas = new List<ReglaComentario>();
 
-            // Añadida columna categoria
             const string query = @"
             SELECT IdReglaComentario, Codigo, Campo, Tabla, Severidad, Descripcion,
                    TipoValidacion, Parametro1, Parametro2, Activa, Orden, categoria
@@ -72,7 +70,7 @@ namespace ProyectoExcel.Models.DAO
             using var connection = _db.GetConnection();
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(query, connection);
+            using var cmd = new MySqlCommand(query, connection);
             using var reader = await cmd.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())
@@ -83,7 +81,6 @@ namespace ProyectoExcel.Models.DAO
 
         public async Task<ReglaComentario?> ObtenerPorIdAsync(int idRegla)
         {
-            // Añadida columna categoria
             const string query = @"
             SELECT IdReglaComentario, Codigo, Campo, Tabla, Severidad, Descripcion,
                    TipoValidacion, Parametro1, Parametro2, Activa, Orden, categoria
@@ -93,7 +90,7 @@ namespace ProyectoExcel.Models.DAO
             using var connection = _db.GetConnection();
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(query, connection);
+            using var cmd = new MySqlCommand(query, connection);
             cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
             using var reader = await cmd.ExecuteReaderAsync();
@@ -102,24 +99,24 @@ namespace ProyectoExcel.Models.DAO
 
         public async Task<int> CrearAsync(ReglaComentario regla)
         {
-            // Añadida categoria al INSERT
+            // MySQL: OUTPUT INSERTED.X -> SELECT LAST_INSERT_ID(); ISNULL -> IFNULL.
             const string sql = AuditContextMarker.SetSql + @"
             INSERT INTO ReglasComentario
                 (Codigo, Campo, Tabla, Severidad, Descripcion, TipoValidacion,
                  Parametro1, Parametro2, Activa, Orden, categoria)
-            OUTPUT INSERTED.IdReglaComentario
             VALUES
                 (@Codigo, @Campo, @Tabla, @Severidad, @Descripcion, @TipoValidacion,
                  @Parametro1, @Parametro2, @Activa,
                  CASE WHEN @Orden = 0
-                      THEN ISNULL((SELECT MAX(Orden) FROM ReglasComentario), 0) + 1
+                      THEN IFNULL((SELECT MAX(Orden) FROM (SELECT Orden FROM ReglasComentario) AS t), 0) + 1
                       ELSE @Orden END,
-                 @categoria);";
+                 @categoria);
+            SELECT LAST_INSERT_ID();";
 
             using var connection = _db.GetConnection();
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(sql, connection);
+            using var cmd = new MySqlCommand(sql, connection);
             cmd.Parameters.AddWithValue("@Codigo", regla.Codigo ?? string.Empty);
             cmd.Parameters.AddWithValue("@Campo", regla.Campo ?? string.Empty);
             cmd.Parameters.AddWithValue("@Tabla", regla.Tabla ?? string.Empty);
@@ -132,12 +129,10 @@ namespace ProyectoExcel.Models.DAO
             cmd.Parameters.AddWithValue("@Orden", regla.Orden);
             cmd.Parameters.AddWithValue("@categoria", string.IsNullOrWhiteSpace(regla.categoria) ? DBNull.Value : (object)regla.categoria);
 
-            var idGenerado = (int)(await cmd.ExecuteScalarAsync() ?? 0);
+            var idGenerado = Convert.ToInt32(await cmd.ExecuteScalarAsync() ?? 0);
             if (idGenerado > 0) _invalidator.InvalidateAll();
             return idGenerado;
         }
-
-       
 
         public async Task<ReglaComentario?> EliminarAsync(int idRegla)
         {
@@ -149,7 +144,7 @@ namespace ProyectoExcel.Models.DAO
             using var connection = _db.GetConnection();
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(sql, connection);
+            using var cmd = new MySqlCommand(sql, connection);
             cmd.Parameters.AddWithValue("@IdRegla", idRegla);
 
             var filas = await cmd.ExecuteNonQueryAsync();
@@ -162,7 +157,7 @@ namespace ProyectoExcel.Models.DAO
             const string sql = AuditContextMarker.SetSql + "UPDATE ReglasComentario SET Activa = @Activa WHERE IdReglaComentario = @IdRegla";
             using var connection = _db.GetConnection();
             await connection.OpenAsync();
-            using var cmd = new SqlCommand(sql, connection);
+            using var cmd = new MySqlCommand(sql, connection);
             cmd.Parameters.AddWithValue("@Activa", activa);
             cmd.Parameters.AddWithValue("@IdRegla", idRegla);
             var filas = await cmd.ExecuteNonQueryAsync();
@@ -175,7 +170,7 @@ namespace ProyectoExcel.Models.DAO
             const string sql = AuditContextMarker.SetSql + "UPDATE ReglasComentario SET Severidad = @Severidad WHERE IdReglaComentario = @IdRegla";
             using var connection = _db.GetConnection();
             await connection.OpenAsync();
-            using var cmd = new SqlCommand(sql, connection);
+            using var cmd = new MySqlCommand(sql, connection);
             cmd.Parameters.AddWithValue("@Severidad", severidad);
             cmd.Parameters.AddWithValue("@IdRegla", idRegla);
             var filas = await cmd.ExecuteNonQueryAsync();
@@ -188,7 +183,7 @@ namespace ProyectoExcel.Models.DAO
             const string sql = AuditContextMarker.SetSql + "UPDATE ReglasComentario SET Descripcion = @Descripcion WHERE IdReglaComentario = @IdRegla";
             using var connection = _db.GetConnection();
             await connection.OpenAsync();
-            using var cmd = new SqlCommand(sql, connection);
+            using var cmd = new MySqlCommand(sql, connection);
             cmd.Parameters.AddWithValue("@Descripcion", descripcion);
             cmd.Parameters.AddWithValue("@IdRegla", idRegla);
             var filas = await cmd.ExecuteNonQueryAsync();
@@ -200,7 +195,7 @@ namespace ProyectoExcel.Models.DAO
         {
             const string sql = AuditContextMarker.SetSql + @"
     UPDATE ReglasComentario
-    SET Parametro1 = @P1, 
+    SET Parametro1 = @P1,
         Parametro2 = @P2,
         Categoria = @Cat
     WHERE IdReglaComentario = @IdRegla";
@@ -208,7 +203,7 @@ namespace ProyectoExcel.Models.DAO
             using var connection = _db.GetConnection();
             await connection.OpenAsync();
 
-            using var cmd = new SqlCommand(sql, connection);
+            using var cmd = new MySqlCommand(sql, connection);
             cmd.Parameters.AddWithValue("@P1", string.IsNullOrWhiteSpace(parametro1) ? DBNull.Value : (object)parametro1);
             cmd.Parameters.AddWithValue("@P2", string.IsNullOrWhiteSpace(parametro2) ? DBNull.Value : (object)parametro2);
             cmd.Parameters.AddWithValue("@Cat", string.IsNullOrWhiteSpace(categoria) ? DBNull.Value : (object)categoria);
@@ -219,7 +214,7 @@ namespace ProyectoExcel.Models.DAO
             return filas > 0;
         }
 
-        private static ReglaComentario Mapear(SqlDataReader reader)
+        private static ReglaComentario Mapear(MySqlDataReader reader)
         {
             return new ReglaComentario
             {
@@ -234,7 +229,7 @@ namespace ProyectoExcel.Models.DAO
                 Parametro2 = reader.IsDBNull(8) ? null : reader.GetString(8),
                 Activa = reader.GetBoolean(9),
                 Orden = reader.GetInt32(10),
-                categoria = reader.IsDBNull(11) ? null : reader.GetString(11) // Mapeo de categoria
+                categoria = reader.IsDBNull(11) ? null : reader.GetString(11)
             };
         }
     }

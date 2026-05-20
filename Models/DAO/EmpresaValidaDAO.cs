@@ -1,4 +1,4 @@
-using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using System;
@@ -29,10 +29,8 @@ namespace ProyectoExcel.Models.DAO
         {
             _db = db;
             _cache = cache;
-            // URL del API NLP de comentarios. Misma jerarquia que en Program.cs:
-            // Key Vault > appsettings.Development.json > env var > fallback productivo.
             _apiBaseUrl = configuration["ApiComentario:BaseUrl"]
-                ?? "https://apicomentario-bybxabevb6gkg6am.spaincentral-01.azurewebsites.net/";
+                ?? "http://127.0.0.1:8000/";
         }
 
         public async Task<List<string>> ObtenerTodasAsync()
@@ -45,8 +43,8 @@ namespace ProyectoExcel.Models.DAO
                 using var conexion = _db.GetConnection();
                 await conexion.OpenAsync();
 
-                var sql = "SELECT NombreEmpresa FROM dbo.EmpresasValidas";
-                using var cmd = new SqlCommand(sql, conexion);
+                var sql = "SELECT NombreEmpresa FROM EmpresasValidas";
+                using var cmd = new MySqlCommand(sql, conexion);
                 using var reader = await cmd.ExecuteReaderAsync();
 
                 while (await reader.ReadAsync())
@@ -72,10 +70,10 @@ namespace ProyectoExcel.Models.DAO
 
                 const string sql = @"
                     SELECT IdEmpresa, NombreEmpresa
-                    FROM dbo.EmpresasValidas
+                    FROM EmpresasValidas
                     WHERE NombreEmpresa IS NOT NULL
                     ORDER BY IdEmpresa;";
-                using var cmd = new SqlCommand(sql, conexion);
+                using var cmd = new MySqlCommand(sql, conexion);
                 using var reader = await cmd.ExecuteReaderAsync();
 
                 while (await reader.ReadAsync())
@@ -103,8 +101,8 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            const string sql = "SELECT 1 FROM dbo.EmpresasValidas WHERE IdEmpresa = @IdEmpresa";
-            using var cmd = new SqlCommand(sql, conexion);
+            const string sql = "SELECT 1 FROM EmpresasValidas WHERE IdEmpresa = @IdEmpresa";
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@IdEmpresa", idEmpresa);
             return await cmd.ExecuteScalarAsync() != null;
         }
@@ -116,7 +114,7 @@ namespace ProyectoExcel.Models.DAO
             return empresas.FirstOrDefault(e => texto.Contains(e, StringComparison.OrdinalIgnoreCase));
         }
 
-        // --- CONEXIÓN MASIVA A LA IA (A PRUEBA DE BALAS) ---
+        // --- CONEXIÓN MASIVA A LA IA ---
         public async Task<List<string>> ObtenerEmpresasEnLoteAsync(List<string> comentarios)
         {
             if (comentarios == null || !comentarios.Any())
@@ -126,22 +124,16 @@ namespace ProyectoExcel.Models.DAO
             {
                 using var client = new HttpClient();
 
-                // URL leida en el constructor desde configuracion (Key Vault o
-                // appsettings). Concatenamos el path del endpoint del API NLP.
                 var endpoint = _apiBaseUrl.TrimEnd('/') + "/detectar_empresas_lote";
                 var response = await client.PostAsJsonAsync(endpoint, new { comentarios = comentarios });
 
                 if (response.IsSuccessStatusCode)
                 {
-                    // 1. Leemos la respuesta como un simple texto
                     var jsonCrudo = await response.Content.ReadAsStringAsync();
-
-                    // 2. Lo imprimimos en consola para que puedas verificar que C# lo recibe bien
                     Console.WriteLine("====== RESPUESTA RAW DESDE PYTHON ======");
                     Console.WriteLine(jsonCrudo);
                     Console.WriteLine("========================================");
 
-                    // 3. Lo extraemos a mano (esto nunca falla por temas de mayúsculas o clases)
                     using var document = JsonDocument.Parse(jsonCrudo);
                     var raiz = document.RootElement;
 
@@ -166,7 +158,6 @@ namespace ProyectoExcel.Models.DAO
                 Console.WriteLine($"Error de conexión con la IA (Estadísticas): {ex.Message}");
             }
 
-            // Si todo lo anterior falla, devuelve "Sin detectar" para no romper la web
             return comentarios.Select(_ => "Sin detectar").ToList();
         }
 
@@ -182,8 +173,8 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            var sql = "INSERT INTO dbo.EmpresasValidas (NombreEmpresa) VALUES (@Nombre)";
-            using var cmd = new SqlCommand(sql, conexion);
+            var sql = "INSERT INTO EmpresasValidas (NombreEmpresa) VALUES (@Nombre)";
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@Nombre", nombre.Trim());
             await cmd.ExecuteNonQueryAsync();
 
@@ -196,8 +187,8 @@ namespace ProyectoExcel.Models.DAO
             using var conexion = _db.GetConnection();
             await conexion.OpenAsync();
 
-            var sql = "DELETE FROM dbo.EmpresasValidas WHERE NombreEmpresa = @Nombre";
-            using var cmd = new SqlCommand(sql, conexion);
+            var sql = "DELETE FROM EmpresasValidas WHERE NombreEmpresa = @Nombre";
+            using var cmd = new MySqlCommand(sql, conexion);
             cmd.Parameters.AddWithValue("@Nombre", nombre.Trim());
             await cmd.ExecuteNonQueryAsync();
 
