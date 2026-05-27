@@ -30,6 +30,7 @@ namespace ProyectoExcel.Controllers
         private readonly SubtipoValidoDAO _subtipoDAO;
         private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
         private readonly ManagerDAO _managerDAO;
+        private readonly AsistenteValidacionService _asistente;
 
         public SolicitudesPendientesController(
             SolicitudDAO solicitudDAO,
@@ -39,7 +40,8 @@ namespace ProyectoExcel.Controllers
             CodigoDePagoDAO codigoDePagoDAO,
             SubtipoValidoDAO subtipoDAO,
             ReglaCategoriaDAO reglaCategoriaDAO,
-            ManagerDAO managerDAO)
+            ManagerDAO managerDAO,
+            AsistenteValidacionService asistente)
         {
             _solicitudDAO = solicitudDAO;
             _validator = validator;
@@ -49,6 +51,64 @@ namespace ProyectoExcel.Controllers
             _subtipoDAO = subtipoDAO;
             _reglaCategoriaDAO = reglaCategoriaDAO;
             _managerDAO = managerDAO;
+            _asistente = asistente;
+        }
+
+        /// <summary>
+        /// Mapeo regla -> nombre del campo y como extraer el valor actual de la
+        /// Solicitud. Usamos err.Tabla (Managers/Empleados/etc.) que es estable,
+        /// no err.Campo que varia (ManagerName vs ManagerID vs NombreEmpleado).
+        /// </summary>
+        private static (string Campo, string ValorActual)? ExtraerValorParaSugerencia(
+            ValidationError err, Solicitud s)
+        {
+            // err.Tabla viene del catalogo de reglas: Managers, Empleados,
+            // SubtiposValidos, CodigosDePago, Solicitudes, DetalleSolicitud.
+            // Solo los 3 primeros tienen catalogo de busqueda.
+            return err.Tabla switch
+            {
+                "Managers" => ("Manager",
+                    s.Manager?.ManagerName ?? string.Empty),
+                "Empleados" => ("Empleado",
+                    s.Empleado?.NombreEmpleado ?? string.Empty),
+                "SubtiposValidos" => ("Subtipo",
+                    s.SubtipoObj?.Codigo ?? string.Empty),
+                "CodigosDePago" => ("CodigoPago",
+                    s.detalles?.CodigoDePagoObj?.Codigo ?? string.Empty),
+                _ => null
+            };
+        }
+
+        /// <summary>
+        /// Enriquece los errores con sugerencias del Asistente IA. Se llama
+        /// despues de validar: si el servicio esta caido la pagina sigue
+        /// funcionando, los errores se muestran como hasta ahora (degradacion
+        /// elegante via timeout corto en el HttpClient).
+        /// </summary>
+        private async Task EnriquecerConSugerenciasAsync(SolicitudConErrores sce)
+        {
+            foreach (var err in sce.Errores)
+            {
+                var datos = ExtraerValorParaSugerencia(err, sce.Solicitud);
+                if (datos is null) continue;
+
+                err.ValorActual = datos.Value.ValorActual;
+                if (string.IsNullOrWhiteSpace(err.ValorActual)) continue;
+
+                err.Sugerencia = await _asistente.ObtenerSugerenciaAsync(new SugerenciaRequest
+                {
+                    SolicitudId = sce.Solicitud.IdSolicitud,
+                    Campo = datos.Value.Campo,
+                    ValorActual = err.ValorActual,
+                    ReglaViolada = err.Codigo,
+                    ContextoFila = new Dictionary<string, string>
+                    {
+                        ["Manager"] = sce.Solicitud.Manager?.ManagerName ?? string.Empty,
+                        ["Empleado"] = sce.Solicitud.Empleado?.NombreEmpleado ?? string.Empty,
+                        ["Subtipo"] = sce.Solicitud.SubtipoObj?.Codigo ?? string.Empty,
+                    },
+                });
+            }
         }
 
         /// <summary>
@@ -158,6 +218,13 @@ namespace ProyectoExcel.Controllers
                     });
                 }
             }
+
+            // Enriquecer cada error con la sugerencia del Asistente IA. Va en
+            // paralelo y con timeout corto en el HttpClient; si el servicio
+            // esta caido la pagina sigue funcionando (los errores se muestran
+            // sin sugerencia, como antes).
+            await Task.WhenAll(viewModel.SolicitudesConErrores
+                .Select(EnriquecerConSugerenciasAsync));
 
             return View(viewModel);
         }
@@ -323,15 +390,41 @@ namespace ProyectoExcel.Controllers
                 return RedirectToAction(nameof(Index));
             }
         }
+        /// <summary>
+        /// Export ORIGINAL en formato Kronos (cabeceras en ingles, sin IA).
+        /// Util para re-subir el Excel corregido al sistema upstream.
+        /// </summary>
         [HttpGet]
         public async Task<IActionResult> DescargarConErrores()
+        {
+            return await DescargarErroneasInternoAsync(conIA: false);
+        }
+
+        /// <summary>
+        /// Export NUEVO en español + columnas "Errores detectados" y
+        /// "Que corregir" con la sugerencia del Asistente IA. Pensado para
+        /// que el manager corrija a mano siguiendo las indicaciones.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> DescargarConErroresIA()
+        {
+            return await DescargarErroneasInternoAsync(conIA: true);
+        }
+
+        /// <summary>
+        /// Ruta comun: detecta erroneas, opcionalmente las enriquece con IA
+        /// y llama al exporter correspondiente. Asi evitamos duplicar la
+        /// logica de validacion entre los dos endpoints.
+        /// </summary>
+        private async Task<IActionResult> DescargarErroneasInternoAsync(bool conIA)
         {
             try
             {
                 var solicitudes = await _solicitudDAO.ObtenerTodasAsync();
                 var idsConErrores = new List<int>();
+                var erroresPorSolicitud = new Dictionary<int, List<ValidationError>>();
 
-                // 1. Validar TODOS los comentarios en lote usando la IA
+                // 1. Validar TODOS los comentarios en lote usando la IA local
                 var erroresIALote = await _validator.ValidarComentariosLoteAsync(solicitudes);
 
                 foreach (var s in solicitudes)
@@ -345,19 +438,50 @@ namespace ProyectoExcel.Controllers
                         errores.AddRange(erroresIA);
                     }
 
-                    // Se incluye en "con errores" si hay CUALQUIER error (local o de IA)
                     if (errores.Any())
                     {
                         idsConErrores.Add(s.IdSolicitud);
+
+                        // 4. Solo enriquecemos si vamos al export IA: ahorra
+                        //    llamadas al microservicio cuando el manager elige
+                        //    el export Kronos para re-subir.
+                        if (conIA)
+                        {
+                            var sce = new SolicitudConErrores
+                            {
+                                Solicitud = s,
+                                Errores = errores
+                            };
+                            await EnriquecerConSugerenciasAsync(sce);
+                            erroresPorSolicitud[s.IdSolicitud] = sce.Errores;
+                        }
                     }
                 }
 
-                // Pasamos la lista de IDs al servicio
-                var stream = await _excelService.ExportarSolicitudesConErroresAsync(idsConErrores);
-                var fileName = $"Solicitudes_ConErrores_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+                MemoryStream stream;
+                string fileName;
+                if (conIA)
+                {
+                    stream = await _excelService.ExportarSolicitudesConErroresIAAsync(
+                        idsConErrores, erroresPorSolicitud);
+                    fileName = $"Solicitudes_ConErrores_IA_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+                }
+                else
+                {
+                    stream = await _excelService.ExportarSolicitudesConErroresAsync(idsConErrores);
+                    fileName = $"Solicitudes_ConErrores_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+                }
 
+                // 5. Registramos en auditoria que se ha descargado este lote
+                //    (la otra ventana al "Registro de Solicitudes" lee de ahi).
                 foreach (var id in idsConErrores)
                 {
+                    await _solicitudDAO.RegistrarEnAuditoriaAsync(
+                        id,
+                        accion: conIA ? "DESCARGAR_ERRONEAS_IA" : "DESCARGAR_ERRONEAS",
+                        campo: null,
+                        razon: $"Descarga en {(conIA ? "español con sugerencias IA" : "formato Kronos")}");
+
                     await _solicitudDAO.EliminarSolicitudAsync(id);
                 }
 
@@ -387,6 +511,12 @@ namespace ProyectoExcel.Controllers
 
                     // Validamos la solicitud individual
                     await _solicitudDAO.ValidarSolicitudAsync(id);
+
+                    // Registro en auditoria para que aparezca en la pantalla
+                    // "Registro de Solicitudes".
+                    await _solicitudDAO.RegistrarEnAuditoriaAsync(
+                        id, accion: "VALIDAR", campo: null,
+                        razon: "Validacion masiva");
                 }
             }
 

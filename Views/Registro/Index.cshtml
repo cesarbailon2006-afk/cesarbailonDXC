@@ -1,0 +1,142 @@
+@model List<ProyectoExcel.Models.RegistroAuditoria>
+@{
+    ViewData["Title"] = "Registro de Solicitudes";
+    var resumen = ViewBag.Resumen as Dictionary<string, int> ?? new();
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex align-items-center mb-3">
+        <i class="bi bi-journal-text me-2 fs-4 text-primary"></i>
+        <h3 class="mb-0">Registro de Solicitudes</h3>
+        <span class="text-muted ms-3 small">Auditoria de validaciones, descargas y correcciones.</span>
+    </div>
+
+    <!-- Tarjetas resumen ultimos 7 dias -->
+    <div class="row g-2 mb-3">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body py-2">
+                    <small class="text-muted">Total acciones (7 dias)</small>
+                    <h4 class="mb-0">@resumen.GetValueOrDefault("TOTAL")</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body py-2">
+                    <small class="text-muted">Validaciones</small>
+                    <h4 class="mb-0 text-success">@resumen.GetValueOrDefault("VALIDAR")</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body py-2">
+                    <small class="text-muted">Descargas erroneas</small>
+                    <h4 class="mb-0">@(resumen.GetValueOrDefault("DESCARGAR_ERRONEAS") + resumen.GetValueOrDefault("DESCARGAR_ERRONEAS_IA"))</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body py-2">
+                    <small class="text-muted">Sugerencias IA aplicadas</small>
+                    <h4 class="mb-0 text-primary">@resumen.GetValueOrDefault("APLICAR_SUGERENCIA")</h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <form method="get" class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label mb-1 small text-muted">Accion</label>
+                    <select name="accion" class="form-select form-select-sm">
+                        <option value="">Todas</option>
+                        <option value="VALIDAR"               selected="@((string)ViewBag.Accion == "VALIDAR")">Validacion</option>
+                        <option value="DESCARGAR_ERRONEAS"    selected="@((string)ViewBag.Accion == "DESCARGAR_ERRONEAS")">Descarga (Kronos)</option>
+                        <option value="DESCARGAR_ERRONEAS_IA" selected="@((string)ViewBag.Accion == "DESCARGAR_ERRONEAS_IA")">Descarga (con IA)</option>
+                        <option value="APLICAR_SUGERENCIA"    selected="@((string)ViewBag.Accion == "APLICAR_SUGERENCIA")">Sugerencia IA aplicada</option>
+                        <option value="EDITAR"                selected="@((string)ViewBag.Accion == "EDITAR")">Edicion manual</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label mb-1 small text-muted">Manager</label>
+                    <input type="text" name="manager" class="form-control form-control-sm"
+                           value="@ViewBag.Manager" placeholder="Buscar por nombre" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label mb-1 small text-muted">Desde</label>
+                    <input type="date" name="fecha_desde" class="form-control form-control-sm" value="@ViewBag.FechaDesde" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label mb-1 small text-muted">Hasta</label>
+                    <input type="date" name="fecha_hasta" class="form-control form-control-sm" value="@ViewBag.FechaHasta" />
+                </div>
+                <div class="col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+                        <i class="bi bi-funnel me-1"></i>Filtrar
+                    </button>
+                    <a href="@Url.Action("Index")" class="btn btn-outline-secondary btn-sm" title="Limpiar">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <!-- Tabla -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-sm mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 150px;">Fecha</th>
+                            <th style="width: 170px;">Accion</th>
+                            <th style="width: 110px;">ID Solicitud</th>
+                            <th>Manager</th>
+                            <th>Campo</th>
+                            <th>Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Any())
+                        {
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-5">
+                                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                                    Aun no hay actividad registrada con los filtros aplicados.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var r in Model)
+                            {
+                                <tr>
+                                    <td><small>@r.FechaAccion.ToString("dd/MM/yyyy HH:mm:ss")</small></td>
+                                    <td>
+                                        <span class="badge @r.CssBadge">@r.AccionAmigable</span>
+                                    </td>
+                                    <td><code>@r.IdSolicitud</code></td>
+                                    <td><small>@r.ManagerName</small></td>
+                                    <td><small class="text-muted">@(r.CampoModificado ?? "-")</small></td>
+                                    <td><small>@(r.RazonCambio ?? "-")</small></td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.Count >= 500)
+            {
+                <div class="text-center small text-muted py-2">
+                    Mostrando las 500 entradas mas recientes. Usa los filtros para acotar.
+                </div>
+            }
+        </div>
+    </div>
+</div>

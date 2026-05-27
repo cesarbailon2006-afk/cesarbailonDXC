@@ -1,0 +1,72 @@
+@*
+    Views/SolicitudesPendientes/Index.cshtml — PATCH
+
+    Solo muestro las partes que CAMBIAN: el head con los assets y la celda
+    "Errores" dentro de la tabla "Solicitudes con Errores". El resto de la
+    vista se queda como esta.
+*@
+
+@model ProyectoExcel.Models.SolicitudesPendientesViewModel
+
+@{
+    ViewData["Title"] = "Solicitudes Pendientes";
+}
+
+@*  -----------------------------------------------------------------
+    1) Anadir los assets de la tarjeta IA
+    ----------------------------------------------------------------- *@
+@section Styles {
+    <link rel="stylesheet" href="~/css/sugerencia-ia.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    @Html.AntiForgeryToken()
+    <script src="~/js/sugerencia-ia.js" asp-append-version="true"></script>
+}
+
+
+@*  -----------------------------------------------------------------
+    2) La tabla "Solicitudes con Errores" — solo cambia UNA celda
+    -----------------------------------------------------------------
+    Donde antes habia <td class="errores">...iconos opacos...</td>
+    ahora va el partial _SugerenciaIaPartial.cshtml por cada error.
+    *@
+<h2 class="titulo-erroneas">Solicitudes con Errores</h2>
+<p>@Model.SolicitudesConErrores.Count registros visibles</p>
+
+<table class="tabla-solicitudes">
+    <thead>
+        <tr>
+            <th>Errores</th>
+            <th>Acciones</th>
+            <th>Nombre empleado</th>
+            <th>Nombre Manager</th>
+            <th>Subtipo</th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var sol in Model.SolicitudesConErrores)
+    {
+        <tr data-idsolicitud="@sol.IdSolicitud">
+            @*  <<< NUEVO — celda Errores con tarjetas IA en lugar de iconos *@
+            <td class="errores">
+                @foreach (var err in sol.Errores)
+                {
+                    <partial name="_SugerenciaIaPartial" model="err" />
+                }
+            </td>
+            @*  >>> FIN NUEVO *@
+
+            <td class="acciones">
+                @* lo que ya tenias: editar, email, ver detalle *@
+                <button class="btn-editar"  title="Editar"><i class="fa-solid fa-pen"></i></button>
+                <button class="btn-email"   title="Notificar"><i class="fa-solid fa-envelope"></i></button>
+                <button class="btn-ver"     title="Ver detalle"><i class="fa-solid fa-eye"></i></button>
+            </td>
+            <td>@sol.NombreEmpleado</td>
+            <td>@sol.NombreManager</td>
+            <td>@sol.Subtipo</td>
+        </tr>
+    }
+    </tbody>
+</table>

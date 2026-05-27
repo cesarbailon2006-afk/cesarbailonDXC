@@ -76,6 +76,7 @@ builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpleadoDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.DetalleSolicitudDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.SolicitudDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.HistoricoDAO>();
+builder.Services.AddScoped<ProyectoExcel.Models.DAO.RegistroAuditoriaDAO>();
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EstadisticasDAO>();
 
 builder.Services.AddScoped<ProyectoExcel.Models.DAO.EmpresaValidaDAO>();
@@ -116,6 +117,21 @@ builder.Services.AddHttpClient<Validador_solicitud>(client =>
 {
     client.BaseAddress = new Uri(apiComentarioBaseUrl);
     client.Timeout = TimeSpan.FromSeconds(5); // evita que un cuelgue de la API Python bloquee la pantalla
+});
+
+// =========================================================
+// Asistente IA — microservicio local (Python/FastAPI) que devuelve
+// sugerencias de correccion para los errores del validador.
+// Mismo patron que ApiComentario: HttpClient inyectado, timeout corto,
+// degradacion elegante si el servicio esta caido.
+// =========================================================
+var apiAsistenteBaseUrl = builder.Configuration["ApiAsistente:BaseUrl"]
+    ?? "http://localhost:8000/";
+
+builder.Services.AddHttpClient<AsistenteValidacionService>(client =>
+{
+    client.BaseAddress = new Uri(apiAsistenteBaseUrl);
+    client.Timeout = TimeSpan.FromSeconds(5);
 });
 
 // Forwarded Headers — para que la app respete el scheme real (https) cuando

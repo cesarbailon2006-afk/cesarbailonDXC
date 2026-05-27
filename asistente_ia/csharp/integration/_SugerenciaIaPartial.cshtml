@@ -1,0 +1,114 @@
+@*
+    Views/SolicitudesPendientes/_SugerenciaIaPartial.cshtml
+
+    Tarjeta accionable que sustituye al icono opaco de error.
+    Se renderiza una por cada error de cada solicitud.
+
+    Uso desde Views/SolicitudesPendientes/Index.cshtml:
+
+        @foreach (var err in solicitud.Errores)
+        {
+            <partial name="_SugerenciaIaPartial" model="err" />
+        }
+*@
+@model ProyectoExcel.Models.ErrorConSugerencia
+
+@{
+    var severidad = Model.Severidad?.ToUpperInvariant() ?? "ERROR";
+    var claseSev  = severidad == "ERROR" ? "ia-card--error" : "ia-card--warn";
+    var iconoSev  = severidad == "ERROR" ? "fa-circle-xmark" : "fa-triangle-exclamation";
+    var hayIA     = Model.Sugerencia?.Sugerencia is not null;
+}
+
+<div class="ia-card @claseSev"
+     data-idsolicitud="@Model.IdSolicitud"
+     data-iddetalle="@(Model.IdDetalle?.ToString() ?? "")"
+     data-campo="@Model.Campo"
+     data-regla="@Model.CodigoRegla"
+     data-valoractual="@Model.ValorActual"
+     data-valorsugerido="@(Model.Sugerencia?.Sugerencia?.ValorPropuesto)"
+     data-metodo="@(Model.Sugerencia?.Sugerencia?.Metodo)"
+     data-confianza="@(Model.Sugerencia?.Sugerencia?.Confianza)">
+
+    <div class="ia-card__header">
+        <i class="fa-solid @iconoSev"></i>
+        <span class="ia-card__campo">@Model.Campo</span>
+        <span class="ia-card__regla">@Model.CodigoRegla</span>
+    </div>
+
+    <div class="ia-card__body">
+        <div class="ia-card__diag">
+            @if (Model.Sugerencia is not null)
+            {
+                @Model.Sugerencia.Diagnostico
+            }
+            else
+            {
+                @:El valor "@Model.ValorActual" no es valido para @Model.Campo.
+            }
+        </div>
+
+        @if (hayIA)
+        {
+            <div class="ia-card__exp">
+                @Model.Sugerencia!.Explicacion
+            </div>
+
+            <div class="ia-card__sug">
+                <span class="ia-card__sug-label">Sugerencia:</span>
+                <strong class="ia-card__sug-valor">
+                    @Model.Sugerencia.Sugerencia!.ValorPropuesto
+                </strong>
+                <span class="ia-card__sug-conf"
+                      title="Metodo: @Model.Sugerencia.Sugerencia.Metodo">
+                    @($"{Model.Sugerencia.Sugerencia.Confianza * 100:F0}%")
+                </span>
+            </div>
+
+            <div class="ia-card__actions">
+                <button type="button" class="btn btn-aplicar"
+                        data-action="aplicar"
+                        @(Model.TieneSugerenciaAplicable ? "" : "disabled")>
+                    <i class="fa-solid fa-check"></i> Aplicar sugerencia
+                </button>
+                <button type="button" class="btn btn-editar" data-action="editar">
+                    <i class="fa-solid fa-pen"></i> Editar
+                </button>
+                <button type="button" class="btn btn-ignorar" data-action="ignorar">
+                    Ignorar
+                </button>
+            </div>
+
+            @if (Model.Sugerencia.Alternativas.Any())
+            {
+                <details class="ia-card__alts">
+                    <summary>Otras alternativas (@Model.Sugerencia.Alternativas.Count)</summary>
+                    <ul>
+                        @foreach (var alt in Model.Sugerencia.Alternativas)
+                        {
+                            <li>
+                                <button type="button" class="btn-alt"
+                                        data-action="usar-alt"
+                                        data-valor="@alt.Valor">
+                                    @alt.Valor
+                                </button>
+                                <span class="ia-card__sug-conf">
+                                    @($"{alt.Confianza * 100:F0}%")
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                </details>
+            }
+        }
+        else
+        {
+            <div class="ia-card__sin-ia">
+                <em>La IA no encontro una sugerencia con confianza suficiente.</em>
+                <button type="button" class="btn btn-editar" data-action="editar">
+                    <i class="fa-solid fa-pen"></i> Corregir manualmente
+                </button>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,17 @@
+services:
+  asistente:
+    build: .
+    container_name: asistente_ia
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      # Montamos data/ y models/ como volumenes para poder sustituir CSV
+      # sin reconstruir la imagen. Cuando lleguen los datos reales basta
+      # con copiarlos en ./data y reiniciar: docker compose restart.
+      - ./data:/app/data
+      - ./models:/app/models
+    environment:
+      UMBRAL_FUZZY: "0.80"
+      UMBRAL_SEMANTICA: "0.70"
+      UMBRAL_CLASIFICADOR: "0.65"

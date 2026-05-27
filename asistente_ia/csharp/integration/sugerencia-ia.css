@@ -1,0 +1,122 @@
+/* wwwroot/css/sugerencia-ia.css
+   Estilos de la tarjeta de sugerencia. Pensados para encajar con la paleta
+   actual de Verificacion de datos (cabecera oscura, acentos rojo/amarillo). */
+
+.ia-card {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    padding: .55rem .75rem;
+    border-radius: 8px;
+    margin-bottom: .4rem;
+    font-size: .85rem;
+    border-left: 4px solid transparent;
+    background: #1e1e23;
+    color: #e9e9ef;
+}
+
+.ia-card--error { border-left-color: #d9534f; }
+.ia-card--warn  { border-left-color: #f0ad4e; }
+
+.ia-card__header {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    font-weight: 600;
+}
+.ia-card__header i.fa-circle-xmark      { color: #d9534f; }
+.ia-card__header i.fa-triangle-exclamation { color: #f0ad4e; }
+
+.ia-card__regla {
+    margin-left: auto;
+    font-family: monospace;
+    font-size: .72rem;
+    color: #8e8e9c;
+}
+
+.ia-card__diag { color: #d6d6de; }
+
+.ia-card__exp {
+    color: #b8b8c4;
+    font-style: italic;
+    font-size: .8rem;
+}
+
+.ia-card__sug {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .35rem .55rem;
+    background: #2a2a32;
+    border-radius: 6px;
+    margin-top: .25rem;
+}
+.ia-card__sug-label { color: #8e8e9c; font-size: .75rem; }
+.ia-card__sug-valor { color: #ffd66b; }     /* destacado, amarillo DXC */
+.ia-card__sug-conf  { margin-left: auto; color: #8ed18e; font-weight: 600; }
+
+.ia-card__actions {
+    display: flex;
+    gap: .35rem;
+    margin-top: .3rem;
+    flex-wrap: wrap;
+}
+
+.ia-card__actions .btn {
+    padding: .3rem .65rem;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    font-size: .8rem;
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+}
+.btn-aplicar  { background: #36a36a; color: white; }
+.btn-aplicar:hover:not(:disabled) { background: #2c8a59; }
+.btn-aplicar:disabled { background: #3a3a42; color: #6f6f7a; cursor: not-allowed; }
+.btn-editar   { background: transparent; border-color: #5d5d6a; color: #d6d6de; }
+.btn-editar:hover  { background: #2a2a32; }
+.btn-ignorar  { background: transparent; color: #8e8e9c; }
+.btn-ignorar:hover { color: #d6d6de; }
+
+.ia-card__sin-ia {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #b8b8c4;
+    font-size: .8rem;
+}
+
+.ia-card__alts { margin-top: .3rem; }
+.ia-card__alts summary {
+    cursor: pointer;
+    color: #8e8e9c;
+    font-size: .75rem;
+}
+.ia-card__alts ul { list-style: none; padding-left: 0; margin: .3rem 0 0; }
+.ia-card__alts li {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .2rem 0;
+}
+.btn-alt {
+    background: transparent;
+    border: 1px dashed #5d5d6a;
+    color: #ffd66b;
+    border-radius: 4px;
+    padding: .15rem .5rem;
+    cursor: pointer;
+    font-size: .78rem;
+}
+.btn-alt:hover { border-style: solid; }
+
+/* Estado "aplicado" tras pulsar el boton */
+.ia-card.aplicado { opacity: .55; border-left-color: #36a36a; }
+.ia-card.aplicado .ia-card__actions { display: none; }
+.ia-card.aplicado::after {
+    content: "✓ Aplicado";
+    color: #8ed18e;
+    font-size: .8rem;
+}

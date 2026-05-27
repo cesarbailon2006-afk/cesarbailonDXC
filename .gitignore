@@ -1,4 +1,5 @@
 .vs/
+.claude/
 [Bb]in/
 [Oo]bj/
 *.user
@@ -12,6 +13,28 @@ Funcionamiento de reglas/
 ProyectoExcel.Local.slnx
 
 # Documentacion tecnica local (PDFs, scripts de generacion)
-docs/
+docs/*
+# ... pero la memoria si la queremos en el repo
+!docs/Memoria_AsistenteIA.docx
+
 /appsettings.json
 /appsettings.Development.json
+
+# === Asistente IA (microservicio Python) ===
+# venv local (cada quien lo crea con requirements.txt)
+asistente_ia/.venv/
+# modelos entrenados y embeddings cacheados (binarios grandes, regenerables)
+asistente_ia/models/*.pkl
+asistente_ia/models/*.npy
+# datos historicos reales con PII (no se suben al repo)
+asistente_ia/data/historico/
+asistente_ia/data/solicitudes_corregidas.csv
+# CSVs exportados desde MySQL (regenerables con exportar_catalogos.py)
+asistente_ia/data/*.csv
+# logs y artefactos de tiempo de ejecucion
+asistente_ia/arranque.log
+asistente_ia/entrenar.log
+asistente_ia/test_resultado.txt
+asistente_ia/__pycache__/
+asistente_ia/**/__pycache__/
+asistente_ia/.pytest_cache/

@@ -366,6 +366,63 @@ namespace ProyectoExcel.Models.DAO
             await cmdSolicitud.ExecuteNonQueryAsync();
         }
 
+        /// <summary>
+        /// Inserta una fila en solicitudesauditoria para que aparezca en la
+        /// pantalla "Registro de Solicitudes" y para alimentar la capa 3 del IA.
+        /// Se invoca desde validaciones masivas y descargas de erroneas.
+        ///
+        /// El JSON de antes/despues se rellenara cuando enchufemos el editor
+        /// de detalles; ahora dejamos NULL y solo registramos la accion.
+        /// </summary>
+        public async Task RegistrarEnAuditoriaAsync(
+            int idSolicitud,
+            string accion,
+            string? campo = null,
+            string? razon = null,
+            string? valoresAntes = null,
+            string? valoresDespues = null)
+        {
+            using var conexion = _db.GetConnection();
+            await conexion.OpenAsync();
+
+            // Necesitamos ManagerID/ManagerName aunque sea solo para auditoria.
+            // Si la solicitud ya fue eliminada (caso descarga -> eliminar), no
+            // bloqueamos por ello: usamos un placeholder.
+            int managerId = 0;
+            string managerName = "(desconocido)";
+            using (var cmdMgr = new MySqlCommand(
+                @"SELECT m.ManagerID, m.ManagerName
+                  FROM Solicitudes s
+                  INNER JOIN Managers m ON s.ManagerID = m.ManagerID
+                  WHERE s.IdSolicitud = @id LIMIT 1", conexion))
+            {
+                cmdMgr.Parameters.AddWithValue("@id", idSolicitud);
+                using var rd = await cmdMgr.ExecuteReaderAsync();
+                if (await rd.ReadAsync())
+                {
+                    managerId = rd.GetInt32(0);
+                    managerName = rd.GetString(1);
+                }
+            }
+
+            var sql = @"INSERT INTO solicitudesauditoria
+                (TablaOrigen, IdSolicitud, Accion, CampoModificado,
+                 ValoresAntes, ValoresDespues, ManagerID, ManagerName, RazonCambio)
+                VALUES
+                ('SOLICITUD', @id, @accion, @campo,
+                 @antes, @despues, @mgrId, @mgrName, @razon)";
+            using var cmd = new MySqlCommand(sql, conexion);
+            cmd.Parameters.AddWithValue("@id", idSolicitud);
+            cmd.Parameters.AddWithValue("@accion", accion);
+            cmd.Parameters.AddWithValue("@campo", (object?)campo ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@antes", (object?)valoresAntes ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@despues", (object?)valoresDespues ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@mgrId", managerId);
+            cmd.Parameters.AddWithValue("@mgrName", managerName);
+            cmd.Parameters.AddWithValue("@razon", (object?)razon ?? DBNull.Value);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
         public async Task EliminarPorValidadaAsync(bool validada)
         {
             using var conexion = _db.GetConnection();
