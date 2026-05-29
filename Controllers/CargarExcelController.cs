@@ -103,6 +103,22 @@ namespace ProyectoExcel.Controllers
                     throw;
                 }
 
+                // Registro en auditoria: una entrada por archivo cargado,
+                // para que aparezca en /Registro como "Carga Excel".
+                int idRepresentativo = solicitudes.FirstOrDefault()?.IdSolicitud ?? 0;
+                string valoresJson =
+                    $"{{\"archivo\":\"{archivoExcel.FileName}\"," +
+                    $"\"solicitudes\":{solicitudes.Count}," +
+                    $"\"empleados\":{empleados.Count}," +
+                    $"\"managers\":{managers.Count}}}";
+
+                await _solicitudDAO.RegistrarEnAuditoriaAsync(
+                    idRepresentativo,
+                    accion: "CARGAR_EXCEL",
+                    campo: null,
+                    razon: $"Carga de {archivoExcel.FileName} ({solicitudes.Count} solicitudes)",
+                    valoresDespues: valoresJson);
+
                 if (System.IO.File.Exists(filePath))
                 {
                     System.IO.File.Delete(filePath);

@@ -56,15 +56,29 @@ namespace ProyectoExcel.Controllers
 
         /// <summary>
         /// Mapeo regla -> nombre del campo y como extraer el valor actual de la
-        /// Solicitud. Usamos err.Tabla (Managers/Empleados/etc.) que es estable,
-        /// no err.Campo que varia (ManagerName vs ManagerID vs NombreEmpleado).
+        /// Solicitud. Decidimos por <see cref="ValidationError.Campo"/> (mas
+        /// especifico), con fallback a <see cref="ValidationError.Tabla"/>
+        /// para reglas antiguas. Razon: el catalogo de reglas mezcla tablas
+        /// como "Solicitudes" o "DetalleSolicitud" cuando la regla en realidad
+        /// valida un campo de subtipo o codigo de pago, y antes nos saltabamos
+        /// la IA en esos casos (OBL-013 SUBTIPO_VALIDO, OBL-012 CodigoDePago).
         /// </summary>
         private static (string Campo, string ValorActual)? ExtraerValorParaSugerencia(
             ValidationError err, Solicitud s)
         {
-            // err.Tabla viene del catalogo de reglas: Managers, Empleados,
-            // SubtiposValidos, CodigosDePago, Solicitudes, DetalleSolicitud.
-            // Solo los 3 primeros tienen catalogo de busqueda.
+            // 1) Routing por Campo (el nombre del campo del Excel/DTO).
+            var porCampo = err.Campo switch
+            {
+                "ManagerName" => (Campo: "Manager", Valor: s.Manager?.ManagerName ?? string.Empty),
+                "NombreEmpleado" => ("Empleado", s.Empleado?.NombreEmpleado ?? string.Empty),
+                "RequestSubtype" => ("Subtipo", s.SubtipoObj?.Codigo ?? string.Empty),
+                "CodigoDePago" => ("CodigoPago", s.detalles?.CodigoDePagoObj?.Codigo ?? string.Empty),
+                _ => default
+            };
+            if (porCampo != default) return porCampo;
+
+            // 2) Fallback por Tabla (compatible con reglas que solo distinguen
+            //    por tabla y no por campo concreto).
             return err.Tabla switch
             {
                 "Managers" => ("Manager",
@@ -377,6 +391,20 @@ namespace ProyectoExcel.Controllers
                 var stream = await _excelService.ExportarSolicitudesValidadasAsync(idsValidas);
                 var fileName = $"Solicitudes_Validas_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
 
+                // Persistir el Excel para que el Registro pueda re-descargarlo.
+                await GuardarExportEnDiscoAsync(stream, fileName);
+
+                // Un registro de auditoria por descarga (no por solicitud).
+                int idRepresentativo = idsValidas.FirstOrDefault();
+                string valoresJson =
+                    $"{{\"archivo\":\"{fileName}\",\"total\":{idsValidas.Count}}}";
+                await _solicitudDAO.RegistrarEnAuditoriaAsync(
+                    idRepresentativo,
+                    accion: "DESCARGAR_VALIDAS",
+                    campo: null,
+                    razon: $"Descarga de validas ({idsValidas.Count} solicitudes)",
+                    valoresDespues: valoresJson);
+
                 foreach (var id in idsValidas)
                 {
                     await _solicitudDAO.EliminarSolicitudAsync(id);
@@ -390,6 +418,33 @@ namespace ProyectoExcel.Controllers
                 return RedirectToAction(nameof(Index));
             }
         }
+        /// <summary>
+        /// Copia el MemoryStream del Excel a un fichero en wwwroot/exports/
+        /// para que el "Registro de Solicitudes" pueda servir la re-descarga.
+        /// Devuelve la ruta relativa que se guarda en auditoria.
+        /// </summary>
+        private async Task<string> GuardarExportEnDiscoAsync(MemoryStream stream, string fileName)
+        {
+            var exportsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "exports");
+            if (!Directory.Exists(exportsFolder))
+            {
+                Directory.CreateDirectory(exportsFolder);
+            }
+
+            var rutaCompleta = Path.Combine(exportsFolder, fileName);
+
+            // Hacemos un Save sin agotar el stream para que el File() posterior
+            // pueda devolverlo al navegador.
+            stream.Position = 0;
+            using (var fs = new FileStream(rutaCompleta, FileMode.Create))
+            {
+                await stream.CopyToAsync(fs);
+            }
+            stream.Position = 0;
+
+            return $"exports/{fileName}";
+        }
+
         /// <summary>
         /// Export ORIGINAL en formato Kronos (cabeceras en ingles, sin IA).
         /// Util para re-subir el Excel corregido al sistema upstream.
@@ -472,16 +527,27 @@ namespace ProyectoExcel.Controllers
                     fileName = $"Solicitudes_ConErrores_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
                 }
 
-                // 5. Registramos en auditoria que se ha descargado este lote
-                //    (la otra ventana al "Registro de Solicitudes" lee de ahi).
+                // 5. Persistir el Excel a disco para poder re-descargarlo desde el Registro.
+                //    Se guarda en wwwroot/exports/<filename>.xlsx.
+                var rutaArchivo = await GuardarExportEnDiscoAsync(stream, fileName);
+
+                // 6. UN unico registro de auditoria por descarga (no por solicitud).
+                //    En valoresDespues guardamos el nombre del archivo y el total de filas,
+                //    para que el Registro pueda construir el boton de re-descarga.
+                int idRepresentativo = idsConErrores.FirstOrDefault();
+                string valoresJson =
+                    $"{{\"archivo\":\"{fileName}\",\"total\":{idsConErrores.Count}}}";
+
+                await _solicitudDAO.RegistrarEnAuditoriaAsync(
+                    idRepresentativo,
+                    accion: conIA ? "DESCARGAR_ERRONEAS_IA" : "DESCARGAR_ERRONEAS",
+                    campo: null,
+                    razon: $"Descarga {(conIA ? "en español con sugerencias IA" : "formato Kronos")} ({idsConErrores.Count} solicitudes)",
+                    valoresDespues: valoresJson);
+
+                // 7. Eliminar las solicitudes ya exportadas.
                 foreach (var id in idsConErrores)
                 {
-                    await _solicitudDAO.RegistrarEnAuditoriaAsync(
-                        id,
-                        accion: conIA ? "DESCARGAR_ERRONEAS_IA" : "DESCARGAR_ERRONEAS",
-                        campo: null,
-                        razon: $"Descarga en {(conIA ? "español con sugerencias IA" : "formato Kronos")}");
-
                     await _solicitudDAO.EliminarSolicitudAsync(id);
                 }
 

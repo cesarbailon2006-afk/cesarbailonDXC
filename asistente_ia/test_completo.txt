@@ -1,0 +1,24 @@
+=== BATERIA DE TESTS - 29/05/2026  9:47:13,54 === 
+ 
+##### MICROSERVICIO PYTHON localhost:8000 ##### 
+ 
+--- /health --- 
+{"status":"ok","version":"0.1.0","catalogosCargados":[],"embeddingsListos":true,"clasificadorListo":true} 
+ 
+--- Capa 1 fuzzy: Manager con typo de 1 letra --- 
+Request: campo=Manager valor="Estaun Munos" 
+{"diagnostico":"El valor 'Estaun Munos' del campo 'Manager' no cumple la regla MANAGER_VALIDO.","explicacion":"El valor introducido se parece a 'Estaun Muñoz, Carlos' con un 85% de similitud. Probablemente es un error tipografico.","sugerencia":{"campo":"Manager","valorPropuesto":"Estaun Muñoz, Carlos","confianza":0.855,"metodo":"fuzzy"},"alternativas":[],"fuentes":["regla:MANAGER_VALIDO","catalogo:managers"],"procesadoMs":0} 
+ 
+--- Capa 1 fuzzy: Subtipo con letras quitadas --- 
+Request: campo=Subtipo valor="ES ON CALL WEEK NORMAL CYA - DISP SEMANA ORDINAR" 
+{"diagnostico":"El valor 'ES ON CALL WEEK NORMAL CYA - DISP SEMANA ORDINAR' del campo 'Subtipo' no cumple la regla SUBTIPO_VALIDO.","explicacion":"El valor introducido se parece a 'ES ON CALL WEEK NORMAL CYA - DISP SEMANA ORDINARIO' con un 98% de similitud. Probablemente es un error tipografico.","sugerencia":{"campo":"Subtipo","valorPropuesto":"ES ON CALL WEEK NORMAL CYA - DISP SEMANA ORDINARIO","confianza":0.98,"metodo":"fuzzy"},"alternativas":[{"valor":"ES ONCALL WEEK NORMAL OUT-DISPON SEMANAL ORDINARIA","confianza":0.857},{"valor":"ES EXTENDED TI - IT PROLONGADA","confianza":0.855},{"valor":"ES FRAN. DAY - CYA - TIME","confianza":0.855}],"fuentes":["regla:SUBTIPO_VALIDO","catalogo:subtiposvalidos"],"procesadoMs":2} 
+ 
+--- Capa 2 embeddings: Subtipo con forma totalmente distinta --- 
+Request: campo=Subtipo valor="DISPONIBILIDAD SEMANAL ORDINARIA" 
+{"diagnostico":"El valor 'DISPONIBILIDAD SEMANAL ORDINARIA' del campo 'Subtipo' no cumple la regla SUBTIPO_VALIDO.","explicacion":"El valor introducido se parece a 'ES DAILY ONCALL PUB HOL - DISPONIBILIDAD FESTIVO' con un 85% de similitud. Probablemente es un error tipografico.","sugerencia":{"campo":"Subtipo","valorPropuesto":"ES DAILY ONCALL PUB HOL - DISPONIBILIDAD FESTIVO","confianza":0.855,"metodo":"fuzzy"},"alternativas":[{"valor":"ES FRAN. ORDINARY DAY  - CYA - FRANQ. ORDINARIA DI","confianza":0.855},{"valor":"ES FRAN. ORDINARY DAY  - OUT - FRANQ. ORDINARIA DI","confianza":0.855},{"valor":"ES FRAN. ORDINARY NIGHT  - CYA - FRANQ. ORDINARIA","confianza":0.855}],"fuentes":["regla:SUBTIPO_VALIDO","catalogo:subtiposvalidos"],"procesadoMs":9} 
+ 
+--- Capa 1 fuzzy: CodigoPago con typo --- 
+Request: campo=CodigoPago valor="DISPON SEMANL ORDINARIA CYA" 
+{"diagnostico":"El valor 'DISPON SEMANL ORDINARIA CYA' del campo 'CodigoPago' no cumple la regla CODIGO_PAGO_VALIDO.","explicacion":"El valor introducido se parece a 'DISPON SEMANAL ORDINARIA CYA' con un 98% de similitud. Probablemente es un error tipografico.","sugerencia":{"campo":"CodigoPago","valorPropuesto":"DISPON SEMANAL ORDINARIA CYA","confianza":0.982,"metodo":"fuzzy"},"alternativas":[{"valor":"DISPON DIARIA ESPECIAL CYA","confianza":0.789},{"valor":"DISPON SEMANAL ESPECIAL CYA","confianza":0.741},{"valor":"UTS ORDINARIA DIA CYA","confianza":0.726}],"fuentes":["regla:CODIGO_PAGO_VALIDO","catalogo:codigosdepago"],"procesadoMs":0} 
+ 
+=== FIN === 

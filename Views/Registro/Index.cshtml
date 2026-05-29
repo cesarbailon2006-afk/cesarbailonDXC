@@ -55,7 +55,9 @@
                     <label class="form-label mb-1 small text-muted">Accion</label>
                     <select name="accion" class="form-select form-select-sm">
                         <option value="">Todas</option>
+                        <option value="CARGAR_EXCEL"          selected="@((string)ViewBag.Accion == "CARGAR_EXCEL")">Carga Excel</option>
                         <option value="VALIDAR"               selected="@((string)ViewBag.Accion == "VALIDAR")">Validacion</option>
+                        <option value="DESCARGAR_VALIDAS"     selected="@((string)ViewBag.Accion == "DESCARGAR_VALIDAS")">Descarga (validas)</option>
                         <option value="DESCARGAR_ERRONEAS"    selected="@((string)ViewBag.Accion == "DESCARGAR_ERRONEAS")">Descarga (Kronos)</option>
                         <option value="DESCARGAR_ERRONEAS_IA" selected="@((string)ViewBag.Accion == "DESCARGAR_ERRONEAS_IA")">Descarga (con IA)</option>
                         <option value="APLICAR_SUGERENCIA"    selected="@((string)ViewBag.Accion == "APLICAR_SUGERENCIA")">Sugerencia IA aplicada</option>
@@ -79,9 +81,13 @@
                     <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
                         <i class="bi bi-funnel me-1"></i>Filtrar
                     </button>
-                    <a href="@Url.Action("Index")" class="btn btn-outline-secondary btn-sm" title="Limpiar">
+                    <a href="@Url.Action("Index")" class="btn btn-outline-secondary btn-sm" title="Limpiar filtros">
                         <i class="bi bi-x-lg"></i>
                     </a>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="btnCopiarEnlaceRegistro"
+                            title="Copia al portapapeles la URL con los filtros aplicados">
+                        <i class="bi bi-link-45deg"></i>
+                    </button>
                 </div>
             </div>
         </div>
@@ -100,13 +106,14 @@
                             <th>Manager</th>
                             <th>Campo</th>
                             <th>Detalle</th>
+                            <th style="width: 130px;">Archivo</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if (!Model.Any())
                         {
                             <tr>
-                                <td colspan="6" class="text-center text-muted py-5">
+                                <td colspan="7" class="text-center text-muted py-5">
                                     <i class="bi bi-inbox fs-1 d-block mb-2"></i>
                                     Aun no hay actividad registrada con los filtros aplicados.
                                 </td>
@@ -116,6 +123,20 @@
                         {
                             foreach (var r in Model)
                             {
+                                // Extraer el nombre del archivo desde ValoresDespues JSON
+                                // (formato: {"archivo":"Solicitudes_X.xlsx","total":5})
+                                string? nombreArchivo = null;
+                                if (!string.IsNullOrWhiteSpace(r.ValoresDespues))
+                                {
+                                    try
+                                    {
+                                        using var doc = System.Text.Json.JsonDocument.Parse(r.ValoresDespues);
+                                        if (doc.RootElement.TryGetProperty("archivo", out var nombre))
+                                            nombreArchivo = nombre.GetString();
+                                    }
+                                    catch { /* ignorar parse errors */ }
+                                }
+
                                 <tr>
                                     <td><small>@r.FechaAccion.ToString("dd/MM/yyyy HH:mm:ss")</small></td>
                                     <td>
@@ -125,6 +146,21 @@
                                     <td><small>@r.ManagerName</small></td>
                                     <td><small class="text-muted">@(r.CampoModificado ?? "-")</small></td>
                                     <td><small>@(r.RazonCambio ?? "-")</small></td>
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(nombreArchivo))
+                                        {
+                                            <a asp-action="DescargarArchivo"
+                                               asp-route-archivo="@nombreArchivo"
+                                               class="btn btn-sm btn-outline-primary"
+                                               title="Re-descargar @nombreArchivo">
+                                                <i class="bi bi-cloud-download"></i> Re-descargar
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <small class="text-muted">-</small>
+                                        }
+                                    </td>
                                 </tr>
                             }
                         }
@@ -140,3 +176,27 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Copia la URL actual (con filtros) al portapapeles. Util para
+        // mandar por email un link directo a la vista filtrada.
+        document.getElementById('btnCopiarEnlaceRegistro')?.addEventListener('click', async () => {
+            const btn = document.getElementById('btnCopiarEnlaceRegistro');
+            try {
+                await navigator.clipboard.writeText(window.location.href);
+                const html = btn.innerHTML;
+                btn.classList.remove('btn-outline-primary');
+                btn.classList.add('btn-success');
+                btn.innerHTML = '<i class="bi bi-check2"></i>';
+                setTimeout(() => {
+                    btn.innerHTML = html;
+                    btn.classList.remove('btn-success');
+                    btn.classList.add('btn-outline-primary');
+                }, 1500);
+            } catch (e) {
+                alert('No se pudo copiar al portapapeles. URL:\n\n' + window.location.href);
+            }
+        });
+    </script>
+}

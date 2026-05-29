@@ -34,6 +34,8 @@ public class Validador_solicitud
     private readonly SubtipoValidoDAO _subtipoDAO;
     private readonly ReglaCategoriaDAO _reglaCategoriaDAO;
     private readonly EmpresaValidaDAO _empresaDAO;
+    private readonly ManagerDAO _managerDAO;
+    private readonly CodigoDePagoDAO _codigoDePagoDAO;
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache;
     private readonly ILogger<Validador_solicitud> _logger;
@@ -47,6 +49,8 @@ public class Validador_solicitud
         SubtipoValidoDAO subtipoDAO,
         ReglaCategoriaDAO reglaCategoriaDAO,
         EmpresaValidaDAO empresaDAO,
+        ManagerDAO managerDAO,
+        CodigoDePagoDAO codigoDePagoDAO,
         ReglaComentarioDAO reglaComentarioDAO,
         HttpClient httpClient,
         IMemoryCache cache,
@@ -58,6 +62,8 @@ public class Validador_solicitud
         _subtipoDAO = subtipoDAO;
         _reglaCategoriaDAO = reglaCategoriaDAO;
         _empresaDAO = empresaDAO;
+        _managerDAO = managerDAO;
+        _codigoDePagoDAO = codigoDePagoDAO;
         _httpClient = httpClient;
 
         _invalidator = invalidator;
@@ -90,9 +96,32 @@ public class Validador_solicitud
             return await _subtipoDAO.ObtenerSubtiposActivosAsync();
         }) ?? new HashSet<string>();
 
+        // Cargamos los catalogos de Managers y CodigosDePago en cache para
+        // poder evaluar las reglas MANAGER_VALIDO y CODIGO_PAGO_VALIDO sin
+        // pegar a la BD en cada fila.
+        var managersValidos = await _cache.GetOrCreateAsync("ManagersActivos", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            entry.AddExpirationToken(_invalidator.RulesToken);
+            var todos = await _managerDAO.ObtenerTodosAsync();
+            return new HashSet<string>(
+                todos.Select(m => m.ManagerName ?? string.Empty),
+                StringComparer.OrdinalIgnoreCase);
+        }) ?? new HashSet<string>();
+
+        var codigosPagoValidos = await _cache.GetOrCreateAsync("CodigosPagoActivos", async entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
+            entry.AddExpirationToken(_invalidator.RulesToken);
+            var todos = await _codigoDePagoDAO.ObtenerTodosAsync();
+            return new HashSet<string>(
+                todos.Select(c => c.Codigo ?? string.Empty),
+                StringComparer.OrdinalIgnoreCase);
+        }) ?? new HashSet<string>();
+
         foreach (var regla in reglas)
         {
-            bool falla = EvaluarRegla(regla, s, subtiposValidos);
+            bool falla = EvaluarRegla(regla, s, subtiposValidos, managersValidos, codigosPagoValidos);
             if (falla)
             {
                 errores.Add(new ValidationError
@@ -159,7 +188,12 @@ public class Validador_solicitud
         return ValidarAsync(s).GetAwaiter().GetResult();
     }
 
-    private bool EvaluarRegla(ReglaValidacion regla, Solicitud s, HashSet<string> subtiposValidos)
+    private bool EvaluarRegla(
+        ReglaValidacion regla,
+        Solicitud s,
+        HashSet<string> subtiposValidos,
+        HashSet<string> managersValidos,
+        HashSet<string> codigosPagoValidos)
     {
         try
         {
@@ -185,6 +219,13 @@ public class Validador_solicitud
                 // Todos
                 "FORMATO_VALOR_IGUAL" => EvalValorIgual(regla, s),
 
+                // Catalogos: comprueban que el valor exista en el catalogo
+                // correspondiente. Cuando fallan, el orquestador IA propone
+                // una correccion via fuzzy/embeddings/clasificador.
+                "SUBTIPO_VALIDO" => EvalSubtipoEnCatalogo(s, subtiposValidos),
+                "MANAGER_VALIDO" => EvalManagerEnCatalogo(s, managersValidos),
+                "CODIGO_PAGO_VALIDO" => EvalCodigoPagoEnCatalogo(s, codigosPagoValidos),
+
                 _ => false
             };
         }
@@ -201,6 +242,36 @@ public class Validador_solicitud
     // MÉTODOS DE VALIDACIÓN
     // Retornan TRUE si la regla FALLA (hay error)
     // ==========================================
+
+    // Catalogo de subtipos: falla si el codigo no esta en SubtiposValidos
+    // con Activo=1. Solo dispara si hay codigo (no fallamos por subtipo vacio,
+    // de eso se ocupa la regla de obligatorio cuando se reactive).
+    private bool EvalSubtipoEnCatalogo(Solicitud s, HashSet<string> subtiposValidos)
+    {
+        var codigo = s.SubtipoObj?.Codigo;
+        if (string.IsNullOrWhiteSpace(codigo)) return false;
+        return !subtiposValidos.Contains(codigo);
+    }
+
+    // Catalogo de managers: falla si el ManagerName no esta en la tabla Managers.
+    // Es lo que dispara la sugerencia IA para typos tipicos
+    // ("Estaun Munos" -> "Estaun Munoz, Carlos").
+    private bool EvalManagerEnCatalogo(Solicitud s, HashSet<string> managersValidos)
+    {
+        var nombre = s.Manager?.ManagerName;
+        if (string.IsNullOrWhiteSpace(nombre)) return false;
+        return !managersValidos.Contains(nombre);
+    }
+
+    // Catalogo de codigos de pago: falla si el codigo no esta en CodigosDePago.
+    // El clasificador (capa 3) puede sugerirlo desde el subtipo con muy alta
+    // confianza si el contexto es claro.
+    private bool EvalCodigoPagoEnCatalogo(Solicitud s, HashSet<string> codigosPagoValidos)
+    {
+        var codigo = s.detalles?.CodigoDePagoObj?.Codigo;
+        if (string.IsNullOrWhiteSpace(codigo)) return false;
+        return !codigosPagoValidos.Contains(codigo);
+    }
 
     // La regla exige que el valor sea MENOR que Parametro1. Falla si es >=
     private bool EvalNumeroMenorQue(ReglaValidacion regla, Solicitud s)

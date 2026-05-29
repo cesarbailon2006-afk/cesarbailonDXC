@@ -1,0 +1,10 @@
+=== 27/05/2026  9:06:15,93 === 
+=== git stash === 
+warning: in the working copy of 'fix_push.log', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'fix_push2.log', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'push_final.bat', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'push_final.log', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'push_only.bat', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'push_only.log', LF will be replaced by CRLF the next time Git touches it
+Saved working directory and index state On Practicas_DXC_primer_año: auto
+warning: failed to remove push_final.log: Invalid argument

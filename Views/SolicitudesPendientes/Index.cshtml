@@ -87,6 +87,10 @@
             <button type="button" class="btn btn-outline-secondary btn-sm" data-filter-clear>
                 <i class="bi bi-x-circle me-1"></i>Limpiar filtros
             </button>
+            <button type="button" class="btn btn-outline-primary btn-sm ms-1" data-filter-share
+                    title="Copia al portapapeles la URL con los filtros actuales aplicados">
+                <i class="bi bi-link-45deg me-1"></i>Copiar enlace
+            </button>
         </div>
     </div>
 
@@ -316,6 +320,10 @@
             <div class="col-md-auto">
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-filter-clear>
                     <i class="bi bi-x-circle me-1"></i>Limpiar filtros
+                </button>
+                <button type="button" class="btn btn-outline-primary btn-sm ms-1" data-filter-share
+                        title="Copia al portapapeles la URL con los filtros actuales aplicados">
+                    <i class="bi bi-link-45deg me-1"></i>Copiar enlace
                 </button>
             </div>
         </div>
@@ -731,6 +739,34 @@
             const empleadoFilter = panel.querySelector('[data-filter-field="empleado"]');
             const subtipoFilter = panel.querySelector('[data-filter-field="subtipo"]');
             const clearButton = panel.querySelector('[data-filter-clear]');
+            const shareButton = panel.querySelector('[data-filter-share]');
+
+            // === Persistencia URL ===
+            // Cada panel usa prefijo distinto en query string para no colisionar:
+            //   tablaValidas  -> v_manager, v_empleado, v_subtipo
+            //   tablaErrores  -> e_manager, e_empleado, e_subtipo
+            const prefijo = tableId === 'tablaErrores' ? 'e_' : 'v_';
+
+            function leerDeUrl() {
+                const params = new URLSearchParams(window.location.search);
+                if (managerFilter && params.has(prefijo + 'manager')) managerFilter.value = params.get(prefijo + 'manager');
+                if (empleadoFilter && params.has(prefijo + 'empleado')) empleadoFilter.value = params.get(prefijo + 'empleado');
+                if (subtipoFilter && params.has(prefijo + 'subtipo')) subtipoFilter.value = params.get(prefijo + 'subtipo');
+            }
+
+            function escribirEnUrl() {
+                const params = new URLSearchParams(window.location.search);
+                const fields = { manager: managerFilter, empleado: empleadoFilter, subtipo: subtipoFilter };
+                Object.entries(fields).forEach(([key, input]) => {
+                    if (!input) return;
+                    const val = input.value?.trim();
+                    if (val) params.set(prefijo + key, val);
+                    else params.delete(prefijo + key);
+                });
+                const nueva = params.toString();
+                const url = nueva ? `${window.location.pathname}?${nueva}` : window.location.pathname;
+                history.replaceState(null, '', url);
+            }
 
             function applyFilters() {
                 const manager = normalizeFilterValue(managerFilter?.value);
@@ -755,6 +791,7 @@
                 }
 
                 counter.textContent = `${visibleCount} de ${rows.length} registros visibles`;
+                escribirEnUrl();
             }
 
             [managerFilter, empleadoFilter, subtipoFilter].forEach(filter => {
@@ -769,6 +806,21 @@
                 applyFilters();
             });
 
+            // Boton "Copiar enlace": guarda la URL actual (con los filtros aplicados)
+            // en el portapapeles para que el manager pueda mandarsela por email.
+            shareButton?.addEventListener('click', async () => {
+                try {
+                    await navigator.clipboard.writeText(window.location.href);
+                    const txt = shareButton.innerHTML;
+                    shareButton.innerHTML = '<i class="bi bi-check2"></i> Copiado';
+                    setTimeout(() => { shareButton.innerHTML = txt; }, 1500);
+                } catch (e) {
+                    alert('No se pudo copiar al portapapeles. URL:\n\n' + window.location.href);
+                }
+            });
+
+            // En el primer render leemos la URL y aplicamos los filtros.
+            leerDeUrl();
             applyFilters();
         }
 

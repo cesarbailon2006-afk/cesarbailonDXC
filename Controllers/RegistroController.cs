@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using ProyectoExcel.Filters;
 using ProyectoExcel.Models.DAO;
 using System;
+using System.IO;
 using System.Threading.Tasks;
 
 namespace ProyectoExcel.Controllers;
@@ -20,6 +21,32 @@ public class RegistroController : Controller
     public RegistroController(RegistroAuditoriaDAO dao)
     {
         _dao = dao;
+    }
+
+    /// <summary>
+    /// Sirve un Excel persistido en wwwroot/exports/. Permite re-descargar
+    /// desde el Registro las descargas pasadas (botón inline en cada fila
+    /// con accion DESCARGAR_*).
+    /// </summary>
+    [HttpGet]
+    public IActionResult DescargarArchivo(string archivo)
+    {
+        if (string.IsNullOrWhiteSpace(archivo)) return BadRequest("Falta el parametro archivo.");
+
+        // Sanitizacion: solo permitir nombre, no rutas relativas.
+        var safe = Path.GetFileName(archivo);
+        if (safe != archivo) return BadRequest("Nombre invalido.");
+
+        var ruta = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "exports", safe);
+        if (!System.IO.File.Exists(ruta))
+        {
+            return NotFound($"No se ha encontrado {safe}. El archivo puede haber sido limpiado del servidor.");
+        }
+
+        var bytes = System.IO.File.ReadAllBytes(ruta);
+        return File(bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            safe);
     }
 
     public async Task<IActionResult> Index(

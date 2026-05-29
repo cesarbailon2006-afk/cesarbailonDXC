@@ -2,6 +2,17 @@
 .claude/
 [Bb]in/
 [Oo]bj/
+
+# Excels exportados desde la app: cada descarga deja un fichero en
+# wwwroot/exports/ para poder re-descargar desde el Registro. No se
+# suben al repo porque contienen PII de empleados.
+wwwroot/exports/
+
+# Paquete de entrega de las practicas (memoria + datasets + modelos + scripts).
+# No se sube al repo porque contiene los .pkl entrenados con PII (ids reales
+# de empleados) y los csv de catalogos. Es material complementario al repo,
+# no parte del codigo fuente.
+Entrega_Practicas_DXC/
 *.user
 *.suo
 ReglasValidacion_Azure.sql

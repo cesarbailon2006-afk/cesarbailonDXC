@@ -31,6 +31,8 @@ public class RegistroAuditoria
         "VALIDAR" => "Validada",
         "DESCARGAR_ERRONEAS" => "Descarga (Kronos)",
         "DESCARGAR_ERRONEAS_IA" => "Descarga (con IA)",
+        "DESCARGAR_VALIDAS" => "Descarga (validas)",
+        "CARGAR_EXCEL" => "Carga Excel",
         "APLICAR_SUGERENCIA" => "Sugerencia IA aplicada",
         "EDITAR" => "Editada",
         _ => Accion
@@ -44,6 +46,8 @@ public class RegistroAuditoria
         "VALIDAR" => "bg-success",
         "DESCARGAR_ERRONEAS" => "bg-secondary",
         "DESCARGAR_ERRONEAS_IA" => "bg-danger",
+        "DESCARGAR_VALIDAS" => "bg-success",
+        "CARGAR_EXCEL" => "bg-info text-dark",
         "APLICAR_SUGERENCIA" => "bg-primary",
         "EDITAR" => "bg-warning text-dark",
         _ => "bg-light text-dark"
