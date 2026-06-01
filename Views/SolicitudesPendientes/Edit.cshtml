@@ -98,6 +98,141 @@
             </div>
         </div>
 
+        @* ================================================================
+           Panel de sugerencia IA (validacion secuencial copiable).
+           Muestra solo el primer error pendiente; los siguientes apareceran
+           tras guardar este. Si hay sugerencia IA, ofrece valor copiable.
+           ================================================================ *@
+        @{
+            var errorActual = ViewBag.ErrorActual as ProyectoExcel.Models.ValidationError;
+            var pendientes = ViewBag.ErroresPendientes as int? ?? 0;
+        }
+        @if (TempData["GuardadoOk"] is string okMsg)
+        {
+            <div class="alert alert-info py-2 mb-2 d-flex align-items-center" role="alert">
+                <i class="bi bi-info-circle-fill me-2"></i>
+                <span>@okMsg</span>
+            </div>
+        }
+        @if (errorActual != null)
+        {
+            var sug = errorActual.Sugerencia?.Sugerencia;
+            var alternativas = errorActual.Sugerencia?.Alternativas;
+            <div class="card mb-3 border-danger shadow-sm">
+                <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center py-2">
+                    <div>
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                        <strong>Error a corregir</strong>
+                        <span class="badge bg-light text-dark ms-2">@errorActual.Codigo</span>
+                    </div>
+                    @if (pendientes > 1)
+                    {
+                        <small><i class="bi bi-stack me-1"></i>Quedan @pendientes errores en cola</small>
+                    }
+                </div>
+                <div class="card-body py-3">
+                    <div class="mb-2">
+                        <strong>Descripcion:</strong>
+                        <span>@errorActual.Descripcion</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(errorActual.ValorActual))
+                    {
+                        <div class="mb-2">
+                            <strong>Valor actual:</strong>
+                            <code class="text-danger">@errorActual.ValorActual</code>
+                        </div>
+                    }
+                    @if (sug != null)
+                    {
+                        var targetKey = MapFieldKey(errorActual.Campo ?? "");
+                        <div class="alert alert-success py-2 my-2">
+                            <div class="d-flex align-items-start">
+                                <i class="bi bi-lightbulb-fill text-warning me-2 fs-5 mt-1"></i>
+                                <div class="flex-grow-1">
+                                    <div class="small text-muted mb-1">
+                                        Sugerencia del Asistente IA
+                                        <span class="badge bg-success ms-1">@($"{sug.Confianza * 100:F0}%")</span>
+                                        <span class="text-muted ms-1">(metodo: @sug.Metodo)</span>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="text"
+                                               class="form-control form-control-sm flex-grow-1 fw-bold text-success bg-white"
+                                               id="sugerenciaIaValor"
+                                               value="@sug.ValorPropuesto"
+                                               readonly
+                                               onclick="this.select();" />
+                                        <button type="button"
+                                                class="btn btn-primary btn-sm"
+                                                id="btnAplicarSugerencia"
+                                                data-valor="@sug.ValorPropuesto"
+                                                data-target-key="@targetKey"
+                                                title="Autocompleta el campo del formulario con este valor">
+                                            <i class="bi bi-magic me-1"></i>Aplicar
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-outline-success btn-sm"
+                                                id="btnCopiarSugerencia"
+                                                data-valor="@sug.ValorPropuesto"
+                                                title="Copia el valor al portapapeles">
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                    </div>
+                                    <div class="small text-muted mt-1">
+                                        <i class="bi bi-info-circle me-1"></i>
+                                        <strong>Aplicar</strong> rellena el campo automaticamente.
+                                        <strong>Copiar</strong> es por si prefieres pegarlo a mano.
+                                    </div>
+                                    @if (alternativas != null && alternativas.Count > 0)
+                                    {
+                                        <details class="mt-2">
+                                            <summary class="small text-muted" style="cursor:pointer;">
+                                                Ver @alternativas.Count alternativa@(alternativas.Count == 1 ? "" : "s") menos probable@(alternativas.Count == 1 ? "" : "s")
+                                            </summary>
+                                            <ul class="list-unstyled mt-2 mb-0 small">
+                                                @foreach (var alt in alternativas)
+                                                {
+                                                    <li class="d-flex align-items-center gap-2 mb-1">
+                                                        <code class="flex-grow-1">@alt.Valor</code>
+                                                        <span class="badge bg-secondary">@($"{alt.Confianza * 100:F0}%")</span>
+                                                        <button type="button"
+                                                                class="btn btn-outline-primary btn-sm btn-aplicar-alt"
+                                                                data-valor="@alt.Valor"
+                                                                data-target-key="@targetKey"
+                                                                title="Aplicar esta alternativa al campo">
+                                                            <i class="bi bi-magic"></i>
+                                                        </button>
+                                                        <button type="button"
+                                                                class="btn btn-outline-secondary btn-sm btn-copiar-alt"
+                                                                data-valor="@alt.Valor"
+                                                                title="Copiar esta alternativa">
+                                                            <i class="bi bi-clipboard"></i>
+                                                        </button>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </details>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-warning py-2 my-2 mb-0 small">
+                            <i class="bi bi-info-circle me-1"></i>
+                            La IA no ha encontrado una sugerencia con confianza suficiente para este error.
+                            Corrigelo manualmente.
+                        </div>
+                    }
+                    <div class="small text-muted mt-2">
+                        <i class="bi bi-arrow-down me-1"></i>
+                        Edita el campo correspondiente abajo, pulsa <strong>Guardar Cambios</strong>,
+                        y aparecera el siguiente error si lo hay.
+                    </div>
+                </div>
+            </div>
+        }
+
         <!-- Fila 1: Empleado + Manager -->
         <div class="row g-2 mb-2 top-row">
             <div class="col-md-6">
@@ -455,6 +590,160 @@
             }
 
             aplicarEstado();
+        })();
+
+        // =============================================================
+        // Autocompletado de la sugerencia IA en el campo correspondiente
+        // del formulario + boton secundario "Copiar" como fallback.
+        // =============================================================
+        (function () {
+            // Mapeo de "key logica" (la que devuelve MapFieldKey en Razor)
+            // al identificador del elemento HTML en el formulario de Editar.
+            var TARGET_MAP = {
+                'IdSubtipo':       { id: 'selectIdSubtipo',     type: 'select' },
+                'IdCodigoDePago':  { id: 'selectIdCodigoPago',  type: 'select' },
+                'AmountInHours':   { id: 'inputAmountInHours',  type: 'input'  },
+                'CommentsNotes':   { name: 'detalles.CommentsNotes', type: 'textarea' },
+                'IdCurrentRequestStatus': { name: 'IdCurrentRequestStatus', type: 'select' },
+                'FechaInicio':     { name: 'detalles.FechaInicio', type: 'input' },
+                'FechaFin':        { name: 'detalles.FechaFin',    type: 'input' },
+                'HoraInicio':      { id: 'selectHoraInicioHora', type: 'select' }
+            };
+
+            function resolverElemento(targetKey) {
+                var mapping = TARGET_MAP[targetKey];
+                if (!mapping) return null;
+                if (mapping.id) return document.getElementById(mapping.id);
+                if (mapping.name) return document.querySelector('[name="' + mapping.name + '"]');
+                return null;
+            }
+
+            function flashField(el) {
+                if (!el) return;
+                el.style.transition = 'box-shadow 0.3s, border-color 0.3s';
+                var origShadow = el.style.boxShadow;
+                var origBorder = el.style.borderColor;
+                el.style.boxShadow = '0 0 0 0.25rem rgba(40, 167, 69, 0.4)';
+                el.style.borderColor = '#28a745';
+                // Scroll suave hasta el campo
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                setTimeout(function () {
+                    el.style.boxShadow = origShadow;
+                    el.style.borderColor = origBorder;
+                }, 1500);
+            }
+
+            function flashBtnOk(btn, msgOk) {
+                if (!btn) return;
+                var html = btn.innerHTML;
+                var addCls = 'btn-success', rmCls = btn.classList.contains('btn-primary') ? 'btn-primary' : 'btn-outline-success';
+                btn.innerHTML = '<i class="bi bi-check-lg me-1"></i>' + (msgOk || 'OK');
+                btn.classList.add('btn-success');
+                btn.classList.remove(rmCls);
+                setTimeout(function () {
+                    btn.innerHTML = html;
+                    btn.classList.add(rmCls);
+                    btn.classList.remove('btn-success');
+                }, 1500);
+            }
+
+            // ----- COPIAR al portapapeles -----
+            function copiar(valor, btn) {
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(valor).then(function () {
+                        flashBtnOk(btn, 'Copiado');
+                    });
+                } else {
+                    var ta = document.createElement('textarea');
+                    ta.value = valor;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'absolute';
+                    ta.style.left = '-9999px';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try { document.execCommand('copy'); flashBtnOk(btn, 'Copiado'); }
+                    catch (e) { console.warn('Copy fallido', e); }
+                    document.body.removeChild(ta);
+                }
+            }
+
+            // ----- APLICAR (autocompletar el campo) -----
+            function aplicar(valor, targetKey, btn) {
+                var el = resolverElemento(targetKey);
+                if (!el) {
+                    // Sin target conocido: fallback a copiar
+                    console.warn('No se encontro target para key', targetKey, '- fallback a copiar');
+                    copiar(valor, btn);
+                    return;
+                }
+
+                var tag = el.tagName.toUpperCase();
+                if (tag === 'SELECT') {
+                    // Busca la option cuyo texto coincida (case-insensitive)
+                    var matched = false;
+                    var valorNorm = (valor || '').trim().toLowerCase();
+                    for (var i = 0; i < el.options.length; i++) {
+                        var opt = el.options[i];
+                        if ((opt.text || '').trim().toLowerCase() === valorNorm) {
+                            el.value = opt.value;
+                            el.dispatchEvent(new Event('change', { bubbles: true }));
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if (!matched) {
+                        // Si no encontramos la opcion exacta, intentamos un match parcial
+                        for (var j = 0; j < el.options.length; j++) {
+                            var opt2 = el.options[j];
+                            if ((opt2.text || '').trim().toLowerCase().includes(valorNorm)
+                                || valorNorm.includes((opt2.text || '').trim().toLowerCase())) {
+                                el.value = opt2.value;
+                                el.dispatchEvent(new Event('change', { bubbles: true }));
+                                matched = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!matched) {
+                        alert('No se encontro "' + valor + '" en las opciones del campo. Comprueba el catalogo.');
+                        return;
+                    }
+                } else {
+                    // input / textarea
+                    el.value = valor;
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                    el.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                flashField(el);
+                flashBtnOk(btn, 'Aplicado');
+            }
+
+            // ----- Wire up -----
+            var btnAplicar = document.getElementById('btnAplicarSugerencia');
+            if (btnAplicar) {
+                btnAplicar.addEventListener('click', function () {
+                    aplicar(btnAplicar.dataset.valor || '', btnAplicar.dataset.targetKey || '', btnAplicar);
+                });
+            }
+
+            var btnCopiar = document.getElementById('btnCopiarSugerencia');
+            if (btnCopiar) {
+                btnCopiar.addEventListener('click', function () {
+                    copiar(btnCopiar.dataset.valor || '', btnCopiar);
+                });
+            }
+
+            document.querySelectorAll('.btn-aplicar-alt').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    aplicar(btn.dataset.valor || '', btn.dataset.targetKey || '', btn);
+                });
+            });
+
+            document.querySelectorAll('.btn-copiar-alt').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    copiar(btn.dataset.valor || '', btn);
+                });
+            });
         })();
     </script>
 }

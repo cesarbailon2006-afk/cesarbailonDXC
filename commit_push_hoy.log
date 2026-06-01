@@ -1,0 +1,17 @@
+=== ARRANQUE 01/06/2026 13:21:11,05 === 
+ 
+Borrando HEAD.lock... 
+=== git status === 
+AM COMMIT_Y_PUSH_HOY.bat
+M  Controllers/SolicitudesPendientesController.cs
+A  PUSH_NUEVO_REPO.bat
+A  SQL/Demo_BotonCopiar_NuevasSolicitudes.sql
+A  SQL/Generar_Historico_Validadas.sql
+M  Views/SolicitudesPendientes/Edit.cshtml
+M  Views/SolicitudesPendientes/Index.cshtml
+A  asistente_ia/entrenar_completo.bat
+A  asistente_ia/train/exportar_validadas.py
+AM commit_push_hoy.log
+A  push_nuevo_repo.log
+ 
+=== git add -A === 

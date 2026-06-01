@@ -278,17 +278,11 @@
                 <small id="tablaErroresCounter" class="text-muted" data-total="@solicitudesConErrores.Count">@solicitudesConErrores.Count de @solicitudesConErrores.Count registros visibles</small>
             </div>
         </div>
-        <div class="d-flex gap-2">
-            <a asp-action="DescargarConErrores"
-               class="btn btn-outline-danger btn-sm btn-export"
-               title="Excel con cabeceras en ingles (formato Kronos). Util para re-subir tras corregir.">
-                <i class="bi bi-file-earmark-excel me-1"></i> Exportar Erroneas
-            </a>
-            <a asp-action="DescargarConErroresIA"
-               class="btn btn-danger btn-sm btn-export"
-               title="Excel en español con columnas 'Errores detectados' y 'Que corregir' (sugerencias IA).">
-                <i class="bi bi-magic me-1"></i> Exportar con IA
-            </a>
+        <div class="d-flex gap-2 align-items-center">
+            <span class="text-muted small fst-italic">
+                <i class="bi bi-info-circle me-1"></i>
+                Para corregir, abre cada solicitud con el lapiz: veras la sugerencia IA copiable.
+            </span>
         </div>
     </div>
 

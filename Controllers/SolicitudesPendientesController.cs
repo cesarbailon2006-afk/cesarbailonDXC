@@ -271,9 +271,27 @@ namespace ProyectoExcel.Controllers
             var erroresIA = await _validator.ValidarComentarioIndividualAsync(solicitud);
             errores.AddRange(erroresIA);
 
-            // 3. Pasarlos a la vista (usando ToUpper() por si hay diferencias de mayúsculas/minúsculas en BD)
+            // 3. Enriquecer cada error con la sugerencia del Asistente IA (panel copiable).
+            //    Reutilizamos la misma logica que en Index para mantener consistencia.
+            var sceLocal = new SolicitudConErrores { Solicitud = solicitud, Errores = errores };
+            await EnriquecerConSugerenciasAsync(sceLocal);
+
+            // 4. Validacion secuencial: ordenamos por severidad (ERROR primero)
+            //    y luego por codigo de regla. Solo se muestra el PRIMER error pendiente,
+            //    los demas quedan ocultos hasta que el de arriba se valide.
+            var todosErrores = errores
+                .Where(e => e.Severidad?.Trim().ToUpper() == "ERROR")
+                .OrderBy(e => e.Codigo ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var primerError = todosErrores.FirstOrDefault();
+
             ViewBag.Warnings = errores.Where(e => e.Severidad?.Trim().ToUpper() == "WARNING").ToList();
-            ViewBag.Errores = errores.Where(e => e.Severidad?.Trim().ToUpper() == "ERROR").ToList();
+            // Solo enviamos a la vista el primer error a corregir; los demas se mostraran
+            // en sucesivos guardados conforme se vayan resolviendo.
+            ViewBag.Errores = primerError != null ? new List<ValidationError> { primerError } : new List<ValidationError>();
+            ViewBag.ErroresPendientes = todosErrores.Count;
+            ViewBag.ErrorActual = primerError;
 
             return View(solicitud);
         }
@@ -310,7 +328,27 @@ namespace ProyectoExcel.Controllers
             try
             {
                 await _solicitudDAO.ActualizarAsync(solicitud);
-                return RedirectToAction(nameof(Index));
+
+                // Tras guardar, re-validamos. Solo redirigimos a Index cuando NO quedan
+                // errores pendientes. Mientras queden, seguimos en Editar mostrando el
+                // siguiente error a corregir ("hasta que no pasen del de arriba no se van").
+                var solicitudActualizada = await _solicitudDAO.ObtenerPorIdAsync(id) ?? solicitud;
+                var erroresPostGuardado = await _validator.ValidarAsync(solicitudActualizada);
+                var erroresIAPost = await _validator.ValidarComentarioIndividualAsync(solicitudActualizada);
+                erroresPostGuardado.AddRange(erroresIAPost);
+
+                bool quedanErrores = erroresPostGuardado.Any(e =>
+                    e.Severidad?.Trim().ToUpper() == "ERROR");
+
+                if (!quedanErrores)
+                {
+                    // Todo limpio: volvemos al listado.
+                    return RedirectToAction(nameof(Index));
+                }
+
+                // Quedan errores: re-cargamos la pagina con el siguiente pendiente.
+                TempData["GuardadoOk"] = "Guardado correctamente. Aun queda algun error por corregir.";
+                return RedirectToAction(nameof(Edit), new { id });
             }
             catch (Exception ex)
             {
@@ -334,8 +372,18 @@ namespace ProyectoExcel.Controllers
                 var erroresIA = await _validator.ValidarComentarioIndividualAsync(solicitud);
                 errores.AddRange(erroresIA);
 
+                // Tambien enriquecemos en la rama catch para que el panel IA siga visible.
+                var sceCatch = new SolicitudConErrores { Solicitud = solicitud, Errores = errores };
+                await EnriquecerConSugerenciasAsync(sceCatch);
+
+                var primerErrorCatch = errores
+                    .Where(e => e.Severidad?.Trim().ToUpper() == "ERROR")
+                    .OrderBy(e => e.Codigo ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                    .FirstOrDefault();
+
                 ViewBag.Warnings = errores.Where(e => e.Severidad?.Trim().ToUpper() == "WARNING").ToList();
-                ViewBag.Errores = errores.Where(e => e.Severidad?.Trim().ToUpper() == "ERROR").ToList();
+                ViewBag.Errores = primerErrorCatch != null ? new List<ValidationError> { primerErrorCatch } : new List<ValidationError>();
+                ViewBag.ErrorActual = primerErrorCatch;
 
                 return View(solicitud);
             }

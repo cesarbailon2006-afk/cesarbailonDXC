@@ -1,0 +1,13 @@
+=== PUSH NUEVO REPO 29/05/2026 11:42:19,64 === 
+ 
+=== Verificando origin === 
+origin	https://github.com/cesarbailon2006-afk/cesarbailonDXC.git (fetch)
+origin	https://github.com/cesarbailon2006-afk/cesarbailonDXC.git (push)
+ 
+=== Forzando push a 'main' del nuevo repo === 
+(Empuja HEAD del branch actual y lo nombra 'main' en el remoto) 
+branch 'Practicas_DXC_primer_año' set up to track 'origin/main'.
+To https://github.com/cesarbailon2006-afk/cesarbailonDXC.git
+ * [new branch]      HEAD -> main
+ 
+=== ExitCode: 0 === 
